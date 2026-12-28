@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.1.0)'
+        required: false
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Ensure Android SDK 36 & Build Tools 36.0.0
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install JavaScript dependencies
+        working-directory: react_native_space
+        run: |
+          corepack enable
+          yarn install --no-immutable
+
+      - name: Prebuild Android native project
+        working-directory: react_native_space
+        env:
+          CI: '1'
+          APP_ENV: production
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build Android Release APK
+        working-directory: react_native_space/android
+        env:
+          APP_ENV: production
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - name: Prepare APK filename
+        run: |
+          TAG="${{ inputs.tag || 'v1.1.0' }}"
+          cp react_native_space/android/app/build/outputs/apk/release/app-release.apk "Pusena-${TAG}.apk"
+          ls -lh "Pusena-${TAG}.apk"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pusena-android-apk
+          path: Pusena-*.apk
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || 'v1.1.0' }}"
+          APK_FILE="Pusena-${TAG}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" \
+              --title "Pusena ${TAG}" \
+              --notes "Pusena ${TAG} Android APK — Yenilenen editoryal tasarım, özel tipografi, CycleDial döngü halkası, yeni marka ikonu ve Google Play uyumluluk düzenlemeleri."
+          fi
