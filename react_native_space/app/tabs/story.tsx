@@ -1,23 +1,24 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  StyleSheet,
-  RefreshControl,
-  Share,
   Alert,
-  Modal,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
   TextInput,
-  Platform,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { useAuth } from '@/src/contexts/AuthContext';
 import {
   useRelationshipControllerGet,
@@ -29,13 +30,22 @@ import { usePartnerInfo, useUnpairPartner } from '@/src/api/bloomClient';
 import { copyToClipboard } from '@/src/utils/copyText';
 import { isMaleUser } from '@/src/utils/gender';
 import { confirmPartnerPair } from '@/src/utils/pairFlow';
-import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CoupleToolsGrid } from '@/src/components/CoupleToolsGrid';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import {
+  CelebrationBurst,
+  FloatingArt,
+  RevealView,
+  SmoothModalSheet,
+  SpringButton,
+  SpringCard,
+  triggerHaptic,
+} from '@/src/components/MotionKit';
 
 export default function PartnerScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const { user, refreshUser } = useAuth();
   const male = isMaleUser(user);
@@ -54,14 +64,15 @@ export default function PartnerScreen() {
   const [partnerCodeInput, setPartnerCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
   const [sentNudge, setSentNudge] = useState<string | null>(null);
+  const [celebrateKey, setCelebrateKey] = useState(0);
 
-  /** Onayı hemen göster, isteği arkada gönder: kullanıcı ağı beklemesin. */
   const sendQuickNudge = (type: string, label: string) => {
     setSentNudge(type);
-    setTimeout(() => setSentNudge((cur) => (cur === type ? null : cur)), 1800);
+    setCelebrateKey((k) => k + 1);
+    setTimeout(() => setSentNudge((cur) => (cur === type ? null : cur)), 2000);
     apiClient.post('/api/relationship/live/nudges', { type }).catch((err) => {
       setSentNudge(null);
-      Alert.alert('Gönderilemedi', getErrorMessage(err, `${label} isteği iletilemedi. Bağlantıyı kontrol edin.`));
+      Alert.alert('Gönderilemedi', getErrorMessage(err, `${label} isteği iletilemedi.`));
     });
   };
 
@@ -73,6 +84,7 @@ export default function PartnerScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    triggerHaptic('light');
     await Promise.all([refetchRel(), refetchDates(), refetchPartnerInfo()]);
     setRefreshing(false);
   };
@@ -89,21 +101,21 @@ export default function PartnerScreen() {
       return;
     }
     const copiedOk = await copyToClipboard(myCode);
+    triggerHaptic('success');
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
     if (!copiedOk) Alert.alert('Partner Kodunuz', myCode);
   };
 
   const shareInvite = async () => {
+    triggerHaptic('light');
     try {
       await Share.share({
         message: male
           ? `Pusena'da seninle eşleşmek istiyorum. Uygulamayı indirip Partner Kodumu gir: ${myCode}`
-          : `Pusena ile döngü ve gebelik yolculuğumu seninle paylaşıyorum. Uygulamayı indirip Partner Kodumu gir: ${myCode}`,
+          : `Pusena ile döngü ve sağlık yolculuğumu seninle paylaşıyorum. Uygulamayı indirip Partner Kodumu gir: ${myCode}`,
       });
-    } catch (e) {
-      console.warn(e);
-    }
+    } catch {}
   };
 
   const handlePair = async () => {
@@ -131,7 +143,7 @@ export default function PartnerScreen() {
         queryClient.invalidateQueries({ queryKey: ['relationship'] }),
         queryClient.invalidateQueries({ queryKey: ['/api/relationship'] }),
       ]);
-      Alert.alert('Tebrikler', 'Partnerinizle eşleştiniz. Çift soruları, sohbet ve özel günler artık ortak.');
+      setCelebrateKey((k) => k + 1);
       setShowPairModal(false);
       setPartnerCodeInput('');
     } catch (err: unknown) {
@@ -162,204 +174,218 @@ export default function PartnerScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop />
+      <CelebrationBurst triggerKey={celebrateKey} />
+
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      <RevealView delay={20} style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View style={styles.headerRow}>
           <View>
             <Text style={[styles.screenTitle, { color: colors.text }]}>Partner</Text>
-            <Text style={[styles.screenSubtitle, { color: colors.textMuted }]}>
-              {isPaired ? partnerDisplayName : 'Kod ile eşleşin'}
+            <Text style={[styles.screenSubtitle, { color: colors.textSecondary }]}>
+              {isPaired ? `${partnerDisplayName} ile bağlısın` : 'Ortak alanınız için kod ile eşleşin'}
             </Text>
           </View>
 
           <Pressable
             style={[
               styles.pairStatusBtn,
-              { backgroundColor: isPaired ? Colors.floTealLight : Colors.floPinkLight },
+              { backgroundColor: isPaired ? colors.floTealLight : colors.accentLight },
             ]}
-            onPress={() => setShowPairModal(true)}
+            onPress={() => {
+              triggerHaptic('selection');
+              setShowPairModal(true);
+            }}
           >
             <Ionicons
               name={isPaired ? 'checkmark-circle' : 'link'}
               size={16}
-              color={isPaired ? Colors.floTeal : Colors.floPink}
+              color={isPaired ? colors.floTeal : colors.primary}
             />
             <Text
               style={[
                 styles.pairStatusText,
-                { color: isPaired ? Colors.floTeal : Colors.floPink },
+                { color: isPaired ? colors.floTeal : colors.primary },
               ]}
             >
               {isPaired ? 'Bağlı' : 'Bağla'}
             </Text>
           </Pressable>
         </View>
-      </View>
+      </RevealView>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.floPink} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Main Partner Hero Card */}
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <View
-            style={[
-              styles.codeBox,
-              { backgroundColor: colors.inputBg, borderColor: colors.border },
-            ]}
-          >
-            <View style={styles.codeTextCol}>
-              <Text style={[styles.codeLabel, { color: colors.textMuted }]}>Kodunuz</Text>
-              <Text style={[styles.codeValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-                {myCode}
-              </Text>
-            </View>
-            <View style={styles.codeBtnRow}>
-              <Pressable style={styles.copyBtn} onPress={copyMyCode} hitSlop={6}>
-                <Ionicons
-                  name={copied ? 'checkmark' : 'copy-outline'}
-                  size={16}
-                  color={copied ? Colors.floTeal : Colors.floPink}
+        {/* Illustrated Romantic Twilight Banner + Invite Code */}
+        <RevealView delay={60}>
+          <View style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <FloatingArt amplitude={3.5} duration={4200}>
+              <View style={styles.heroImgWrap}>
+                <Image source={AppImages.onboardPartner} style={styles.heroImg} resizeMode="cover" />
+                <LinearGradient
+                  colors={['rgba(24,14,24,0.06)', 'rgba(24,14,24,0.62)']}
+                  style={StyleSheet.absoluteFill}
                 />
-                <Text
-                  style={[
-                    styles.copyBtnText,
-                    { color: copied ? Colors.floTeal : Colors.floPink },
-                  ]}
-                  numberOfLines={1}
+                <View style={styles.heroImgCaption}>
+                  <Text style={styles.heroCaptionTitle}>
+                    {isPaired ? `${partnerDisplayName} & Sen` : 'İkinize Özel Alan'}
+                  </Text>
+                  <Text style={styles.heroCaptionSub}>
+                    {isPaired
+                      ? 'Anlık istekler, özel notlar ve ortak günleriniz burada'
+                      : 'Partner kodunu paylaşarak tek dokunuşla bağlan'}
+                  </Text>
+                </View>
+              </View>
+            </FloatingArt>
+
+            <View style={[styles.codeBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+              <View style={styles.codeTextCol}>
+                <Text style={[styles.codeLabel, { color: colors.textMuted }]}>PARTNER KODUN</Text>
+                <Text style={[styles.codeValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {myCode || '—'}
+                </Text>
+              </View>
+              <View style={styles.codeBtnRow}>
+                <Pressable
+                  style={[styles.copyBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  onPress={copyMyCode}
+                  hitSlop={6}
                 >
-                  {copied ? 'Kopyalandı' : 'Kopyala'}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[styles.shareBtn, { backgroundColor: Colors.floPink }]}
-                onPress={shareInvite}
-                hitSlop={6}
-              >
-                <Ionicons name="share-social" size={15} color="#FFFFFF" />
-                <Text style={styles.shareBtnText} numberOfLines={1}>Paylaş</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-
-        {isPaired && (
-          <View style={styles.nudgeStrip}>
-            {[
-              { id: 'massage', emoji: '💆', label: 'Masaj' },
-              { id: 'calm', emoji: '🌿', label: 'Huzur' },
-              { id: 'intimacy', emoji: '💕', label: 'Yakınlık' },
-              { id: 'hug', emoji: '🤗', label: 'Sarıl' },
-            ].map((n) => (
-              <Pressable
-                key={n.id}
-                onPress={() => sendQuickNudge(n.id, n.label)}
-                style={({ pressed }) => [
-                  styles.nudgeChip,
-                  { backgroundColor: isDark ? colors.card : '#FFF', borderColor: colors.border },
-                  sentNudge === n.id && { backgroundColor: Colors.floPinkLight, borderColor: 'transparent' },
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <Text style={{ fontSize: 16 }}>{sentNudge === n.id ? '✓' : n.emoji}</Text>
-                <Text
-                  style={[
-                    styles.nudgeChipText,
-                    { color: sentNudge === n.id ? Colors.floPink : colors.text },
-                  ]}
+                  <Ionicons
+                    name={copied ? 'checkmark' : 'copy-outline'}
+                    size={15}
+                    color={copied ? colors.floTeal : colors.primary}
+                  />
+                  <Text style={[styles.copyBtnText, { color: copied ? colors.floTeal : colors.primary }]}>
+                    {copied ? 'Kopyalandı' : 'Kopyala'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.shareBtn, { backgroundColor: colors.primary }]}
+                  onPress={shareInvite}
+                  hitSlop={6}
                 >
-                  {sentNudge === n.id ? 'Gönderildi' : n.label}
-                </Text>
-              </Pressable>
-            ))}
-            <Pressable
-              onPress={() => router.push('/story/couple-requests' as any)}
-              style={[styles.nudgeChip, { backgroundColor: Colors.floPinkLight, borderColor: 'transparent' }]}
-            >
-              <Text style={[styles.nudgeChipText, { color: Colors.floPink }]}>Tümü</Text>
-            </Pressable>
-          </View>
-        )}
-        <CoupleToolsGrid isPaired={isPaired} />
-
-        {/* Relationship Details & Anniversary */}
-        {rel && (
-          <View
-            style={[
-              styles.relationshipDetailsCard,
-              { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border },
-            ]}
-          >
-            <View style={styles.relDetailHeader}>
-              <Text style={[styles.relDetailTitle, { color: colors.text }]}>İlişki</Text>
-              <Pressable
-                onPress={() => router.push('/story/couple-profile')}
-                style={styles.relEditBtn}
-              >
-                <Ionicons name="create-outline" size={16} color={Colors.primary} />
-                <Text style={{ color: Colors.primary, fontWeight: '700', fontSize: 12 }}>Düzenle</Text>
-              </Pressable>
-            </View>
-
-            <View style={[styles.statRow, { backgroundColor: isDark ? '#3D2032' : '#FFF0F6' }]}>
-              <Ionicons name="time-outline" size={22} color={Colors.relationship} />
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>Birlikte Geçen Süre</Text>
-                <Text style={[styles.statValue, { color: colors.text }]}>
-                  {rel.daysTogether || 0} gün ({Math.floor((rel.daysTogether || 0) / 365)} yıl {Math.floor(((rel.daysTogether || 0) % 365) / 30)} ay)
-                </Text>
+                  <Ionicons name="share-social" size={14} color="#FFFFFF" />
+                  <Text style={styles.shareBtnText}>Paylaş</Text>
+                </Pressable>
               </View>
             </View>
           </View>
+        </RevealView>
+
+        {/* Tactile Quick Nudges */}
+        {isPaired && (
+          <RevealView delay={110} style={styles.nudgeWrap}>
+            <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>TATLI DOKUNUŞLAR</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nudgeStrip}>
+              {[
+                { id: 'massage', emoji: '💆', label: 'Masaj' },
+                { id: 'calm', emoji: '🌿', label: 'Huzur' },
+                { id: 'intimacy', emoji: '💕', label: 'Yakınlık' },
+                { id: 'hug', emoji: '🤗', label: 'Sarıl' },
+              ].map((n) => {
+                const sent = sentNudge === n.id;
+                return (
+                  <Pressable
+                    key={n.id}
+                    onPress={() => sendQuickNudge(n.id, n.label)}
+                    style={[
+                      styles.nudgeChip,
+                      {
+                        backgroundColor: sent ? colors.primary : colors.card,
+                        borderColor: sent ? colors.primaryDark : colors.border,
+                        borderBottomWidth: 3,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 17 }}>{sent ? '✨' : n.emoji}</Text>
+                    <Text style={[styles.nudgeChipText, { color: sent ? '#FFFFFF' : colors.text }]}>
+                      {sent ? 'Gönderildi!' : n.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('light');
+                  router.push('/story/couple-requests' as any);
+                }}
+                style={[styles.nudgeChip, { backgroundColor: colors.accentLight, borderColor: colors.border }]}
+              >
+                <Text style={[styles.nudgeChipText, { color: colors.primary }]}>Tümü →</Text>
+              </Pressable>
+            </ScrollView>
+          </RevealView>
         )}
 
-        {/* Special Dates Section */}
-        <View style={styles.datesHeaderRow}>
-            <Text style={[styles.sectionHeading, { color: colors.text, marginBottom: 0 }]}>
-            Özel günler
-          </Text>
-          <Pressable
-            style={[styles.addDatePill, { backgroundColor: Colors.floPinkLight }]}
-            onPress={() => router.push('/story/create-date')}
+        <RevealView delay={140}>
+          <CoupleToolsGrid isPaired={isPaired} />
+        </RevealView>
+
+        {/* Relationship Details */}
+        {rel && (
+          <SpringCard
+            delay={170}
+            onPress={() => router.push('/story/couple-profile')}
+            style={[styles.relationshipDetailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Ionicons name="add" size={16} color={Colors.floPink} />
-            <Text style={[styles.addDatePillText, { color: Colors.floPink }]}>Ekle</Text>
+            <View style={styles.relDetailHeader}>
+              <Text style={[styles.relDetailTitle, { color: colors.text }]}>Birliktelik Özeti</Text>
+              <Text style={[styles.relEditLink, { color: colors.primary }]}>Düzenle</Text>
+            </View>
+            <View style={[styles.statRow, { backgroundColor: colors.accentLight }]}>
+              <Text style={{ fontSize: 22 }}>💛</Text>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Birlikte Geçen Süre</Text>
+                <Text style={[styles.statValue, { color: colors.text }]}>
+                  {rel.daysTogether || 0} gün ({Math.floor((rel.daysTogether || 0) / 365)} yıl{' '}
+                  {Math.floor(((rel.daysTogether || 0) % 365) / 30)} ay)
+                </Text>
+              </View>
+            </View>
+          </SpringCard>
+        )}
+
+        {/* Special Dates */}
+        <RevealView delay={200} style={styles.datesHeaderRow}>
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>Özel Günler</Text>
+          <Pressable
+            style={[styles.addDatePill, { backgroundColor: colors.accentLight }]}
+            onPress={() => {
+              triggerHaptic('light');
+              router.push('/story/create-date');
+            }}
+          >
+            <Ionicons name="add" size={16} color={colors.primary} />
+            <Text style={[styles.addDatePillText, { color: colors.primary }]}>Ekle</Text>
           </Pressable>
-        </View>
+        </RevealView>
 
         {dates.length === 0 ? (
-          <View
-            style={[
-              styles.emptyDatesCard,
-              { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border },
-            ]}
+          <RevealView
+            delay={220}
+            style={[styles.emptyDatesCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Text style={{ fontSize: 32 }}>🎉</Text>
-            <Text style={[styles.emptyDatesText, { color: colors.text }]}>
-              Henüz özel gün eklenmedi
-            </Text>
+            <Text style={{ fontSize: 32 }}>🌷</Text>
+            <Text style={[styles.emptyDatesText, { color: colors.text }]}>Henüz özel gün eklenmedi</Text>
             <Text style={[styles.emptyDatesSub, { color: colors.textMuted }]}>
-              Yıldönümü, doğum günü ve unutulmaz anları kaydedin
+              Yıldönümü, doğum günü ve unutulmaz anlarınızı birlikte saklayın
             </Text>
-          </View>
+          </RevealView>
         ) : (
-          dates.map(d => (
-            <Pressable
+          dates.map((d, idx) => (
+            <SpringCard
               key={d.id}
-              style={[
-                styles.dateCard,
-                { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border },
-              ]}
+              delay={210 + idx * 35}
+              style={[styles.dateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={() => router.push(`/story/dates?id=${d.id}`)}
             >
-              <View style={[styles.dateIconBox, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="gift" size={18} color={Colors.floPink} />
+              <View style={[styles.dateIconBox, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name="gift" size={18} color={colors.primary} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={[styles.dateTitle, { color: colors.text }]}>{d.title}</Text>
@@ -367,186 +393,245 @@ export default function PartnerScreen() {
                   {d.date ? new Date(d.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}
                 </Text>
               </View>
-              <View style={[styles.daysLeftBadge, { backgroundColor: Colors.floPinkLight }]}>
-                <Text style={[styles.daysLeftText, { color: Colors.floPink }]}>
+              <View style={[styles.daysLeftBadge, { backgroundColor: colors.accentLight }]}>
+                <Text style={[styles.daysLeftText, { color: colors.primary }]}>
                   {d.daysUntil === 0 ? 'Bugün!' : `${d.daysUntil ?? '?'} gün`}
                 </Text>
               </View>
-            </Pressable>
+            </SpringCard>
           ))
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 112 }} />
       </ScrollView>
 
-      {/* Pair Modal */}
-      <Modal
+      {/* Smooth Bottom Sheet Pair Modal */}
+      <SmoothModalSheet
         visible={showPairModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowPairModal(false)}
+        onClose={() => setShowPairModal(false)}
+        title={isPaired ? 'Partner Bağlantısı' : 'Partneri Bağla'}
+        subtitle={
+          isPaired
+            ? `${partnerDisplayName} ile eşleştiniz`
+            : 'Partnerinizin ekranındaki eşleşme kodunu girin'
+        }
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalHeading, { color: colors.text }]}>
-                {isPaired ? 'Partner bağlantısı' : 'Partneri bağla'}
-              </Text>
-              <Pressable onPress={() => setShowPairModal(false)}>
-                <Ionicons name="close" size={22} color={colors.textMuted} />
-              </Pressable>
-            </View>
-
-            {isPaired ? (
-              <>
-                <Text style={[styles.modalDesc, { color: colors.textMuted }]}>
-                  {partnerDisplayName} ile eşleştiniz. Sohbet, istekler ve konum yalnızca ikinizde görünür.
-                </Text>
-                <View style={styles.modalBtnRow}>
-                  <Pressable
-                    style={[styles.modalCancelBtn, { borderColor: colors.border }]}
-                    onPress={() => setShowPairModal(false)}
-                  >
-                    <Text style={[styles.modalCancelText, { color: colors.text }]}>Tamam</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.modalSubmitBtn, { backgroundColor: Colors.danger }]}
-                    onPress={handleUnpair}
-                    disabled={unpair.isPending}
-                  >
-                    <Text style={styles.modalSubmitText}>{unpair.isPending ? 'Kesiliyor…' : 'Bağlantıyı kes'}</Text>
-                  </Pressable>
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.modalDesc, { color: colors.textMuted }]}>
-                  Partnerinizin ekranındaki kodu girin. Örnek: BL-9X2K4A. Kendi kodunuz yukarıda, “Kopyala” ile panoya alınır.
-                </Text>
-                <TextInput
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: isDark ? '#2D2030' : '#F9F7F8',
-                      color: colors.text,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  placeholder="Örn: BL-9X2K4A"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  value={partnerCodeInput}
-                  onChangeText={setPartnerCodeInput}
-                />
-                <View style={styles.modalBtnRow}>
-                  <Pressable
-                    style={[styles.modalCancelBtn, { borderColor: colors.border }]}
-                    onPress={() => setShowPairModal(false)}
-                  >
-                    <Text style={[styles.modalCancelText, { color: colors.text }]}>Vazgeç</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.modalSubmitBtn, { backgroundColor: Colors.floPink }]}
-                    onPress={handlePair}
-                    disabled={isPairing}
-                  >
-                    <Text style={styles.modalSubmitText}>
-                      {isPairing ? 'Eşleştiriliyor...' : 'Eşleştir'}
-                    </Text>
-                  </Pressable>
-                </View>
-              </>
-            )}
+        {isPaired ? (
+          <View style={{ gap: 14 }}>
+            <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
+              Sohbet, tatlı dokunuşlar, özel günler ve konum yalnızca ikiniz arasında paylaşılır.
+            </Text>
+            <SpringButton
+              title={unpair.isPending ? 'Kesiliyor...' : 'Bağlantıyı Kes'}
+              color={Colors.danger}
+              lipColor="#9E3030"
+              onPress={handleUnpair}
+              disabled={unpair.isPending}
+            />
           </View>
-        </View>
-      </Modal>
+        ) : (
+          <View style={{ gap: 14 }}>
+            <TextInput
+              style={[
+                styles.modalInput,
+                { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.border },
+              ]}
+              placeholder="Örn: BL-9X2K4A"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              value={partnerCodeInput}
+              onChangeText={setPartnerCodeInput}
+            />
+            <SpringButton
+              title={isPairing ? 'Eşleştiriliyor...' : 'Eşleştir'}
+              icon="heart"
+              onPress={handlePair}
+              loading={isPairing}
+              disabled={isPairing}
+            />
+          </View>
+        )}
+      </SmoothModalSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 12 },
+  header: { paddingHorizontal: 18, paddingBottom: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  screenTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 26, letterSpacing: -0.3 },
+  screenTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3 },
   screenSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 2 },
-  pairStatusBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
-  pairStatusText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 10 },
-  heroCard: {
-    padding: 18,
-    borderRadius: 22,
-    borderWidth: 1,
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  heroCoupleImg: { width: '100%', height: 130, borderRadius: 16, marginBottom: 12 },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  heroIconBox: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  heroCardTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
-  heroCardSub: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
-  codeBox: {
-    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', rowGap: 10, columnGap: 8,
-    padding: 12, borderRadius: 16, borderWidth: 1,
-  },
-  codeTextCol: { flexGrow: 1, flexShrink: 1, minWidth: 120 },
-  codeLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.8 },
-  codeValue: { fontFamily: Fonts.sansBold, fontSize: 16, letterSpacing: 1.2, marginTop: 2 },
-  codeBtnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.03)' },
-  copyBtnText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
-  shareBtnText: { fontFamily: Fonts.sansSemiBold, fontSize: 12, color: '#FFFFFF' },
-  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12 },
-  coupleToolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 },
-  nudgeStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  nudgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1 },
-  nudgeChipText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  coupleToolCard: { width: '48%', padding: 15, borderRadius: 18, borderWidth: 1 },
-  coupleToolIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  coupleToolTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 13.5, marginBottom: 2 },
-  coupleToolSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5 },
-  previewGrid: { gap: 10, marginBottom: 24 },
-  featureCard: {
-    padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
+  pairStatusBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  pairStatusText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
+  scrollContent: { paddingHorizontal: 18, paddingTop: 6 },
+  heroCard: {
+    borderRadius: 28,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 16,
     gap: 12,
   },
-  featureIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  featureTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 14, marginBottom: 2 },
-  featureDesc: { fontFamily: Fonts.sansRegular, fontSize: 12, flex: 1, lineHeight: 17 },
-  relationshipDetailsCard: { padding: 16, borderRadius: 20, borderWidth: 1, marginBottom: 24 },
-  relDetailHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  relDetailTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 16 },
-  relEditBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 14 },
-  statLabel: { fontFamily: Fonts.sansMedium, fontSize: 11 },
-  statValue: { fontFamily: Fonts.sansSemiBold, fontSize: 14, marginTop: 2 },
-  datesHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  addDatePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
-  addDatePillText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  emptyDatesCard: { padding: 24, borderRadius: 20, borderWidth: 1, alignItems: 'center', gap: 6 },
-  emptyDatesText: { fontFamily: Fonts.serifSemiBold, fontSize: 15, marginTop: 4 },
-  emptyDatesSub: { fontFamily: Fonts.sansRegular, fontSize: 12.5, textAlign: 'center' },
-  dateCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 10 },
-  dateIconBox: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  dateTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
-  dateSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 2 },
-  daysLeftBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-  daysLeftText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(24,20,21,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalBox: { width: '100%', maxWidth: 360, borderRadius: 24, padding: 22 },
-  modalHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  modalHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
-  modalDesc: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19, marginBottom: 16 },
-  modalInput: { fontFamily: Fonts.sansBold, height: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 15, letterSpacing: 1, textAlign: 'center', marginBottom: 20 },
-  modalBtnRow: { flexDirection: 'row', gap: 10 },
-  modalCancelBtn: { flex: 1, height: 46, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  modalCancelText: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
-  modalSubmitBtn: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  modalSubmitText: { fontFamily: Fonts.sansSemiBold, color: '#FFFFFF', fontSize: 14 },
+  heroImgWrap: {
+    height: 156,
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroImg: { width: '100%', height: '100%' },
+  heroImgCaption: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    bottom: 12,
+  },
+  heroCaptionTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 20,
+    color: '#FFFFFF',
+  },
+  heroCaptionSub: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 2,
+  },
+  codeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 10,
+  },
+  codeTextCol: { flex: 1 },
+  codeLabel: { fontFamily: Fonts.sansBold, fontSize: 10, letterSpacing: 1 },
+  codeValue: { fontFamily: Fonts.sansBold, fontSize: 17, marginTop: 2 },
+  codeBtnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  copyBtnText: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  shareBtnText: { fontFamily: Fonts.sansBold, fontSize: 12, color: '#FFFFFF' },
+  nudgeWrap: { marginBottom: 14 },
+  sectionKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 1.1,
+    marginBottom: 8,
+    paddingLeft: 4,
+  },
+  nudgeStrip: { gap: 8, paddingBottom: 4 },
+  nudgeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  nudgeChipText: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  relationshipDetailsCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 16,
+    marginTop: 14,
+    marginBottom: 18,
+  },
+  relDetailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  relDetailTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  relEditLink: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
+  statRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 16,
+  },
+  statLabel: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
+  statValue: { fontFamily: Fonts.sansBold, fontSize: 14.5, marginTop: 2 },
+  datesHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 20 },
+  addDatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+  },
+  addDatePillText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
+  emptyDatesCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyDatesText: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5 },
+  emptyDatesSub: { fontFamily: Fonts.sansRegular, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  dateCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+  },
+  dateIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateTitle: { fontFamily: Fonts.sansBold, fontSize: 14.5 },
+  dateSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
+  daysLeftBadge: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 12 },
+  daysLeftText: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  modalDesc: { fontFamily: Fonts.sansRegular, fontSize: 14, lineHeight: 21 },
+  modalInput: {
+    height: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 16,
+    letterSpacing: 1,
+  },
 });

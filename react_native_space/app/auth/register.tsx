@@ -1,26 +1,30 @@
 import React, { useState } from 'react';
 import {
-  View,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  Pressable,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-  Linking,
+  View,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { Colors } from '@/src/theme/colors';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { getErrorMessage } from '@/src/api/customFetch';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
@@ -98,6 +102,7 @@ export default function RegisterScreen() {
         language,
         birthYear: birthYearNum,
       });
+      triggerHaptic('success');
       router.replace('/');
     } catch (e) {
       setError(getErrorMessage(e, language === 'en' ? 'Sign up failed' : 'Kayıt başarısız'));
@@ -107,280 +112,302 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingTop: Math.max(insets.top + 20, 40), paddingBottom: Math.max(insets.bottom + 28, 36) },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop subtle />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
-          <BrandLogo size={54} />
-          <Text style={[styles.title, { color: colors.text }]}>
-            {language === 'en' ? 'Create your account' : 'Hesap Oluştur'}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {language === 'en'
-              ? 'Personalize your cycle and health space.'
-              : 'Kişisel döngü ve sağlık alanını birkaç adımda hazırla.'}
-          </Text>
-        </View>
-
-        {error ? (
-          <View style={[styles.errorBox, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '2E' }]}>
-            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.form}>
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              {language === 'en' ? 'Name' : 'Adınız'}
-            </Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder={language === 'en' ? 'Your name' : 'Adınız'}
-                placeholderTextColor={colors.textMuted}
-                value={name}
-                onChangeText={(val) => {
-                  setName(val);
-                  setError('');
-                }}
-              />
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingTop: Math.max(insets.top + 16, 36), paddingBottom: Math.max(insets.bottom + 32, 40) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <RevealView delay={20} style={[styles.heroBanner, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            <Image source={AppImages.artFertilityBloom} style={styles.heroImg} resizeMode="cover" />
+            <LinearGradient
+              colors={['rgba(24,14,18,0.08)', 'rgba(24,14,18,0.62)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={styles.heroInner}>
+              <View style={styles.logoHalo}>
+                <BrandLogo size={38} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heroTitle}>
+                  {language === 'en' ? 'Create your account' : 'Hesap Oluştur'}
+                </Text>
+                <Text style={styles.heroSub}>
+                  {language === 'en'
+                    ? 'Your calm personal wellness space.'
+                    : 'Kişisel döngü ve sağlık alanını hazırla.'}
+                </Text>
+              </View>
             </View>
-          </View>
+          </RevealView>
 
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.email}</Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder="ornek@eposta.com"
-                placeholderTextColor={colors.textMuted}
-                value={email}
-                onChangeText={(val) => {
-                  setEmail(val);
-                  setError('');
-                }}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
+          {error ? (
+            <View style={[styles.errorBox, { backgroundColor: Colors.danger + '14', borderColor: Colors.danger + '38' }]}>
+              <Ionicons name="alert-circle" size={18} color={Colors.danger} />
+              <Text style={styles.errorText}>{error}</Text>
             </View>
-          </View>
+          ) : null}
 
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.password}</Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder={language === 'en' ? 'At least 6 characters' : 'En az 6 karakter'}
-                placeholderTextColor={colors.textMuted}
-                value={password}
-                onChangeText={(val) => {
-                  setPassword(val);
-                  setError('');
-                }}
-                secureTextEntry={!showPassword}
-              />
-              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
-              </Pressable>
+          <RevealView delay={90} style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                {language === 'en' ? 'Name' : 'Adınız'}
+              </Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder={language === 'en' ? 'Your name' : 'Adınız'}
+                  placeholderTextColor={colors.textMuted}
+                  value={name}
+                  onChangeText={(val) => {
+                    setName(val);
+                    setError('');
+                  }}
+                />
+              </View>
             </View>
-          </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              {language === 'en' ? 'Age (optional)' : 'Yaşınız (isteğe bağlı)'}
-            </Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="calendar-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder={language === 'en' ? 'e.g. 26' : 'Örn. 26'}
-                placeholderTextColor={colors.textMuted}
-                value={ageInput}
-                onChangeText={(val) => {
-                  setAgeInput(val.replace(/[^0-9]/g, ''));
-                  setError('');
-                }}
-                keyboardType="numeric"
-                maxLength={4}
-              />
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.email}</Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder="ornek@eposta.com"
+                  placeholderTextColor={colors.textMuted}
+                  value={email}
+                  onChangeText={(val) => {
+                    setEmail(val);
+                    setError('');
+                  }}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
             </View>
-            <Text style={[styles.hint, { color: colors.textMuted }]}>
-              {language === 'en'
-                ? 'Helps tailor cycle and wellness insights to your age group.'
-                : 'Döngü ve sağlık özetlerini yaş grubunuza göre uyarlamak için kullanılır.'}
-            </Text>
-          </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.gender}</Text>
-            <View style={styles.optionRow}>
-              {genderOptions.map((g) => {
-                const active = gender === g.key;
-                return (
-                  <Pressable
-                    key={g.key}
-                    onPress={() => {
-                      setGender(g.key);
-                      setError('');
-                    }}
-                    style={[
-                      styles.genderChip,
-                      {
-                        borderColor: active ? colors.primary : colors.border,
-                        backgroundColor: active ? colors.primary + '12' : colors.card,
-                      },
-                    ]}
-                  >
-                    <Ionicons name={g.icon} size={17} color={active ? colors.primary : colors.textMuted} />
-                    <Text
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.password}</Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder={language === 'en' ? 'At least 6 characters' : 'En az 6 karakter'}
+                  placeholderTextColor={colors.textMuted}
+                  value={password}
+                  onChangeText={(val) => {
+                    setPassword(val);
+                    setError('');
+                  }}
+                  secureTextEntry={!showPassword}
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                {language === 'en' ? 'Age (optional)' : 'Yaşınız (isteğe bağlı)'}
+              </Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="calendar-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder={language === 'en' ? 'e.g. 26' : 'Örn. 26'}
+                  placeholderTextColor={colors.textMuted}
+                  value={ageInput}
+                  onChangeText={(val) => {
+                    setAgeInput(val.replace(/[^0-9]/g, ''));
+                    setError('');
+                  }}
+                  keyboardType="numeric"
+                  maxLength={4}
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.gender}</Text>
+              <View style={styles.optionRow}>
+                {genderOptions.map((g) => {
+                  const active = gender === g.key;
+                  return (
+                    <Pressable
+                      key={g.key}
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setGender(g.key);
+                        setError('');
+                      }}
                       style={[
-                        styles.genderText,
-                        { color: active ? colors.primary : colors.text },
+                        styles.genderChip,
+                        {
+                          borderColor: active ? colors.primary : colors.border,
+                          borderWidth: active ? 1.8 : 1,
+                          backgroundColor: active ? colors.primary + '16' : colors.inputBg,
+                        },
                       ]}
                     >
-                      {g.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                      <Ionicons name={g.icon} size={17} color={active ? colors.primary : colors.textMuted} />
+                      <Text
+                        style={[
+                          styles.genderText,
+                          {
+                            color: active ? colors.primary : colors.textSecondary,
+                            fontFamily: active ? Fonts.sansBold : Fonts.sansMedium,
+                          },
+                        ]}
+                      >
+                        {g.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
 
-          <View style={styles.consentSection}>
             <Pressable
               style={styles.checkboxRow}
-              onPress={() => setIsAgeConfirmed(!isAgeConfirmed)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isAgeConfirmed }}
+              onPress={() => {
+                triggerHaptic('selection');
+                setIsAgeConfirmed(!isAgeConfirmed);
+              }}
             >
               <View
                 style={[
                   styles.checkboxBox,
                   {
                     borderColor: isAgeConfirmed ? colors.primary : colors.border,
-                    backgroundColor: isAgeConfirmed ? colors.primary : colors.card,
+                    backgroundColor: isAgeConfirmed ? colors.primary : colors.inputBg,
                   },
                 ]}
               >
                 {isAgeConfirmed ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
               </View>
               <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
-                {language === 'en'
-                  ? 'I confirm that I am at least 18 years old.'
-                  : '18 yaşından büyük olduğumu ve uygulamayı kişisel sağlık takibim için kullandığımı onaylıyorum.'}
+                {language === 'en' ? 'I confirm that I am at least 18 years old.' : '18 yaşından büyük olduğumu onaylıyorum.'}
               </Text>
             </Pressable>
 
             <Pressable
               style={styles.checkboxRow}
-              onPress={() => setIsTermsAccepted(!isTermsAccepted)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isTermsAccepted }}
+              onPress={() => {
+                triggerHaptic('selection');
+                setIsTermsAccepted(!isTermsAccepted);
+              }}
             >
               <View
                 style={[
                   styles.checkboxBox,
                   {
                     borderColor: isTermsAccepted ? colors.primary : colors.border,
-                    backgroundColor: isTermsAccepted ? colors.primary : colors.card,
+                    backgroundColor: isTermsAccepted ? colors.primary : colors.inputBg,
                   },
                 ]}
               >
                 {isTermsAccepted ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
               </View>
               <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
-                {language === 'en' ? (
-                  <>
-                    I accept the{' '}
-                    <Text
-                      style={[styles.inlineLink, { color: colors.text }]}
-                      onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-                    >
-                      Terms of Service & Privacy Policy
-                    </Text>
-                    .
-                  </>
-                ) : (
-                  <>
-                    <Text
-                      style={[styles.inlineLink, { color: colors.text }]}
-                      onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-                    >
-                      Kullanım Koşulları
-                    </Text>{' '}
-                    ve{' '}
-                    <Text
-                      style={[styles.inlineLink, { color: colors.text }]}
-                      onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-                    >
-                      Gizlilik Politikası
-                    </Text>
-                    ’nı okudum, kabul ediyorum.
-                  </>
-                )}
+                <Text
+                  style={[styles.inlineLink, { color: colors.text }]}
+                  onPress={() => Linking.openURL('https://pusena-api.vercel.app/privacy')}
+                >
+                  Kullanım Koşulları
+                </Text>{' '}
+                ve{' '}
+                <Text
+                  style={[styles.inlineLink, { color: colors.text }]}
+                  onPress={() => Linking.openURL('https://pusena-api.vercel.app/privacy')}
+                >
+                  Gizlilik Politikası
+                </Text>
+                ’nı kabul ediyorum.
               </Text>
             </Pressable>
+
+            <SpringButton
+              title={language === 'en' ? 'Sign Up' : 'Kayıt Ol'}
+              icon="sparkles"
+              onPress={handleRegister}
+              loading={isLoading}
+              disabled={isLoading}
+              haptic="medium"
+            />
+          </RevealView>
+
+          <View style={styles.footer}>
+            <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+              {language === 'en' ? 'Already have an account? ' : 'Zaten hesabın var mı? '}
+            </Text>
+            <Link href="/auth/login" asChild>
+              <Pressable hitSlop={8}>
+                <Text style={[styles.footerLink, { color: colors.primary }]}>
+                  {language === 'en' ? 'Sign In' : 'Giriş Yap'}
+                </Text>
+              </Pressable>
+            </Link>
           </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: colors.primary, opacity: pressed || isLoading ? 0.88 : 1 },
-            ]}
-            onPress={handleRegister}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>{t.auth.register}</Text>
-            )}
-          </Pressable>
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>{t.auth.hasAccount} </Text>
-          <Link href="/auth/login" asChild>
-            <Pressable hitSlop={8}>
-              <Text style={[styles.footerLink, { color: colors.primary }]}>{t.auth.login}</Text>
-            </Pressable>
-          </Link>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  header: { alignItems: 'center', marginBottom: 24 },
-  title: {
-    fontFamily: Fonts.serifSemiBold,
-    fontSize: 27,
-    letterSpacing: -0.2,
-    marginTop: 12,
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
   },
-  subtitle: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 13.5,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-    maxWidth: 280,
+  heroBanner: {
+    height: 140,
+    borderRadius: 26,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
+  heroImg: {
+    width: '100%',
+    height: '100%',
+  },
+  heroInner: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  logoHalo: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 21,
+    color: '#FFFFFF',
+  },
+  heroSub: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 2,
   },
   errorBox: {
     flexDirection: 'row',
@@ -388,49 +415,66 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   errorText: {
     fontFamily: Fonts.sansMedium,
     color: Colors.danger,
     fontSize: 13,
     flex: 1,
-    lineHeight: 18,
   },
-  form: { gap: 15 },
-  fieldGroup: { gap: 7 },
-  label: { fontFamily: Fonts.sansMedium, fontSize: 13 },
-  hint: { fontFamily: Fonts.sansRegular, fontSize: 12, lineHeight: 17 },
+  formCard: {
+    borderRadius: 26,
+    borderWidth: 1,
+    padding: 20,
+    gap: 14,
+  },
+  fieldGroup: { gap: 6 },
+  label: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12.5,
+  },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 15,
     paddingHorizontal: 14,
-    height: 52,
+    height: 50,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 15 },
-  optionRow: { flexDirection: 'row', gap: 10 },
+  input: {
+    flex: 1,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 15,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   genderChip: {
     flex: 1,
+    height: 48,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1.2,
+    gap: 8,
   },
-  genderText: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
-  consentSection: { gap: 12, marginTop: 4 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  genderText: {
+    fontSize: 14,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
   checkboxBox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
+    width: 21,
+    height: 21,
+    borderRadius: 7,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -446,15 +490,18 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansSemiBold,
     textDecorationLine: 'underline',
   },
-  button: {
-    height: 54,
-    borderRadius: 15,
+  footer: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 20,
   },
-  buttonText: { fontFamily: Fonts.sansSemiBold, color: '#FFFFFF', fontSize: 15.5 },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
-  footerText: { fontFamily: Fonts.sansRegular, fontSize: 14 },
-  footerLink: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
+  footerText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+  },
+  footerLink: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 14,
+  },
 });

@@ -1,19 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  TextInput,
-  Modal,
-  Platform,
   ActivityIndicator,
   Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
 import { Fonts } from '@/src/theme/typography';
@@ -23,6 +22,13 @@ import { isMaleUser } from '@/src/utils/gender';
 import { apiClient } from '@/src/api/client';
 import { useSavedArticles, useToggleSavedArticle } from '@/src/api/bloomClient';
 import { matchesTr } from '@/src/utils/text';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import {
+  RevealView,
+  SmoothModalSheet,
+  SpringCard,
+  triggerHaptic,
+} from '@/src/components/MotionKit';
 
 interface ArticleItem {
   id: string;
@@ -54,20 +60,19 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
   {
     id: 'art-1',
     title: 'Foliküler Evrede Bedeninizde Neler Değişir?',
-    subtitle: 'Foliküler evre regl ile başlar; östrojen yavaş yükselir',
+    subtitle: 'Foliküler evre regl ile başlar; östrojen yavaşça yükselirken enerji tazelenir',
     category: 'cycle',
     categoryName: 'Döngü & Hormonlar',
     author: 'Dr. Zeynep Kaya',
     authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
     readTime: '4 dk',
-    hasAudio: true,
-    audioDuration: '5:20',
+    hasAudio: false,
     summary: 'Foliküler evre adetin ilk gününde başlar ve yumurtlamaya kadar sürer. Enerji artışı genelde kanama bittikten sonra hissedilir.',
     content: [
-      'Foliküler evre, adetin 1. gününden yumurtlamaya kadar sürer. Regl bu evrenin dışına düşmez.',
-      'FSH bir folikülün olgunlaşmasını sağlar. Kanama bittikten sonra östrojen daha belirgin yükselir.',
-      'Birçok kişide enerji ve odaklanma toparlanır; bu bir kural değil, sık görülen bir eğilimdir.',
-      'Yeşil yapraklılar ve protein yeterlidir. Tek bir besin döngüyü değiştirmez. Şikayetiniz varsa hekime danışın.',
+      'Foliküler evre, adetin 1. gününden yumurtlamaya kadar sürer. Regl bu evrenin başlangıcıdır.',
+      'FSH hormonu yeni bir folikülün olgunlaşmasını destekler. Kanama bittikten sonra östrojen daha belirgin yükselir.',
+      'Birçok kişide odaklanma, sosyal enerji ve uyku kalitesi bu dönemde toparlanır. Bedeninin ritmini takip etmek planlarını kolaylaştırır.',
+      'Taze sebzeler, yeterli protein ve düzenli su tüketimi bu dönemi destekler. Olağan dışı şikayetlerde hekiminize danışın.',
     ],
     tags: ['Foliküler Evre', 'Östrojen', 'Enerji', 'Hormonlar'],
     reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
@@ -79,59 +84,76 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
     category: 'fertility',
     categoryName: 'Doğurganlık & Ovülasyon',
     author: 'Prof. Dr. Melis Erdem',
-    authorTitle: 'Üreme Sağlığı ve Tüp Bebek Uzmanı',
+    authorTitle: 'Üreme Sağlığı Uzmanı',
     readTime: '5 dk',
-    hasAudio: true,
-    audioDuration: '6:10',
-    summary: 'Doğurgan dönemin en kritik günü olan ovülasyonu yakalamanın bilimsel ve pratik yöntemleri.',
+    hasAudio: false,
+    summary: 'Doğurgan dönemin en kritik günü olan ovülasyonu yakalamanın bilimsel ve pratik yolları.',
     content: [
-      'Ovülasyon, olgunlaşan yumurtanın fallop tüpüne bırakılması olayıdır ve sperm ile buluşmak için yalnızca 12-24 saat canlı kalır.',
-      'Servikal Mukus Değişimi: Yumurtlamaya yakın günlerde akıntı şeffaf, esnek ve çiğ yumurta akı kıvamına gelir. Bu yapı spermin rahim ağzından kolayca yüzmesini sağlar.',
-      'Bazal Vücut Sıcaklığı (BBT): Yumurtlama gerçekleştiğinde progesteron salgısı nedeniyle vücut sıcaklığınız yaklaşık 0.3 - 0.5 °C yükselir.',
-      'Hafif Kramp ve Hassasiyet (Mittelschmerz): Kadınların yaklaşık %40ı yumurtlama anında kasıkta tek taraflı hafif bir batma veya dolgunluk hisseder.'
+      'Ovülasyon, olgunlaşan yumurtanın fallop tüpüne bırakılmasıdır ve yumurta yaklaşık 12-24 saat canlı kalır.',
+      'Servikal mukus yumurtlamaya yaklaşırken şeffaf, kaygan ve esnek bir yapıya dönüşür.',
+      'Bazal vücut sıcaklığı yumurtlamadan hemen sonra progesteron artışıyla yaklaşık 0.3 - 0.5 °C yükselir.',
+      'Bazı kadınlar yumurtlama anında kasıkta tek taraflı hafif bir dolgunluk veya batma hissedebilir.',
     ],
     tags: ['Ovülasyon', 'Doğurganlık', 'Mukus', 'BBT'],
     reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
   },
   {
     id: 'art-3',
-    title: 'Hamilelikte 1. Trimester: Bebeğinizin Organ Oluşumu',
+    title: 'PMS ve Adet Kramplarını Doğal Yollarla Hafifletme',
+    subtitle: 'Magnezyum, sıcak kompres, nefes ve bitkisel çayların sakinleştirici etkisi',
+    category: 'wellness',
+    categoryName: 'Beslenme & Yaşam',
+    author: 'Uzm. Dyt. Selin Yılmaz',
+    authorTitle: 'Fonksiyonel Beslenme Uzmanı',
+    readTime: '4 dk',
+    hasAudio: false,
+    summary: 'Adet öncesi gerginlik ve kasık ağrılarını nazik günlük alışkanlıklarla yatıştırma rehberi.',
+    content: [
+      'Prostaglandin salgısının artması rahim kaslarında kasılmaya ve kramp hissine yol açabilir.',
+      'Ilık papatya veya rezene çayı ile alt karına sıcak su torbası koymak kan dolaşımını rahatlatır.',
+      'Kafeini azaltmak, magnezyumdan zengin badem-kabak çekirdeği tüketmek ve kısa esneme hareketleri sancıyı hafifletmeye yardımcı olur.',
+    ],
+    tags: ['PMS', 'Adet Sancısı', 'Bitki Çayı', 'Magnezyum'],
+    reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yılmaz',
+  },
+  {
+    id: 'art-4',
+    title: 'Luteal Evrede Ruh Halini ve Uykuyu Dengelemek',
+    subtitle: 'Regl öncesi hassas günlerde kendine şefkatli bir akşam rutini',
+    category: 'mood',
+    categoryName: 'Ruh Hali & Uyku',
+    author: 'Uzm. Psk. Deniz Arı',
+    authorTitle: 'Klinik Psikolog',
+    readTime: '4 dk',
+    hasAudio: false,
+    summary: 'Progesteronun yükseldiği luteal fazda duygusal hassasiyeti anlamak ve uykuyu korumak.',
+    content: [
+      'Yumurtlamadan sonraki iki haftada progesteron yükselir; bu dönem içe dönme ve dinlenme ihtiyacını artırabilir.',
+      'Akşam saatlerinde ekran ışığını kısmak, 4-7-8 nefes egzersizi yapmak ve düşünceleri kısa notlarla yazmak zihni sakinleştirir.',
+      'Duyguların yoğunlaşması bir zayıflık değil, hormonal geçişin doğal bir parçasıdır.',
+    ],
+    tags: ['Luteal Evre', 'Ruh Hali', 'Uyku', 'Nefes'],
+    reviewedBy: 'Uzman İncelemeli • Uzm. Psk. Deniz Arı',
+  },
+  {
+    id: 'art-5',
+    title: 'Hamilelikte 1. Trimester: Bebeğinizin İlk Haftaları',
     subtitle: 'İlk 12 haftada kalp atışı, sinir sistemi ve annenin adaptasyonu',
     category: 'pregnancy',
     categoryName: 'Hamilelik & Doğum',
     author: 'Op. Dr. Elif Arslan',
-    authorTitle: 'Perinatoloji ve Yüksek Riskli Gebelik Uzmanı',
+    authorTitle: 'Perinatoloji Uzmanı',
     readTime: '6 dk',
-    hasAudio: true,
-    audioDuration: '7:45',
-    summary: 'Gebeliğin ilk 3 ayı bebeğin tüm hayati organlarının taslağının çizildiği en mucizevi ve hassas dönemdir.',
+    hasAudio: false,
+    summary: 'Gebeliğin ilk 3 ayı bebeğin temel organ gelişiminin başladığı en hassas ve heyecanlı dönemdir.',
     content: [
-      '5-6. haftalarda bebeğin minik kalbi atmaya başlar ve ultrasonla ilk kez duyulabilir.',
-      'Folik Asit Önemi: Bebeğin beyin ve omurilik gelişimini (nöral tüp) tamamlaması için günlük 400 mcg folik asit aksatılmamalıdır.',
-      'Sabah Bulantıları: HCG ve progesteron hormonlarının yükselmesiyle sabah bulantıları görülebilir. Az az, sık sık ve kuru beslenmek faydalıdır.'
+      '5-6. haftalarda bebeğin kalbi atmaya başlar ve ilk ultrason kontrollerinde izlenebilir.',
+      'Nöral tüp gelişimi için hekiminizin önerdiği günlük folik asit desteğini aksatmamak önemlidir.',
+      'Sabah bulantılarında az ve sık beslenmek, zencefil çayı veya sade krakerler rahatlama sağlayabilir.',
     ],
-    tags: ['Hamilelik', '1. Trimester', 'Bebek Gelişimi', 'Folik Asit'],
+    tags: ['Hamilelik', '1. Trimester', 'Folik Asit'],
     reviewedBy: 'Tıp Kurulu Onaylı • Op. Dr. Elif Arslan',
   },
-  {
-    id: 'art-4',
-    title: 'PMS ve Adet Kramplarını Doğal Yollarla Hafifletme',
-    subtitle: 'Magnezyum, sıcak kompres ve bitkisel çayların gücü',
-    category: 'wellness',
-    categoryName: 'Beslenme & Yaşam',
-    author: 'Uzm. Dyt. Selin Yılmaz',
-    authorTitle: 'Fonksiyonel Tıp Diyetisyeni',
-    readTime: '4 dk',
-    hasAudio: false,
-    summary: 'Adet öncesi gerginlik ve kasık ağrılarını ilaçsız dindirmenin bilimsel yolları.',
-    content: [
-      'Prostaglandin hormonunun rahim kaslarını kasması dismenoreye (adet sancısı) neden olur.',
-      'Magnezyum takviyesi ve papatya çayı kas spazmlarını belirgin şekilde gevşetir.',
-      'Alt karın bölgesine sıcak su torbası uygulamak kan dolaşımını hızlandırır ve ağrı kesici etkisi gösterir.'
-    ],
-    tags: ['PMS', 'Adet Sancısı', 'Magnezyum', 'Doğal Tedavi'],
-    reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yılmaz',
-  }
 ];
 
 const MALE_HIDE_CATS = new Set(['cycle', 'pregnancy', 'conception', 'fertility']);
@@ -139,7 +161,7 @@ const MALE_HIDE_CATS = new Set(['cycle', 'pregnancy', 'conception', 'fertility']
 export default function ArticlesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const male = isMaleUser(user);
   const [selectedCat, setSelectedCat] = useState('all');
@@ -156,35 +178,42 @@ export default function ArticlesScreen() {
   const fetchArticles = async () => {
     try {
       setLoading(true);
-      const res = await apiClient.get<any>(`/api/articles?category=${selectedCat}&search=${encodeURIComponent(searchQuery)}`);
-      const items = Array.isArray(res?.items) ? res.items : (Array.isArray(res?.data?.items) ? res.data.items : null);
+      const res = await apiClient.get<any>(
+        `/api/articles?category=${selectedCat}&search=${encodeURIComponent(searchQuery)}`,
+      );
+      const items = Array.isArray(res?.items)
+        ? res.items
+        : Array.isArray(res?.data?.items)
+          ? res.data.items
+          : null;
       const cats = res?.categories || res?.data?.categories || [];
 
-      if (items) {
+      if (items && items.length > 0) {
         setArticles(male ? items.filter((a: ArticleItem) => !MALE_HIDE_CATS.has(a.category)) : items);
       } else {
         let filtered = FALLBACK_ARTICLES;
-        if (male) filtered = filtered.filter(a => !MALE_HIDE_CATS.has(a.category));
-        if (selectedCat !== 'all') {
-          filtered = filtered.filter(a => a.category === selectedCat);
-        }
+        if (male) filtered = filtered.filter((a) => !MALE_HIDE_CATS.has(a.category));
+        if (selectedCat !== 'all') filtered = filtered.filter((a) => a.category === selectedCat);
         if (searchQuery.trim()) {
-          filtered = filtered.filter(a => matchesTr(a.title, searchQuery) || matchesTr(a.subtitle, searchQuery));
+          filtered = filtered.filter(
+            (a) => matchesTr(a.title, searchQuery) || matchesTr(a.subtitle, searchQuery),
+          );
         }
         setArticles(filtered);
       }
       if (cats.length > 0) {
-        setCategories(male ? cats.filter((c: { id: string }) => c.id === 'all' || !MALE_HIDE_CATS.has(c.id)) : cats);
+        setCategories(
+          male ? cats.filter((c: { id: string }) => c.id === 'all' || !MALE_HIDE_CATS.has(c.id)) : cats,
+        );
       }
-    } catch (e) {
-      console.warn('Makaleler yüklenemedi', e);
+    } catch {
       let filtered = FALLBACK_ARTICLES;
-      if (male) filtered = filtered.filter(a => !MALE_HIDE_CATS.has(a.category));
-      if (selectedCat !== 'all') {
-        filtered = filtered.filter(a => a.category === selectedCat);
-      }
+      if (male) filtered = filtered.filter((a) => !MALE_HIDE_CATS.has(a.category));
+      if (selectedCat !== 'all') filtered = filtered.filter((a) => a.category === selectedCat);
       if (searchQuery.trim()) {
-        filtered = filtered.filter(a => matchesTr(a.title, searchQuery) || matchesTr(a.subtitle, searchQuery));
+        filtered = filtered.filter(
+          (a) => matchesTr(a.title, searchQuery) || matchesTr(a.subtitle, searchQuery),
+        );
       }
       setArticles(filtered);
     } finally {
@@ -203,48 +232,55 @@ export default function ArticlesScreen() {
   }, [male]);
 
   const toggleBookmark = (id: string) => {
+    triggerHaptic('selection');
     toggleSavedArticle.mutate({ articleId: id, kind: 'article' });
   };
 
   const getCategoryColor = (cat: string) => {
     switch (cat) {
       case 'cycle':
-        return Colors.floPink;
+        return colors.primary;
       case 'fertility':
-        return Colors.floTeal;
+        return colors.floTeal;
       case 'pregnancy':
         return Colors.pregnancy;
       case 'mood':
-        return Colors.floPurple;
+        return '#7D5BA6';
       case 'fitness':
-        return Colors.floGreen;
+        return '#4C8B72';
       default:
-        return Colors.primary;
+        return colors.primary;
     }
   };
 
-  const getArticleImage = (article?: ArticleItem) => {
-    if (!article) return AppImages.bloomHeroBg;
-    if (article.category === 'cycle') return AppImages.cycleHormoneFlow;
-    if (article.category === 'pregnancy') return AppImages.babyFetusWomb;
-    if (article.category === 'fertility') return AppImages.pregnancyNutritionPlate;
-    if (article.category === 'fitness') return AppImages.prenatalYogaMom;
-    if (article.category === 'mood') return AppImages.meditationZen;
-    if (article.tags?.some(t => t.toLowerCase().includes('besin') || t.toLowerCase().includes('beslenme'))) return AppImages.pregnancyNutritionPlate;
-    if (article.tags?.some(t => t.toLowerCase().includes('çay') || t.toLowerCase().includes('pcos'))) return AppImages.hormoneWellnessTea;
-    return AppImages.bloomHeroBg;
+  const getArticleImage = (article?: ArticleItem, index = 0) => {
+    if (!article) return AppImages.artFertilityBloom;
+    if (article.category === 'cycle') return AppImages.onboardCycle;
+    if (article.category === 'pregnancy') return AppImages.onboardPregnancy;
+    if (article.category === 'fertility') return AppImages.artFertilityBloom;
+    if (article.category === 'fitness') return AppImages.artYogaFlow;
+    if (article.category === 'mood') return AppImages.artMindfulCalm;
+    if (article.category === 'wellness') return AppImages.artWellnessTea;
+    const pool = [
+      AppImages.onboardCycle,
+      AppImages.artWellnessTea,
+      AppImages.artMindfulCalm,
+      AppImages.artFertilityBloom,
+      AppImages.artYogaFlow,
+    ];
+    return pool[index % pool.length];
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop subtle />
+
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={[styles.screenTitle, { color: colors.text }]}>Rehber</Text>
-            <Text style={[styles.screenSubtitle, { color: colors.textMuted }]}>Kısa okumalar</Text>
-          </View>
-        </View>
+      <RevealView delay={20} style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>Rehber</Text>
+        <Text style={[styles.screenSubtitle, { color: colors.textSecondary }]}>
+          Bedenin ve ruh halin için sakin, güvenilir okumalar
+        </Text>
 
         {/* Search Bar */}
         <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -257,29 +293,33 @@ export default function ArticlesScreen() {
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <Pressable onPress={() => setSearchQuery('')}>
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
               <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </Pressable>
           )}
         </View>
 
-        {/* Category Horizontal Scroll */}
+        {/* Category Pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.catScroll}
         >
-          {categories.map(cat => {
+          {categories.map((cat) => {
             const isActive = selectedCat === cat.id;
             return (
               <Pressable
                 key={cat.id}
-                onPress={() => setSelectedCat(cat.id)}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setSelectedCat(cat.id);
+                }}
                 style={[
                   styles.catChip,
                   {
                     backgroundColor: isActive ? colors.primary : colors.card,
-                    borderColor: isActive ? colors.primary : colors.border,
+                    borderColor: isActive ? colors.primaryDark : colors.border,
+                    borderBottomWidth: isActive ? 3 : 1,
                   },
                 ]}
               >
@@ -288,7 +328,7 @@ export default function ArticlesScreen() {
                     styles.catChipText,
                     {
                       color: isActive ? '#FFFFFF' : colors.textSecondary,
-                      fontFamily: isActive ? Fonts.sansSemiBold : Fonts.sansMedium,
+                      fontFamily: isActive ? Fonts.sansBold : Fonts.sansMedium,
                     },
                   ]}
                 >
@@ -298,433 +338,351 @@ export default function ArticlesScreen() {
             );
           })}
         </ScrollView>
-      </View>
+      </RevealView>
 
       {/* Content */}
-      <ScrollView
-        contentContainerStyle={styles.contentScroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Quick Resource Banners */}
+      <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
+        {/* Illustrated Quick Guides */}
         <View style={styles.quickResourceRow}>
-          <Pressable
-            style={[
-              styles.quickResCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
+          <SpringCard
+            delay={60}
+            style={[styles.quickResCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/articles/faq' as any)}
           >
-            <View style={[styles.quickResIcon, { backgroundColor: colors.inputBg }]}>
-              <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
-            </View>
+            <Image source={AppImages.artWellnessTea} style={styles.quickResImg} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.quickResTitle, { color: colors.text }]}>SSS</Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Sık sorulanlar</Text>
+              <Text style={[styles.quickResTitle, { color: colors.text }]}>Sık Sorulanlar</Text>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Hızlı yanıtlar</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          </Pressable>
+          </SpringCard>
 
-          <Pressable
-            style={[
-              styles.quickResCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
+          <SpringCard
+            delay={100}
+            style={[styles.quickResCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/period/fertility-guide' as any)}
           >
-            <View style={[styles.quickResIcon, { backgroundColor: colors.inputBg }]}>
-              <Ionicons name="leaf-outline" size={20} color={colors.floTeal} />
-            </View>
+            <Image source={AppImages.artFertilityBloom} style={styles.quickResImg} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickResTitle, { color: colors.text }]}>Doğurganlık</Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Pencere ve evreler</Text>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Evre rehberi</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          </Pressable>
+          </SpringCard>
         </View>
 
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={Colors.floPink} />
-            <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-              Makaleler yükleniyor...
-            </Text>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.textMuted }]}>Makaleler hazırlanıyor...</Text>
           </View>
         ) : articles.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="document-text-outline" size={48} color={colors.textMuted} />
+            <Text style={{ fontSize: 36, marginBottom: 8 }}>🌿</Text>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>Sonuç Bulunamadı</Text>
             <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-              Arama kriterlerinize uygun makale bulunamadı.
+              Farklı bir kelime veya kategori deneyebilirsin.
             </Text>
           </View>
         ) : (
           <>
-            {/* Featured Article Card */}
+            {/* Featured Magazine Cover Card */}
             {articles[0] && (
-              <Pressable
-                style={[
-                  styles.featuredCard,
-                  {
-                    backgroundColor: isDark ? colors.card : '#FFFFFF',
-                    borderColor: colors.border,
-                  },
-                ]}
+              <SpringCard
+                delay={120}
+                style={[styles.featuredCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setActiveArticle(articles[0])}
               >
-                <View style={styles.featuredBadgeRow}>
-                  <View
-                    style={[
-                      styles.categoryTag,
-                      { backgroundColor: getCategoryColor(articles[0].category) + '15' },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.categoryTagText,
-                        { color: getCategoryColor(articles[0].category) },
-                      ]}
+                <View style={styles.featuredCoverWrap}>
+                  <Image
+                    source={getArticleImage(articles[0], 0)}
+                    style={styles.featuredCoverImg}
+                    resizeMode="cover"
+                  />
+                  <LinearGradient
+                    colors={['rgba(24,14,18,0.05)', 'rgba(24,14,18,0.62)']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.featuredOverlayTop}>
+                    <View style={[styles.featuredPill, { backgroundColor: 'rgba(255,255,255,0.92)' }]}>
+                      <Text
+                        style={[
+                          styles.featuredPillText,
+                          { color: getCategoryColor(articles[0].category) },
+                        ]}
+                      >
+                        {articles[0].categoryName}
+                      </Text>
+                    </View>
+                    <Pressable
+                      hitSlop={10}
+                      onPress={() => toggleBookmark(articles[0].id)}
+                      style={styles.featuredBookmarkBtn}
                     >
-                      {articles[0].categoryName}
+                      <Ionicons
+                        name={bookmarked.has(articles[0].id) ? 'bookmark' : 'bookmark-outline'}
+                        size={18}
+                        color={bookmarked.has(articles[0].id) ? colors.primary : '#FFFFFF'}
+                      />
+                    </Pressable>
+                  </View>
+                  <View style={styles.featuredOverlayBottom}>
+                    <Text style={styles.featuredCoverTitle} numberOfLines={2}>
+                      {articles[0].title}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={[styles.featuredTitle, { color: colors.text }]}>
-                  {articles[0].title}
-                </Text>
-                <Text
-                  style={[styles.featuredSubtitle, { color: colors.textMuted }]}
-                  numberOfLines={2}
-                >
-                  {articles[0].subtitle}
-                </Text>
-
-                <View style={styles.featuredFooter}>
-                  <View style={styles.authorRow}>
-                    <View style={[styles.authorAvatar, { backgroundColor: Colors.floPinkLight }]}>
-                      <Ionicons name="person" size={14} color={Colors.floPink} />
-                    </View>
-                    <View>
-                      <Text style={[styles.authorName, { color: colors.text }]}>
-                        {articles[0].author}
-                      </Text>
-                      <Text style={[styles.authorTitle, { color: colors.textMuted }]}>
-                        {articles[0].readTime} okuma
-                      </Text>
-                    </View>
+                <View style={styles.featuredBody}>
+                  <Text style={[styles.featuredSubtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+                    {articles[0].subtitle}
+                  </Text>
+                  <View style={styles.featuredMetaRow}>
+                    <Text style={[styles.authorName, { color: colors.text }]}>{articles[0].author}</Text>
+                    <Text style={[styles.readTimeBadge, { color: colors.primary }]}>
+                      {articles[0].readTime} okuma
+                    </Text>
                   </View>
-
-                  <Pressable
-                    hitSlop={12}
-                    onPress={() => toggleBookmark(articles[0].id)}
-                  >
-                    <Ionicons
-                      name={bookmarked.has(articles[0].id) ? 'bookmark' : 'bookmark-outline'}
-                      size={20}
-                      color={bookmarked.has(articles[0].id) ? Colors.floPink : colors.textMuted}
-                    />
-                  </Pressable>
                 </View>
-              </Pressable>
+              </SpringCard>
             )}
 
-            {/* Other Articles List */}
-            <Text style={[styles.sectionHeading, { color: colors.text }]}>Makaleler</Text>
-            {articles.slice(1).map(item => (
-              <Pressable
+            {/* Editorial Article Cards with Hand-Painted Thumbnails */}
+            <Text style={[styles.sectionHeading, { color: colors.text }]}>Senin İçin Seçtiklerimiz</Text>
+            {articles.slice(1).map((item, idx) => (
+              <SpringCard
                 key={item.id}
-                style={[
-                  styles.articleCard,
-                  {
-                    backgroundColor: isDark ? colors.card : '#FFFFFF',
-                    borderColor: colors.border,
-                  },
-                ]}
+                delay={Math.min(160 + idx * 45, 360)}
+                style={[styles.articleCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setActiveArticle(item)}
               >
+                <Image
+                  source={getArticleImage(item, idx + 1)}
+                  style={styles.articleThumb}
+                  resizeMode="cover"
+                />
                 <View style={styles.articleCardBody}>
                   <View style={styles.articleTopRow}>
-                    <Text
-                      style={[
-                        styles.articleCategory,
-                        { color: getCategoryColor(item.category) },
-                      ]}
-                    >
+                    <Text style={[styles.articleCategory, { color: getCategoryColor(item.category) }]}>
                       {item.categoryName}
                     </Text>
-                    <View style={styles.articleMetaRow}>
-                      <Text style={[styles.articleReadTime, { color: colors.textMuted }]}>
-                        {item.readTime}
-                      </Text>
-                    </View>
+                    <Text style={[styles.articleReadTime, { color: colors.textMuted }]}>
+                      {item.readTime}
+                    </Text>
                   </View>
 
-                  <Text style={[styles.articleTitle, { color: colors.text }]}>{item.title}</Text>
-                  <Text
-                    style={[styles.articleSummary, { color: colors.textMuted }]}
-                    numberOfLines={2}
-                  >
+                  <Text style={[styles.articleTitle, { color: colors.text }]} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.articleSummary, { color: colors.textMuted }]} numberOfLines={2}>
                     {item.summary}
                   </Text>
 
                   <View style={styles.articleFooter}>
-                    <Text style={[styles.articleAuthor, { color: colors.textMuted }]}>
+                    <Text style={[styles.articleAuthor, { color: colors.textSecondary }]} numberOfLines={1}>
                       {item.author}
                     </Text>
                     <Pressable hitSlop={10} onPress={() => toggleBookmark(item.id)}>
                       <Ionicons
                         name={bookmarked.has(item.id) ? 'bookmark' : 'bookmark-outline'}
-                        size={18}
-                        color={bookmarked.has(item.id) ? Colors.floPink : colors.textMuted}
+                        size={17}
+                        color={bookmarked.has(item.id) ? colors.primary : colors.textMuted}
                       />
                     </Pressable>
                   </View>
                 </View>
-              </Pressable>
+              </SpringCard>
             ))}
           </>
         )}
-        <View style={{ height: 100 }} />
+
+        <View style={{ height: 112 }} />
       </ScrollView>
 
-      {/* Article Detail Reader Modal */}
-      <Modal
-        visible={activeArticle !== null}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setActiveArticle(null)}
+      {/* Silky Smooth Article Reader Bottom Sheet */}
+      <SmoothModalSheet
+        visible={Boolean(activeArticle)}
+        onClose={() => setActiveArticle(null)}
+        title={activeArticle?.categoryName}
+        subtitle={activeArticle ? `${activeArticle.author} · ${activeArticle.readTime}` : undefined}
       >
         {activeArticle && (
-          <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-            {/* Modal Header */}
-            <View style={[styles.modalHeader, { paddingTop: insets.top + 10 }]}>
-              <Pressable
-                onPress={() => setActiveArticle(null)}
-                style={[styles.closeBtn, { backgroundColor: colors.card }]}
-              >
-                <Ionicons name="close" size={22} color={colors.text} />
-              </Pressable>
-              <View style={styles.modalHeaderActions}>
-                <Pressable
-                  onPress={() => toggleBookmark(activeArticle.id)}
-                  style={[styles.modalActionBtn, { backgroundColor: colors.card }]}
-                >
-                  <Ionicons
-                    name={bookmarked.has(activeArticle.id) ? 'bookmark' : 'bookmark-outline'}
-                    size={20}
-                    color={bookmarked.has(activeArticle.id) ? Colors.floPink : colors.text}
-                  />
-                </Pressable>
-              </View>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 500 }}>
+            <Image
+              source={getArticleImage(activeArticle, 0)}
+              style={styles.readerHeroImg}
+              resizeMode="cover"
+            />
+            <Text style={[styles.readerTitle, { color: colors.text }]}>{activeArticle.title}</Text>
+            <Text style={[styles.readerSub, { color: colors.textSecondary }]}>
+              {activeArticle.subtitle}
+            </Text>
+            <View style={{ gap: 12, marginTop: 14 }}>
+              {(activeArticle.content ?? []).map((para, i) => (
+                <Text key={i} style={[styles.readerPara, { color: colors.text }]}>
+                  {para}
+                </Text>
+              ))}
             </View>
-
-            {/* Modal Scroll Content */}
-            <ScrollView
-              contentContainerStyle={styles.modalScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              <Image source={getArticleImage(activeArticle)} style={styles.modalHeroImg} resizeMode="cover" />
-
-              {/* Category & Badge */}
-              <View style={styles.modalCategoryRow}>
-                <View
-                  style={[
-                    styles.categoryTag,
-                    { backgroundColor: getCategoryColor(activeArticle.category) + '15' },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.categoryTagText,
-                      { color: getCategoryColor(activeArticle.category) },
-                    ]}
-                  >
-                    {activeArticle.categoryName}
-                  </Text>
-                </View>
-                <Text style={[styles.modalReadTime, { color: colors.textMuted }]}>
-                  {activeArticle.readTime} okuma
+            {activeArticle.reviewedBy ? (
+              <View style={[styles.reviewedBox, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
+                <Text style={[styles.reviewedText, { color: colors.primary }]}>
+                  {activeArticle.reviewedBy}
                 </Text>
               </View>
-
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                {activeArticle.title}
-              </Text>
-              <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
-                {activeArticle.subtitle}
-              </Text>
-
-              {/* Author & Review Card */}
-              <View
-                style={[
-                  styles.authorReviewCard,
-                  { backgroundColor: isDark ? colors.card : '#F9F7F8', borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.authorDetailRow}>
-                  <View style={[styles.authorAvatarLarge, { backgroundColor: Colors.floPinkLight }]}>
-                    <Ionicons name="medkit" size={20} color={Colors.floPink} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalAuthorName, { color: colors.text }]}>
-                      {activeArticle.author}
-                    </Text>
-                    <Text style={[styles.modalAuthorTitle, { color: colors.textMuted }]}>
-                      {activeArticle.authorTitle}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.reviewedBadge}>
-                  <Ionicons name="checkmark-circle" size={14} color={Colors.floTeal} />
-                  <Text style={[styles.reviewedBadgeText, { color: Colors.floTeal }]}>
-                    {activeArticle.reviewedBy}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Article Paragraphs */}
-              <View style={styles.paragraphsBox}>
-                {activeArticle.content.map((p, index) => (
-                  <Text
-                    key={index}
-                    style={[
-                      styles.paragraphText,
-                      { color: colors.text, lineHeight: 26 },
-                    ]}
-                  >
-                    {p}
-                  </Text>
-                ))}
-              </View>
-
-              {/* Tags */}
-              <View style={styles.tagsContainer}>
-                {activeArticle.tags.map(tag => (
-                  <View
-                    key={tag}
-                    style={[
-                      styles.tagChip,
-                      { backgroundColor: isDark ? colors.card : '#F3F4F6' },
-                    ]}
-                  >
-                    <Text style={[styles.tagChipText, { color: colors.textMuted }]}>
-                      #{tag}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={{ height: 60 }} />
-            </ScrollView>
-          </View>
+            ) : null}
+            <View style={{ height: 24 }} />
+          </ScrollView>
         )}
-      </Modal>
+      </SmoothModalSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 12 },
-  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
-  screenTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 26, letterSpacing: -0.3 },
-  screenSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 2 },
-  badgePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14 },
-  badgeText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
+  header: { paddingHorizontal: 18, paddingBottom: 8 },
+  screenTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3 },
+  screenSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, marginTop: 2, marginBottom: 14 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    gap: 8,
+    paddingHorizontal: 14,
+    height: 46,
+    gap: 10,
     marginBottom: 12,
   },
-  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14, padding: 0 },
-  catScroll: { gap: 8, paddingVertical: 4 },
-  catChip: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
-  catChipText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
-  contentScroll: { paddingHorizontal: 20, paddingTop: 10 },
-  loadingBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 10 },
-  emptyBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17, marginTop: 12 },
-  emptySubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14.5 },
+  catScroll: { gap: 8, paddingBottom: 6 },
+  catChip: {
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  catChipText: { fontSize: 13 },
+  contentScroll: { paddingHorizontal: 18, paddingTop: 6 },
   quickResourceRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   quickResCard: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 13,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 9,
-  },
-  quickResIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  quickResTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 13.5 },
-  quickResSub: { fontFamily: Fonts.sansRegular, fontSize: 11, marginTop: 1 },
-  featuredCard: {
-    padding: 18,
+    gap: 10,
+    padding: 10,
     borderRadius: 20,
     borderWidth: 1,
-    marginBottom: 20,
-    overflow: 'hidden',
   },
-  featuredHeroImg: { width: '100%', height: 140, borderRadius: 16, marginBottom: 12 },
-  featuredBadgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  categoryTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  categoryTagText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
-  audioTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.floPurpleLight, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  audioTagText: { fontFamily: Fonts.sansSemiBold, fontSize: 11, color: Colors.floPurple },
-  featuredTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 20, lineHeight: 27, marginBottom: 6 },
-  featuredSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 19, marginBottom: 14 },
-  featuredFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
-  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  authorAvatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  authorName: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  authorTitle: { fontFamily: Fonts.sansRegular, fontSize: 10.5 },
-  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12 },
-  articleCard: {
-    padding: 16,
-    borderRadius: 18,
+  quickResImg: { width: 42, height: 42, borderRadius: 13 },
+  quickResTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  quickResSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
+  loadingBox: { alignItems: 'center', paddingVertical: 48, gap: 10 },
+  loadingText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
+  emptyBox: { alignItems: 'center', paddingVertical: 48 },
+  emptyTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
+  emptySubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, marginTop: 4 },
+  featuredCard: {
+    borderRadius: 26,
     borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 20,
+  },
+  featuredCoverWrap: { height: 192, position: 'relative' },
+  featuredCoverImg: { width: '100%', height: '100%' },
+  featuredOverlayTop: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    right: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  featuredPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
+  featuredPillText: { fontFamily: Fonts.sansBold, fontSize: 11 },
+  featuredBookmarkBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(24,14,18,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featuredOverlayBottom: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 14,
+  },
+  featuredCoverTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 20,
+    lineHeight: 26,
+    color: '#FFFFFF',
+  },
+  featuredBody: { padding: 16 },
+  featuredSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
+  featuredMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  authorName: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
+  readTimeBadge: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  sectionHeading: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 20,
     marginBottom: 12,
   },
-  articleCardBody: {},
-  articleTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  articleCategory: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
-  articleMetaRow: { flexDirection: 'row', alignItems: 'center' },
+  articleCard: {
+    flexDirection: 'row',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 11,
+    marginBottom: 12,
+    gap: 12,
+  },
+  articleThumb: {
+    width: 88,
+    height: 102,
+    borderRadius: 16,
+  },
+  articleCardBody: { flex: 1, justifyContent: 'space-between' },
+  articleTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  articleCategory: { fontFamily: Fonts.sansBold, fontSize: 11 },
   articleReadTime: { fontFamily: Fonts.sansMedium, fontSize: 11 },
-  articleTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5, lineHeight: 22, marginBottom: 5 },
-  articleSummary: { fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 18, marginBottom: 10 },
-  articleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
-  articleAuthor: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
-  modalContainer: { flex: 1 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 12 },
-  closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  modalHeaderActions: { flexDirection: 'row', gap: 8 },
-  modalActionBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  modalScroll: { paddingHorizontal: 20, paddingTop: 8 },
-  modalHeroImg: { width: '100%', height: 160, borderRadius: 20, marginBottom: 16 },
-  modalCategoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  modalReadTime: { fontFamily: Fonts.sansMedium, fontSize: 12 },
-  modalTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 24, lineHeight: 31, marginBottom: 8 },
-  modalSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 14.5, lineHeight: 21, marginBottom: 16 },
-  authorReviewCard: { padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 16 },
-  authorDetailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  authorAvatarLarge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  modalAuthorName: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
-  modalAuthorTitle: { fontFamily: Fonts.sansRegular, fontSize: 12 },
-  reviewedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
-  reviewedBadgeText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
-  audioPlayerBar: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 16, marginBottom: 20 },
-  playIconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.floPurple, alignItems: 'center', justifyContent: 'center' },
-  audioTitleText: { fontFamily: Fonts.sansSemiBold, fontSize: 13, color: Colors.floPurple },
-  audioTimeText: { fontFamily: Fonts.sansRegular, fontSize: 11, color: Colors.floPurple, opacity: 0.8 },
-  paragraphsBox: { gap: 14, marginBottom: 24 },
-  paragraphText: { fontFamily: Fonts.sansRegular, fontSize: 15.5, lineHeight: 24 },
-  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tagChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  tagChipText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
+  articleTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 15.5, lineHeight: 21, marginTop: 3 },
+  articleSummary: { fontFamily: Fonts.sansRegular, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  articleFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  articleAuthor: { fontFamily: Fonts.sansMedium, fontSize: 11.5, flex: 1 },
+  readerHeroImg: {
+    width: '100%',
+    height: 168,
+    borderRadius: 20,
+    marginBottom: 14,
+  },
+  readerTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 22, lineHeight: 29 },
+  readerSub: { fontFamily: Fonts.sansMedium, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  readerPara: { fontFamily: Fonts.sansRegular, fontSize: 15, lineHeight: 24 },
+  reviewedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 18,
+  },
+  reviewedText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5, flex: 1 },
 });

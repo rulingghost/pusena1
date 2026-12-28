@@ -17,6 +17,8 @@ import { localDateKey } from '@/src/utils/dateOnly';
 
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { triggerHaptic } from '@/src/components/MotionKit';
 
 const DAY_NAMES = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
@@ -297,10 +299,12 @@ export default function PeriodScreen() {
   };
 
   const prevMonth = () => {
+    triggerHaptic('selection');
     if (viewMonth === 1) { setViewMonth(12); setViewYear(y => y - 1); }
     else setViewMonth(m => m - 1);
   };
   const nextMonth = () => {
+    triggerHaptic('selection');
     if (viewMonth === 12) { setViewMonth(1); setViewYear(y => y + 1); }
     else setViewMonth(m => m + 1);
   };
@@ -313,10 +317,10 @@ export default function PeriodScreen() {
   const startDow = (firstDay.getDay() + 6) % 7;
 
   const getColor = (type?: string) => {
-    if (type === 'period') return Colors.period;
-    if (type === 'fertile') return Colors.success;
+    if (type === 'period') return colors.primary;
+    if (type === 'fertile') return colors.floTeal;
     if (type === 'ovulation') return Colors.pregnancy;
-    if (type === 'predicted') return Colors.period + '40';
+    if (type === 'predicted') return colors.primary + '40';
     return 'transparent';
   };
 
@@ -325,6 +329,7 @@ export default function PeriodScreen() {
   if (!currentCycle) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LivingThemeBackdrop subtle />
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Ionicons name="arrow-back" size={20} color={colors.text} />
@@ -337,7 +342,7 @@ export default function PeriodScreen() {
             <Ionicons name="calendar-outline" size={28} color={colors.primary} />
           </View>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Henüz regl takibi başlatılmamış</Text>
-          <Pressable style={[styles.startBtn, { backgroundColor: Colors.period }]} onPress={() => router.push('/setup/period')}>
+          <Pressable style={[styles.startBtn, { backgroundColor: colors.primary }]} onPress={() => router.push('/setup/period')}>
             <Text style={styles.startBtnText}>Takibi Başlat</Text>
           </Pressable>
         </View>
@@ -347,9 +352,10 @@ export default function PeriodScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop subtle />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 8 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.period} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>

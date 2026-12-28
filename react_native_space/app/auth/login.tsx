@@ -1,31 +1,35 @@
 import React, { useState } from 'react';
 import {
-  View,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  Pressable,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-  Linking,
+  View,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { getErrorMessage, customFetch } from '@/src/api/customFetch';
 import { getApiBase } from '@/src/api/apiBase';
 import { Colors } from '@/src/theme/colors';
 import { getPostAuthRoute } from '@/src/utils/routing';
 import type { UserResponseDto, AuthResponseDto } from '@/src/api/generated/schemas';
 import { BrandLogo } from '@/src/components/BrandLogo';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { FloatingArt, RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -35,6 +39,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
   const [isTermsAccepted, setIsTermsAccepted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -45,13 +50,14 @@ export default function LoginScreen() {
       return;
     }
     if (!isTermsAccepted) {
-      setError('Lütfen devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası\'nı onaylayın');
+      setError("Lütfen devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası'nı onaylayın");
       return;
     }
     setIsLoading(true);
     setError('');
     try {
       await login(email.trim(), password);
+      triggerHaptic('success');
       router.replace('/');
     } catch (e) {
       setError(getErrorMessage(e, 'Giriş başarısız'));
@@ -62,7 +68,7 @@ export default function LoginScreen() {
 
   const handleGoogleLogin = async () => {
     if (!isTermsAccepted) {
-      setError('Lütfen Google ile devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası\'nı onaylayın');
+      setError("Lütfen Google ile devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası'nı onaylayın");
       return;
     }
     try {
@@ -98,6 +104,7 @@ export default function LoginScreen() {
             });
             if (res?.token && res?.refreshToken && res?.user) {
               await setAuthFromCallback(res.token, res.refreshToken, res.user);
+              triggerHaptic('success');
               router.replace(getPostAuthRoute(res.user));
               return;
             }
@@ -109,6 +116,7 @@ export default function LoginScreen() {
           if (token && refreshToken && userStr) {
             const userData = JSON.parse(decodeURIComponent(userStr)) as UserResponseDto;
             await setAuthFromCallback(token, refreshToken, userData);
+            triggerHaptic('success');
             router.replace(getPostAuthRoute(userData));
           }
         }
@@ -122,7 +130,7 @@ export default function LoginScreen() {
 
   const handleAppleLogin = async () => {
     if (!isTermsAccepted) {
-      setError('Lütfen Apple ile devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası\'nı onaylayın');
+      setError("Lütfen Apple ile devam etmeden önce Kullanım Koşulları ve Gizlilik Politikası'nı onaylayın");
       return;
     }
     try {
@@ -132,19 +140,16 @@ export default function LoginScreen() {
           setError('Bu cihazda Apple ile Giriş desteklenmiyor.');
           return;
         }
-
         const credential = await AppleAuthentication.signInAsync({
           requestedScopes: [
             AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
             AppleAuthentication.AppleAuthenticationScope.EMAIL,
           ],
         });
-
         if (!credential.identityToken) {
           setError('Apple kimlik doğrulaması tamamlanamadı.');
           return;
         }
-
         setIsLoading(true);
         setError('');
         const res = await customFetch<AuthResponseDto>('/api/auth/apple', {
@@ -161,18 +166,16 @@ export default function LoginScreen() {
               : undefined,
           }),
         });
-
         if (res?.token && res?.refreshToken && res?.user) {
           await setAuthFromCallback(res.token, res.refreshToken, res.user);
+          triggerHaptic('success');
           router.replace(getPostAuthRoute(res.user));
         }
       } else {
         setError('Apple ile Giriş yalnızca iOS cihazlarda desteklenmektedir.');
       }
     } catch (e: any) {
-      if (e?.code === 'ERR_REQUEST_CANCELED') {
-        return;
-      }
+      if (e?.code === 'ERR_REQUEST_CANCELED') return;
       setError(getErrorMessage(e, 'Apple ile giriş başarısız'));
     } finally {
       setIsLoading(false);
@@ -180,192 +183,249 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingTop: Math.max(insets.top + 24, 44), paddingBottom: Math.max(insets.bottom + 24, 32) },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop subtle />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
-          <BrandLogo size={68} />
-          <Text style={[styles.brandTitle, { color: colors.text }]}>Pusena</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Döngü ve sağlık takibine kaldığın yerden devam et.
-          </Text>
-        </View>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingTop: Math.max(insets.top + 16, 36), paddingBottom: Math.max(insets.bottom + 28, 36) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Illustrated Welcome Garden Banner */}
+          <RevealView delay={30}>
+            <FloatingArt amplitude={4} duration={4000}>
+              <View style={[styles.heroBanner, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                <Image source={AppImages.authWelcome} style={styles.heroImg} resizeMode="cover" />
+                <LinearGradient
+                  colors={['rgba(24,14,18,0.04)', 'rgba(24,14,18,0.58)']}
+                  style={styles.heroOverlay}
+                />
+                <View style={styles.heroContent}>
+                  <View style={styles.logoHalo}>
+                    <BrandLogo size={42} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.heroTitle}>Pusena’ya Hoş Geldin</Text>
+                    <Text style={styles.heroSubtitle}>
+                      Sana özel sakin döngü ve özbakım alanın
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </FloatingArt>
+          </RevealView>
 
-        {error ? (
-          <View style={[styles.errorBox, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '2E' }]}>
-            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
+          {error ? (
+            <RevealView delay={0}>
+              <View
+                style={[
+                  styles.errorBox,
+                  { backgroundColor: Colors.danger + '14', borderColor: Colors.danger + '38' },
+                ]}
+              >
+                <Ionicons name="alert-circle" size={18} color={Colors.danger} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            </RevealView>
+          ) : null}
 
-        <View style={styles.form}>
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta veya kullanıcı adı</Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder="ornek@eposta.com"
-                placeholderTextColor={colors.textMuted}
-                value={email}
-                onChangeText={(val) => {
-                  setEmail(val);
-                  setError('');
-                }}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+          <RevealView delay={100} style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta veya kullanıcı adı</Text>
+              <View
+                style={[
+                  styles.inputContainer,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: focusedField === 'email' ? colors.primary : colors.border,
+                    borderWidth: focusedField === 'email' ? 1.6 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={focusedField === 'email' ? colors.primary : colors.textMuted}
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder="ornek@eposta.com"
+                  placeholderTextColor={colors.textMuted}
+                  value={email}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
+                  onChangeText={(val) => {
+                    setEmail(val);
+                    setError('');
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
             </View>
-          </View>
 
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Şifre</Text>
-              <Link href="/auth/forgot-password" asChild>
-                <Pressable hitSlop={8}>
-                  <Text style={[styles.forgotText, { color: colors.primary }]}>Şifremi unuttum</Text>
+            <View style={styles.fieldGroup}>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, { color: colors.textSecondary }]}>Şifre</Text>
+                <Link href="/auth/forgot-password" asChild>
+                  <Pressable hitSlop={8}>
+                    <Text style={[styles.forgotText, { color: colors.primary }]}>Şifremi unuttum</Text>
+                  </Pressable>
+                </Link>
+              </View>
+              <View
+                style={[
+                  styles.inputContainer,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: focusedField === 'password' ? colors.primary : colors.border,
+                    borderWidth: focusedField === 'password' ? 1.6 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={18}
+                  color={focusedField === 'password' ? colors.primary : colors.textMuted}
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder="Şifrenizi girin"
+                  placeholderTextColor={colors.textMuted}
+                  value={password}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
+                  onChangeText={(val) => {
+                    setPassword(val);
+                    setError('');
+                  }}
+                  secureTextEntry={!showPassword}
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
                 </Pressable>
-              </Link>
+              </View>
             </View>
-            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder="Şifrenizi girin"
-                placeholderTextColor={colors.textMuted}
-                value={password}
-                onChangeText={(val) => {
-                  setPassword(val);
-                  setError('');
-                }}
-                secureTextEntry={!showPassword}
-              />
-              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
+
+            <Pressable
+              style={styles.checkboxRow}
+              onPress={() => {
+                triggerHaptic('selection');
+                setIsTermsAccepted(!isTermsAccepted);
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isTermsAccepted }}
+            >
+              <View
+                style={[
+                  styles.checkboxBox,
+                  {
+                    borderColor: isTermsAccepted ? colors.primary : colors.border,
+                    backgroundColor: isTermsAccepted ? colors.primary : colors.inputBg,
+                  },
+                ]}
+              >
+                {isTermsAccepted ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+              </View>
+              <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.inlineLink, { color: colors.text }]}
+                  onPress={() => Linking.openURL('https://pusena-api.vercel.app/privacy')}
+                >
+                  Kullanım Koşulları
+                </Text>{' '}
+                ve{' '}
+                <Text
+                  style={[styles.inlineLink, { color: colors.text }]}
+                  onPress={() => Linking.openURL('https://pusena-api.vercel.app/privacy')}
+                >
+                  Gizlilik Politikası
+                </Text>
+                ’nı okudum, kabul ediyorum.
+              </Text>
+            </Pressable>
+
+            <SpringButton
+              title="Giriş Yap"
+              icon="arrow-forward"
+              onPress={handleLogin}
+              loading={isLoading}
+              disabled={isLoading}
+              haptic="medium"
+            />
+
+            <View style={styles.divider}>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              <Text style={[styles.dividerText, { color: colors.textMuted }]}>veya</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            </View>
+
+            {Platform.OS === 'ios' && (
+              <SpringButton
+                variant="secondary"
+                color={isDark ? '#FFFFFF' : '#181415'}
+                lipColor={isDark ? '#CFCFCF' : '#000000'}
+                onPress={handleAppleLogin}
+                disabled={isLoading}
+              >
+                <View style={styles.socialInner}>
+                  <Ionicons name="logo-apple" size={19} color={isDark ? '#181415' : '#FFFFFF'} />
+                  <Text style={[styles.socialText, { color: isDark ? '#181415' : '#FFFFFF' }]}>
+                    Apple ile Devam Et
+                  </Text>
+                </View>
+              </SpringButton>
+            )}
+
+            <SpringButton
+              variant="secondary"
+              onPress={handleGoogleLogin}
+              disabled={isLoading}
+            >
+              <View style={styles.socialInner}>
+                <Ionicons name="logo-google" size={18} color={colors.primary} />
+                <Text style={[styles.socialText, { color: colors.text }]}>Google ile Devam Et</Text>
+              </View>
+            </SpringButton>
+          </RevealView>
+
+          <RevealView delay={190} style={styles.footer}>
+            <Text style={[styles.footerText, { color: colors.textSecondary }]}>Hesabın yok mu? </Text>
+            <Link href="/auth/register" asChild>
+              <Pressable hitSlop={8}>
+                <Text style={[styles.footerLink, { color: colors.primary }]}>Kayıt Ol</Text>
               </Pressable>
-            </View>
-          </View>
+            </Link>
+          </RevealView>
 
           <Pressable
-            style={styles.checkboxRow}
-            onPress={() => setIsTermsAccepted(!isTermsAccepted)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: isTermsAccepted }}
+            style={styles.privacyBtn}
+            onPress={() => Linking.openURL('https://pusena-api.vercel.app/privacy')}
           >
-            <View
-              style={[
-                styles.checkboxBox,
-                {
-                  borderColor: isTermsAccepted ? colors.primary : colors.border,
-                  backgroundColor: isTermsAccepted ? colors.primary : colors.card,
-                },
-              ]}
-            >
-              {isTermsAccepted ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
-            </View>
-            <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
-              <Text
-                style={[styles.inlineLink, { color: colors.text }]}
-                onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-              >
-                Kullanım Koşulları
-              </Text>{' '}
-              ve{' '}
-              <Text
-                style={[styles.inlineLink, { color: colors.text }]}
-                onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-              >
-                Gizlilik Politikası
-              </Text>
-              ’nı okudum, kabul ediyorum.
+            <Text style={[styles.privacyText, { color: colors.textMuted }]}>
+              Gizlilik Politikası ve Kullanım Koşulları
             </Text>
           </Pressable>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { backgroundColor: colors.primary, opacity: pressed || isLoading ? 0.88 : 1 },
-            ]}
-            onPress={handleLogin}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryButtonText}>Giriş Yap</Text>
-            )}
-          </Pressable>
-
-          <View style={styles.divider}>
-            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            <Text style={[styles.dividerText, { color: colors.textMuted }]}>veya</Text>
-            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-          </View>
-
-          {Platform.OS === 'ios' && (
-            <Pressable
-              style={[styles.socialButton, { backgroundColor: isDark ? '#FFFFFF' : '#181415', borderColor: 'transparent' }]}
-              onPress={handleAppleLogin}
-              disabled={isLoading}
-            >
-              <Ionicons name="logo-apple" size={19} color={isDark ? '#181415' : '#FFFFFF'} />
-              <Text style={[styles.socialText, { color: isDark ? '#181415' : '#FFFFFF' }]}>Apple ile Devam Et</Text>
-            </Pressable>
+          {__DEV__ && (
+            <Link href="/auth/server" asChild>
+              <Pressable style={styles.serverLink}>
+                <Ionicons name="settings-outline" size={14} color={colors.textMuted} />
+                <Text style={[styles.serverLinkText, { color: colors.textMuted }]}>Sunucu adresi</Text>
+              </Pressable>
+            </Link>
           )}
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.socialButton,
-              {
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-            onPress={handleGoogleLogin}
-          >
-            <Ionicons name="logo-google" size={17} color={isDark ? '#F5EFEF' : '#231A1D'} />
-            <Text style={[styles.socialText, { color: colors.text }]}>Google ile Devam Et</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>Hesabın yok mu? </Text>
-          <Link href="/auth/register" asChild>
-            <Pressable hitSlop={8}>
-              <Text style={[styles.footerLink, { color: colors.primary }]}>Kayıt Ol</Text>
-            </Pressable>
-          </Link>
-        </View>
-
-        <Pressable
-          style={styles.privacyBtn}
-          onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-        >
-          <Text style={[styles.privacyText, { color: colors.textMuted }]}>
-            Gizlilik Politikası ve Kullanım Koşulları
-          </Text>
-        </Pressable>
-
-        {__DEV__ && (
-          <Link href="/auth/server" asChild>
-            <Pressable style={styles.serverLink}>
-              <Ionicons name="settings-outline" size={14} color={colors.textMuted} />
-              <Text style={[styles.serverLinkText, { color: colors.textMuted }]}>Sunucu adresi</Text>
-            </Pressable>
-          </Link>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -374,25 +434,55 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
-  header: {
+  heroBanner: {
+    height: 178,
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 18,
+    shadowColor: '#2B161C',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  heroImg: {
+    width: '100%',
+    height: '100%',
+  },
+  heroOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroContent: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 28,
+    gap: 12,
   },
-  brandTitle: {
+  logoHalo: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 30,
+    fontSize: 22,
+    color: '#FFFFFF',
     letterSpacing: -0.2,
-    marginTop: 14,
   },
-  subtitle: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-    maxWidth: 280,
+  heroSubtitle: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.92)',
+    marginTop: 2,
   },
   errorBox: {
     flexDirection: 'row',
@@ -400,9 +490,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   errorText: {
     fontFamily: Fonts.sansMedium,
@@ -411,7 +501,17 @@ const styles = StyleSheet.create({
     flex: 1,
     lineHeight: 18,
   },
-  form: { gap: 16 },
+  formCard: {
+    borderRadius: 26,
+    borderWidth: 1,
+    padding: 20,
+    gap: 15,
+    shadowColor: '#2B161C',
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
   fieldGroup: { gap: 7 },
   labelRow: {
     flexDirection: 'row',
@@ -419,8 +519,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontFamily: Fonts.sansMedium,
-    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12.5,
   },
   forgotText: {
     fontFamily: Fonts.sansSemiBold,
@@ -429,8 +529,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: 14,
     height: 52,
   },
@@ -447,9 +546,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   checkboxBox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 7,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -465,18 +564,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansSemiBold,
     textDecorationLine: 'underline',
   },
-  primaryButton: {
-    height: 54,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  primaryButtonText: {
-    fontFamily: Fonts.sansSemiBold,
-    color: '#FFFFFF',
-    fontSize: 15.5,
-  },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -488,10 +575,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansMedium,
     fontSize: 12.5,
   },
-  socialButton: {
-    height: 52,
-    borderRadius: 15,
-    borderWidth: 1,
+  socialInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -505,19 +589,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 28,
+    marginTop: 22,
   },
   footerText: {
     fontFamily: Fonts.sansRegular,
     fontSize: 14,
   },
   footerLink: {
-    fontFamily: Fonts.sansSemiBold,
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
   },
   privacyBtn: {
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
   },
   privacyText: {
     fontFamily: Fonts.sansRegular,
@@ -529,7 +613,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 18,
+    marginTop: 16,
   },
   serverLinkText: {
     fontFamily: Fonts.sansRegular,

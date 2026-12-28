@@ -1,23 +1,36 @@
 /**
  * Pusena Visual Assets Registry
- * Centralized image mappings for rich UI hero banners and background sections
+ * Cohesive hand-painted watercolor & gouache botanical illustrations
  */
 export const AppImages = {
-  bloomHeroBg: require('@/assets/images/bloom_hero_bg.jpg'),
+  // Primary cohesive editorial illustrations
+  onboardCycle: require('@/assets/images/onboard_cycle.jpg'),
+  onboardPregnancy: require('@/assets/images/onboard_pregnancy.jpg'),
+  onboardPartner: require('@/assets/images/onboard_partner.jpg'),
+  authWelcome: require('@/assets/images/auth_welcome.jpg'),
+  artWellnessTea: require('@/assets/images/art_wellness_tea.jpg'),
+  artMindfulCalm: require('@/assets/images/art_mindful_calm.jpg'),
+  artFertilityBloom: require('@/assets/images/art_fertility_bloom.jpg'),
+  artYogaFlow: require('@/assets/images/art_yoga_flow.jpg'),
+
+  // Brand emblem
   pusenaLogo: require('@/assets/images/pusena-logo.png'),
-  babyFetusWomb: require('@/assets/images/baby_fetus_womb.jpg'),
-  babySleepingClouds: require('@/assets/images/baby_sleeping_clouds.jpg'),
-  coupleRomanticHug: require('@/assets/images/couple_romantic_hug.jpg'),
-  cycleHormoneFlow: require('@/assets/images/cycle_hormone_flow.jpg'),
-  pregnancyNutritionPlate: require('@/assets/images/pregnancy_nutrition_plate.jpg'),
-  prenatalYogaMom: require('@/assets/images/prenatal_yoga_mom.jpg'),
-  waterHydrationPure: require('@/assets/images/water_hydration_pure.jpg'),
-  peacefulNightSleep: require('@/assets/images/peaceful_night_sleep.jpg'),
-  loveLetterScrapbook: require('@/assets/images/love_letter_scrapbook.jpg'),
-  babyHealthCare: require('@/assets/images/baby_health_care.jpg'),
-  hormoneWellnessTea: require('@/assets/images/hormone_wellness_tea.jpg'),
-  hospitalBagReady: require('@/assets/images/hospital_bag_ready.jpg'),
-  appWelcomeCard: require('@/assets/images/app_welcome_card.jpg'),
-  meditationZen: require('@/assets/images/meditation_zen.jpg'),
-  babyGrowthMilestone: require('@/assets/images/baby_growth_milestone.jpg'),
+
+  // Legacy keys mapped to cohesive new illustrations so every screen is upgraded
+  bloomHeroBg: require('@/assets/images/art_fertility_bloom.jpg'),
+  babyFetusWomb: require('@/assets/images/onboard_pregnancy.jpg'),
+  babySleepingClouds: require('@/assets/images/onboard_pregnancy.jpg'),
+  coupleRomanticHug: require('@/assets/images/onboard_partner.jpg'),
+  cycleHormoneFlow: require('@/assets/images/onboard_cycle.jpg'),
+  pregnancyNutritionPlate: require('@/assets/images/art_wellness_tea.jpg'),
+  prenatalYogaMom: require('@/assets/images/art_yoga_flow.jpg'),
+  waterHydrationPure: require('@/assets/images/art_wellness_tea.jpg'),
+  peacefulNightSleep: require('@/assets/images/art_mindful_calm.jpg'),
+  loveLetterScrapbook: require('@/assets/images/onboard_partner.jpg'),
+  babyHealthCare: require('@/assets/images/onboard_pregnancy.jpg'),
+  hormoneWellnessTea: require('@/assets/images/art_wellness_tea.jpg'),
+  hospitalBagReady: require('@/assets/images/auth_welcome.jpg'),
+  appWelcomeCard: require('@/assets/images/auth_welcome.jpg'),
+  meditationZen: require('@/assets/images/art_mindful_calm.jpg'),
+  babyGrowthMilestone: require('@/assets/images/onboard_pregnancy.jpg'),
 };

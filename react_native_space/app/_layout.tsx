@@ -46,7 +46,7 @@ function ApiBaseGate({ children }: { children: React.ReactNode }) {
 
 function ThemedStatusBar() {
   const { isDark } = useAppTheme();
-  return <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />;
+  return <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />;
 }
 
 function RootNavigator() {
@@ -58,24 +58,28 @@ function RootNavigator() {
       <Stack
         screenOptions={{
           headerShown: false,
-          animation: 'fade',
-          animationDuration: 260,
+          animation: 'fade_from_bottom',
+          animationDuration: 300,
+          gestureEnabled: true,
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="auth" />
-        <Stack.Screen name="setup" />
-        <Stack.Screen name="tabs" />
-        <Stack.Screen name="notifications" options={{ headerShown: false, presentation: 'card' }} />
-        <Stack.Screen name="pregnancy" options={{ headerShown: false }} />
-        <Stack.Screen name="period" options={{ headerShown: false }} />
-        <Stack.Screen name="story" options={{ headerShown: false }} />
-        <Stack.Screen name="community" options={{ headerShown: false }} />
-        <Stack.Screen name="profile" options={{ headerShown: false }} />
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
-        <Stack.Screen name="articles" options={{ headerShown: false }} />
+        <Stack.Screen name="index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="onboarding" options={{ animation: 'fade', animationDuration: 360 }} />
+        <Stack.Screen name="auth" options={{ animation: 'fade', animationDuration: 320 }} />
+        <Stack.Screen name="setup" options={{ animation: 'slide_from_right', animationDuration: 320 }} />
+        <Stack.Screen name="tabs" options={{ animation: 'fade', animationDuration: 340 }} />
+        <Stack.Screen
+          name="notifications"
+          options={{ headerShown: false, animation: 'slide_from_bottom', animationDuration: 300 }}
+        />
+        <Stack.Screen name="pregnancy" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="period" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="story" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="community" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="profile" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="admin" options={{ headerShown: false, animation: 'ios_from_right' }} />
+        <Stack.Screen name="articles" options={{ headerShown: false, animation: 'ios_from_right' }} />
       </Stack>
     </View>
   );

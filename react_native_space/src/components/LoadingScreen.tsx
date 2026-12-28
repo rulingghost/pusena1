@@ -1,16 +1,46 @@
-import React from 'react';
-import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/src/theme/useTheme';
-import { BrandLogo } from '@/src/components/BrandLogo';
 import { Fonts } from '@/src/theme/typography';
+import { BrandLogo } from '@/src/components/BrandLogo';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
 
 export function LoadingScreen() {
   const { colors } = useTheme();
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] });
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <BrandLogo size={88} />
-      <Text style={[styles.wordmark, { color: colors.text }]}>Pusena</Text>
-      <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 22 }} />
+      <LivingThemeBackdrop subtle />
+      <Animated.View style={[styles.logoWrap, { opacity, transform: [{ scale }] }]}>
+        <BrandLogo size={76} />
+      </Animated.View>
+      <Text style={[styles.brand, { color: colors.text }]}>Pusena</Text>
+      <Text style={[styles.sub, { color: colors.textMuted }]}>Senin için hazırlanıyor...</Text>
     </View>
   );
 }
@@ -18,14 +48,20 @@ export function LoadingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 32,
+    justifyContent: 'center',
   },
-  wordmark: {
+  logoWrap: {
+    marginBottom: 14,
+  },
+  brand: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 22,
-    letterSpacing: 0.4,
-    marginTop: 14,
+    fontSize: 26,
+    letterSpacing: -0.2,
+  },
+  sub: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+    marginTop: 6,
   },
 });

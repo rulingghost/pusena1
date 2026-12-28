@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useCommunityControllerLikePost, useCommunityControllerSavePost } from '@/src/api/generated/api';
 import type { CommunityPostResponseDto } from '@/src/api/generated/schemas';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
@@ -12,6 +13,8 @@ import { useSearchUsers, useToggleFollow, useMyPosts } from '@/src/api/bloomClie
 import type { CommunityUser, MyPostWithComments } from '@/src/api/bloomClient';
 import { customFetch } from '@/src/api/customFetch';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { RevealView, SpringCard, triggerHaptic } from '@/src/components/MotionKit';
 
 const CATEGORIES = [
   { key: undefined, label: 'Tümü' },
@@ -226,6 +229,7 @@ export default function CommunityScreen() {
   }, [refetchMyPosts]);
 
   const handleLike = (postId: string) => {
+    triggerHaptic('medium');
     likeMutation.mutate({ postId }, {
       onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] }); },
       onError: () => Alert.alert('Hata', 'Beğeni kaydedilemedi.'),
@@ -233,6 +237,7 @@ export default function CommunityScreen() {
   };
 
   const handleSave = (postId: string) => {
+    triggerHaptic('selection');
     saveMutation.mutate({ postId }, {
       onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] }); },
       onError: () => Alert.alert('Hata', 'Kaydetme işlemi başarısız.'),
@@ -241,11 +246,15 @@ export default function CommunityScreen() {
 
   const openProfile = (userId?: string) => {
     if (!userId) return;
+    triggerHaptic('light');
     router.push(`/community/user/${userId}`);
   };
 
   const renderPost = ({ item }: { item: CommunityPostResponseDto }) => (
-    <Pressable style={[styles.postCard, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push(`/community/${item?.id}`)}>
+    <SpringCard
+      style={[styles.postCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={() => router.push(`/community/${item?.id}`)}
+    >
       <View style={styles.postHeader}>
         <Pressable style={styles.authorTap} onPress={() => openProfile(item?.authorId)} hitSlop={4}>
           <UserAvatar uri={item?.authorAvatarUrl} name={item?.authorName} size={38} radius={14} />
@@ -255,8 +264,8 @@ export default function CommunityScreen() {
           </View>
         </Pressable>
         {item?.category && (
-          <View style={[styles.catBadge, { backgroundColor: Colors.community + '15' }]}>
-            <Text style={[styles.catBadgeText, { color: Colors.community }]}>{item.category}</Text>
+          <View style={[styles.catBadge, { backgroundColor: colors.accentLight }]}>
+            <Text style={[styles.catBadgeText, { color: colors.primary }]}>{item.category}</Text>
           </View>
         )}
       </View>
@@ -265,36 +274,46 @@ export default function CommunityScreen() {
         <Text style={[styles.editedHint, { color: colors.textMuted }]}>✏️ Düzenlendi</Text>
       )}
       <View style={[styles.postActions, { borderTopColor: colors.border }]}>
-        <Pressable style={[styles.actionBtn, { backgroundColor: item?.isLiked ? Colors.period + '12' : 'transparent' }]} onPress={() => handleLike(item?.id)}>
-          <Ionicons name={item?.isLiked ? 'heart' : 'heart-outline'} size={18} color={item?.isLiked ? Colors.period : colors.textMuted} />
-          <Text style={[styles.actionText, { color: item?.isLiked ? Colors.period : colors.textMuted }]}>{item?.likesCount ?? 0}</Text>
+        <Pressable style={[styles.actionBtn, { backgroundColor: item?.isLiked ? colors.primary + '16' : 'transparent' }]} onPress={() => handleLike(item?.id)}>
+          <Ionicons name={item?.isLiked ? 'heart' : 'heart-outline'} size={18} color={item?.isLiked ? colors.primary : colors.textMuted} />
+          <Text style={[styles.actionText, { color: item?.isLiked ? colors.primary : colors.textMuted }]}>{item?.likesCount ?? 0}</Text>
         </Pressable>
-        <Pressable style={styles.actionBtn} onPress={() => router.push(`/community/${item?.id}?focusComment=1`)}>
+        <Pressable style={styles.actionBtn} onPress={() => { triggerHaptic('light'); router.push(`/community/${item?.id}?focusComment=1`); }}>
           <Ionicons name="chatbubble-outline" size={16} color={colors.textMuted} />
           <Text style={[styles.actionText, { color: colors.textMuted }]}>{item?.commentsCount ?? 0}</Text>
         </Pressable>
-        <Pressable style={[styles.actionBtn, { backgroundColor: item?.isSaved ? Colors.primary + '12' : 'transparent' }]} onPress={() => handleSave(item?.id)}>
-          <Ionicons name={item?.isSaved ? 'bookmark' : 'bookmark-outline'} size={16} color={item?.isSaved ? Colors.primary : colors.textMuted} />
+        <Pressable style={[styles.actionBtn, { backgroundColor: item?.isSaved ? colors.primary + '16' : 'transparent' }]} onPress={() => handleSave(item?.id)}>
+          <Ionicons name={item?.isSaved ? 'bookmark' : 'bookmark-outline'} size={16} color={item?.isSaved ? colors.primary : colors.textMuted} />
         </Pressable>
       </View>
-    </Pressable>
+    </SpringCard>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.headerRow, { paddingTop: insets.top + 12 }]}>
+      <LivingThemeBackdrop subtle />
+      <RevealView delay={20} style={[styles.headerRow, { paddingTop: insets.top + 12 }]}>
         <Text style={[styles.title, { color: colors.text }]}>Topluluk</Text>
-        <Pressable style={[styles.createBtn, { backgroundColor: Colors.primary }]} onPress={() => router.push('/community/create')}>
+        <Pressable
+          style={[styles.createBtn, { backgroundColor: colors.primary, borderBottomWidth: 3, borderBottomColor: colors.primaryDark }]}
+          onPress={() => {
+            triggerHaptic('medium');
+            router.push('/community/create');
+          }}
+        >
           <Ionicons name="add" size={22} color="#fff" />
         </Pressable>
-      </View>
+      </RevealView>
 
-      <View style={[styles.segmented, { backgroundColor: colors.inputBg }]}>
+      <RevealView delay={50} style={[styles.segmented, { backgroundColor: colors.card + 'CC', borderColor: colors.border, borderWidth: 1 }]}>
         {TABS.map((t) => (
           <Pressable
             key={t.key}
-            style={[styles.segment, tab === t.key && { backgroundColor: Colors.primary }]}
-            onPress={() => setTab(t.key)}
+            style={[styles.segment, tab === t.key && { backgroundColor: colors.primary }]}
+            onPress={() => {
+              triggerHaptic('selection');
+              setTab(t.key);
+            }}
           >
             <Text
               style={[styles.segmentText, { color: tab === t.key ? '#fff' : colors.textSecondary }]}
@@ -304,7 +323,7 @@ export default function CommunityScreen() {
             </Text>
           </Pressable>
         ))}
-      </View>
+      </RevealView>
 
       {tab === 'feed' && (
         <View style={{ flex: 1 }}>
@@ -339,10 +358,13 @@ export default function CommunityScreen() {
                   style={[
                     styles.chip,
                     active
-                      ? { backgroundColor: Colors.primary, borderColor: Colors.primary }
+                      ? { backgroundColor: colors.primary, borderColor: colors.primaryDark, borderBottomWidth: 2.5 }
                       : { backgroundColor: colors.card, borderColor: colors.border },
                   ]}
-                  onPress={() => setCategory(item.key)}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setCategory(item.key);
+                  }}
                 >
                   <Text style={[styles.chipText, { color: active ? '#fff' : colors.text }]} numberOfLines={1}>
                     {item.label}
@@ -447,21 +469,21 @@ export default function CommunityScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  title: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3 },
   createBtn: {
-    width: 42, height: 42, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    shadowColor: Colors.primary, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4,
+    width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+    shadowColor: Colors.primary, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4,
   },
 
   segmented: {
-    flexDirection: 'row', marginHorizontal: 20, marginBottom: 12,
+    flexDirection: 'row', marginHorizontal: 18, marginBottom: 12,
     padding: 4, borderRadius: 18, gap: 4,
   },
   segment: { flex: 1, paddingVertical: 9, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  segmentText: { fontSize: 12.5, fontWeight: '700' },
+  segmentText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
 
   chipList: { flexGrow: 0, height: 48, marginBottom: 8 },
-  chipContent: { paddingHorizontal: 20, alignItems: 'center', gap: 8, paddingRight: 28 },
+  chipContent: { paddingHorizontal: 18, alignItems: 'center', gap: 8, paddingRight: 28 },
   chip: {
     height: 36,
     paddingHorizontal: 16,
@@ -470,8 +492,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontSize: 13, fontWeight: '700' },
-  listContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  chipText: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  listContent: { paddingHorizontal: 18, paddingBottom: 116 },
   postCard: {
     borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 10, elevation: 2,

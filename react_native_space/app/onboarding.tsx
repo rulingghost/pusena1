@@ -1,23 +1,29 @@
 import React, { useState, useRef } from 'react';
 import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
+  Animated,
   Dimensions,
   FlatList,
-  type NativeSyntheticEvent,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ImageSourcePropType,
   type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useRouter, Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, G, Line } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { BrandLogo } from '@/src/components/BrandLogo';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { FloatingArt, RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 import { getPostAuthRoute } from '@/src/utils/routing';
 
 export const ONBOARDING_SEEN_KEY = '@pusena_intro_seen_v1';
@@ -33,142 +39,44 @@ interface SlideItem {
   desc: string;
   descEn: string;
   accent: string;
-  softBgLight: string;
-  softBgDark: string;
+  image: ImageSourcePropType;
 }
 
 const SLIDES: SlideItem[] = [
   {
     id: 'period',
-    kicker: 'DÖNGÜ TAKİBİ',
-    kickerEn: 'CYCLE TRACKING',
-    title: 'Bedeninin ritmini sade ve net izle',
-    titleEn: 'Follow your body’s rhythm with clarity',
-    desc: 'Regl günlerini, yumurtlama penceresini ve günlük belirtilerini karmaşadan uzak, sakin bir takvimde takip et.',
-    descEn: 'Track periods, fertile windows, and daily symptoms in a calm, distraction-free calendar.',
-    accent: '#C25569',
-    softBgLight: '#F4E8EA',
-    softBgDark: '#261A1D',
+    kicker: 'DÖNGÜ RİTMİN',
+    kickerEn: 'YOUR RHYTHM',
+    title: 'Bedeninin sesini yumuşak ve net dinle',
+    titleEn: 'Listen to your body with warmth and clarity',
+    desc: 'Regl günlerini, yumurtlama dönemini ve günlük hislerini sana özel hareketli temalar eşliğinde huzurla takip et.',
+    descEn: 'Track periods, fertile windows, and daily feelings inside a calm, living sanctuary tailored to you.',
+    accent: '#C84B68',
+    image: AppImages.onboardCycle,
   },
   {
     id: 'pregnancy',
-    kicker: 'GEBELİK VE SAĞLIK',
+    kicker: 'GEBELİK & ÖZBAKIM',
     kickerEn: 'PREGNANCY & CARE',
-    title: 'Her haftaya güvenle eşlik et',
-    titleEn: 'Guided week by week',
-    desc: 'Haftalık gelişim notları, tekme ve kasılma sayaçları, semptom geçmişi ve doktor randevusu için tek tıkla sağlık özeti.',
-    descEn: 'Weekly milestones, kick and contraction timers, symptom history, and one-tap PDF health summaries for visits.',
+    title: 'Her haftaya sevgi ve güvenle eşlik et',
+    titleEn: 'Guided gently week by week',
+    desc: 'Haftalık gelişim notları, tekme ve kasılma sayaçları, uzman rehberleri ve doktor randevusu için tek tıkla sağlık özeti.',
+    descEn: 'Weekly milestones, kick and contraction timers, expert guides, and one-tap health summaries for doctor visits.',
     accent: '#C4813D',
-    softBgLight: '#F5ECE2',
-    softBgDark: '#261F18',
+    image: AppImages.onboardPregnancy,
   },
   {
     id: 'partner',
-    kicker: 'ORTAK ALAN VE GİZLİLİK',
-    kickerEn: 'PARTNER & PRIVACY',
+    kicker: 'ORTAK ALAN & GİZLİLİK',
+    kickerEn: 'TOGETHER & PRIVATE',
     title: 'İstersen paylaş, kontrol hep sende kalsın',
     titleEn: 'Share on your terms, stay in control',
-    desc: 'Özel eşleşme koduyla partnerinle döngü özetini ve özel günleri paylaş. Sağlık verilerin her zaman senin kontrolünde.',
-    descEn: 'Pair with a private code to share cycle summaries and milestones while keeping full privacy over your data.',
-    accent: '#4A8B7A',
-    softBgLight: '#E8F0ED',
-    softBgDark: '#192421',
+    desc: 'Özel eşleşme koduyla partnerinle döngü özetini, tatlı notları ve özel günleri paylaş. Verilerin her zaman güvende.',
+    descEn: 'Pair with a private code to share cycle summaries, sweet notes, and special dates while keeping full privacy.',
+    accent: '#468B7A',
+    image: AppImages.onboardPartner,
   },
 ];
-
-function EditorialIllustration({
-  kind,
-  accent,
-  isDark,
-}: {
-  kind: SlideItem['id'];
-  accent: string;
-  isDark: boolean;
-}) {
-  const strokeMuted = isDark ? 'rgba(245,239,239,0.16)' : 'rgba(35,26,29,0.12)';
-  const strokeSoft = isDark ? 'rgba(245,239,239,0.32)' : 'rgba(35,26,29,0.22)';
-  const sage = '#4A8B7A';
-  const warmClay = '#DF9AA6';
-
-  if (kind === 'period') {
-    return (
-      <Svg width={220} height={220} viewBox="0 0 220 220">
-        <Circle cx="110" cy="110" r="84" stroke={strokeMuted} strokeWidth="1.5" fill="none" />
-        <Circle cx="110" cy="110" r="64" stroke={strokeMuted} strokeWidth="10" fill="none" />
-        {/* Menstrual arc */}
-        <Path
-          d="M 110 46 A 64 64 0 0 1 169 84"
-          stroke={accent}
-          strokeWidth="10"
-          strokeLinecap="round"
-          fill="none"
-        />
-        {/* Fertile window arc */}
-        <Path
-          d="M 162 148 A 64 64 0 0 1 92 171"
-          stroke={sage}
-          strokeWidth="10"
-          strokeLinecap="round"
-          fill="none"
-        />
-        {/* Subtle day markers */}
-        <Circle cx="110" cy="46" r="5" fill={accent} />
-        <Circle cx="128" cy="171" r="5" fill={sage} />
-        {/* Center crescent + droplet motif */}
-        <Path
-          d="M 103 86 C 91 92 86 108 93 121 C 99 132 113 136 125 130 C 113 130 103 121 101 109 C 99 99 101 92 103 86 Z"
-          fill={accent}
-        />
-        <Path
-          d="M 118 93 C 118 93 129 105 129 113 C 129 119 124 124 118 124 C 112 124 108 119 108 113 C 108 105 118 93 118 93 Z"
-          fill={warmClay}
-          opacity={0.9}
-        />
-      </Svg>
-    );
-  }
-
-  if (kind === 'pregnancy') {
-    return (
-      <Svg width={220} height={220} viewBox="0 0 220 220">
-        <Circle cx="110" cy="110" r="82" stroke={strokeMuted} strokeWidth="1.5" fill="none" />
-        <Circle cx="110" cy="110" r="58" stroke={accent} strokeWidth="2" strokeDasharray="4 7" fill="none" opacity={0.55} />
-        <Circle cx="110" cy="110" r="38" fill={accent} opacity={0.14} />
-        {/* Organic botanical sprout / nurture curve */}
-        <Path
-          d="M 110 142 C 110 116 110 92 110 74"
-          stroke={accent}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        <Path
-          d="M 110 114 C 92 112 80 99 82 82 C 98 82 110 94 110 114 Z"
-          fill={accent}
-          opacity={0.85}
-        />
-        <Path
-          d="M 110 104 C 126 101 138 89 136 74 C 121 75 111 86 110 104 Z"
-          fill={sage}
-          opacity={0.8}
-        />
-        <Circle cx="110" cy="148" r="3.5" fill={strokeSoft} />
-        <Line x1="88" y1="148" x2="132" y2="148" stroke={strokeMuted} strokeWidth="1.5" strokeLinecap="round" />
-      </Svg>
-    );
-  }
-
-  return (
-    <Svg width={220} height={220} viewBox="0 0 220 220">
-      <G>
-        <Circle cx="86" cy="110" r="54" stroke="#C25569" strokeWidth="2.5" fill="#C25569" fillOpacity={0.08} />
-        <Circle cx="134" cy="110" r="54" stroke={accent} strokeWidth="2.5" fill={accent} fillOpacity={0.08} />
-        <Circle cx="110" cy="110" r="8" fill={accent} />
-        <Circle cx="86" cy="56" r="4" fill="#C25569" />
-        <Circle cx="134" cy="164" r="4" fill={accent} />
-      </G>
-    </Svg>
-  );
-}
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
@@ -179,6 +87,7 @@ export default function OnboardingScreen() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList<SlideItem>>(null);
+  const scrollX = useRef(new Animated.Value(0)).current;
 
   if (isAuthenticated) {
     return <Redirect href={getPostAuthRoute(user)} />;
@@ -188,6 +97,7 @@ export default function OnboardingScreen() {
   const isLastSlide = currentIndex === SLIDES.length - 1;
 
   const handleFinish = async () => {
+    triggerHaptic('success');
     try {
       await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, 'true');
     } catch {}
@@ -198,6 +108,7 @@ export default function OnboardingScreen() {
     if (isLastSlide) {
       handleFinish();
     } else {
+      triggerHaptic('light');
       const nextIndex = currentIndex + 1;
       flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
       setCurrentIndex(nextIndex);
@@ -208,16 +119,19 @@ export default function OnboardingScreen() {
     const offsetX = event.nativeEvent.contentOffset.x;
     const index = Math.round(offsetX / SCREEN_WIDTH);
     if (index >= 0 && index < SLIDES.length && index !== currentIndex) {
+      triggerHaptic('selection');
       setCurrentIndex(index);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop />
+
       {/* Top Bar */}
-      <View style={[styles.topBar, { paddingTop: Math.max(insets.top + 10, 22) }]}>
+      <RevealView delay={40} style={[styles.topBar, { paddingTop: Math.max(insets.top + 12, 24) }]}>
         <View style={styles.brandRow}>
-          <BrandLogo size={28} />
+          <BrandLogo size={32} />
           <Text style={[styles.brandName, { color: colors.text }]}>Pusena</Text>
         </View>
 
@@ -225,71 +139,135 @@ export default function OnboardingScreen() {
           <Pressable
             onPress={handleFinish}
             hitSlop={12}
-            style={({ pressed }) => [{ opacity: pressed ? 0.55 : 1 }]}
-            accessibilityRole="button"
-            accessibilityLabel={isEn ? 'Skip' : 'Atla'}
+            style={({ pressed }) => [
+              styles.skipPill,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
           >
             <Text style={[styles.skipText, { color: colors.textSecondary }]}>
               {isEn ? 'Skip' : 'Atla'}
             </Text>
           </Pressable>
         ) : (
-          <View style={{ width: 40 }} />
+          <View style={{ width: 52 }} />
         )}
-      </View>
+      </RevealView>
 
-      {/* Slides */}
-      <FlatList
-        ref={flatListRef}
+      {/* Parallax Illustrated Slides */}
+      <Animated.FlatList
+        ref={flatListRef as any}
         data={SLIDES}
         keyExtractor={(item) => item.id}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         bounces={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: false,
+        })}
         onMomentumScrollEnd={onMomentumScrollEnd}
-        renderItem={({ item }) => (
-          <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
-            <View
-              style={[
-                styles.artFrame,
-                {
-                  backgroundColor: isDark ? item.softBgDark : item.softBgLight,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <EditorialIllustration kind={item.id} accent={item.accent} isDark={isDark} />
-            </View>
+        renderItem={({ item, index }) => {
+          const inputRange = [
+            (index - 1) * SCREEN_WIDTH,
+            index * SCREEN_WIDTH,
+            (index + 1) * SCREEN_WIDTH,
+          ];
+          const artScale = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.88, 1, 0.88],
+            extrapolate: 'clamp',
+          });
+          const artOpacity = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.55, 1, 0.55],
+            extrapolate: 'clamp',
+          });
 
-            <View style={styles.copyBlock}>
-              <Text style={[styles.kicker, { color: item.accent }]}>
-                {isEn ? item.kickerEn : item.kicker}
-              </Text>
-              <Text style={[styles.title, { color: colors.text }]}>
-                {isEn ? item.titleEn : item.title}
-              </Text>
-              <Text style={[styles.desc, { color: colors.textSecondary }]}>
-                {isEn ? item.descEn : item.desc}
-              </Text>
+          return (
+            <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
+              <Animated.View
+                style={[
+                  styles.artOuter,
+                  {
+                    opacity: artOpacity,
+                    transform: [{ scale: artScale }],
+                  },
+                ]}
+              >
+                <FloatingArt amplitude={5} duration={3600}>
+                  <View
+                    style={[
+                      styles.artFrame,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        shadowColor: isDark ? '#000' : item.accent,
+                      },
+                    ]}
+                  >
+                    <Image source={item.image} style={styles.artImage} resizeMode="cover" />
+                    <LinearGradient
+                      colors={['transparent', isDark ? 'rgba(20,16,28,0.45)' : 'rgba(255,250,248,0.18)']}
+                      style={styles.artSheen}
+                    />
+                  </View>
+                </FloatingArt>
+              </Animated.View>
+
+              <View style={styles.copyBlock}>
+                <View style={[styles.kickerPill, { backgroundColor: item.accent + '1A' }]}>
+                  <Text style={[styles.kicker, { color: item.accent }]}>
+                    {isEn ? item.kickerEn : item.kicker}
+                  </Text>
+                </View>
+                <Text style={[styles.title, { color: colors.text }]}>
+                  {isEn ? item.titleEn : item.title}
+                </Text>
+                <Text style={[styles.desc, { color: colors.textSecondary }]}>
+                  {isEn ? item.descEn : item.desc}
+                </Text>
+              </View>
             </View>
-          </View>
-        )}
+          );
+        }}
       />
 
-      {/* Footer */}
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 18, 28) }]}>
+      {/* Footer with animated pill indicators & tactile 3D CTA */}
+      <RevealView delay={140} style={[styles.footer, { paddingBottom: Math.max(insets.bottom + 20, 30) }]}>
         <View style={styles.dotsRow}>
           {SLIDES.map((s, idx) => {
-            const active = idx === currentIndex;
+            const dotWidth = scrollX.interpolate({
+              inputRange: [
+                (idx - 1) * SCREEN_WIDTH,
+                idx * SCREEN_WIDTH,
+                (idx + 1) * SCREEN_WIDTH,
+              ],
+              outputRange: [8, 28, 8],
+              extrapolate: 'clamp',
+            });
+            const dotOpacity = scrollX.interpolate({
+              inputRange: [
+                (idx - 1) * SCREEN_WIDTH,
+                idx * SCREEN_WIDTH,
+                (idx + 1) * SCREEN_WIDTH,
+              ],
+              outputRange: [0.32, 1, 0.32],
+              extrapolate: 'clamp',
+            });
             return (
-              <View
+              <Animated.View
                 key={s.id}
                 style={[
                   styles.dot,
                   {
-                    width: active ? 24 : 7,
-                    backgroundColor: active ? colors.primary : colors.border,
+                    width: dotWidth,
+                    opacity: dotOpacity,
+                    backgroundColor: colors.primary,
                   },
                 ]}
               />
@@ -297,24 +275,21 @@ export default function OnboardingScreen() {
           })}
         </View>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.ctaBtn,
-            { backgroundColor: colors.primary, opacity: pressed ? 0.9 : 1 },
-          ]}
-          onPress={handleNext}
-        >
-          <Text style={styles.ctaText}>
-            {isLastSlide
+        <SpringButton
+          title={
+            isLastSlide
               ? isEn
                 ? 'Get Started'
-                : 'Başla'
+                : 'Başlayalım'
               : isEn
                 ? 'Continue'
-                : 'Devam Et'}
-          </Text>
-        </Pressable>
-      </View>
+                : 'Devam Et'
+          }
+          icon={isLastSlide ? 'sparkles' : 'arrow-forward'}
+          onPress={handleNext}
+          haptic={isLastSlide ? 'success' : 'light'}
+        />
+      </RevealView>
     </View>
   );
 }
@@ -326,7 +301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingBottom: 12,
+    paddingBottom: 8,
   },
   brandRow: {
     flexDirection: 'row',
@@ -335,41 +310,65 @@ const styles = StyleSheet.create({
   },
   brandName: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 20,
+    fontSize: 21,
     letterSpacing: 0.2,
   },
+  skipPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   skipText: {
-    fontFamily: Fonts.sansMedium,
-    fontSize: 14,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 13,
   },
   slide: {
     flex: 1,
     paddingHorizontal: 24,
     justifyContent: 'center',
   },
+  artOuter: {
+    marginBottom: 28,
+  },
   artFrame: {
-    height: 272,
-    borderRadius: 28,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 34,
+    height: 276,
+    borderRadius: 30,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 7,
+  },
+  artImage: {
+    width: '100%',
+    height: '100%',
+  },
+  artSheen: {
+    ...StyleSheet.absoluteFillObject,
   },
   copyBlock: {
     paddingHorizontal: 4,
   },
+  kickerPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 12,
+  },
   kicker: {
-    fontFamily: Fonts.sansSemiBold,
+    fontFamily: Fonts.sansBold,
     fontSize: 11,
-    letterSpacing: 1.4,
-    marginBottom: 10,
+    letterSpacing: 1.2,
   },
   title: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 29,
-    lineHeight: 37,
+    fontSize: 28,
+    lineHeight: 36,
     letterSpacing: -0.3,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   desc: {
     fontFamily: Fonts.sansRegular,
@@ -378,28 +377,17 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: 24,
-    paddingTop: 12,
-    gap: 20,
+    paddingTop: 10,
+    gap: 18,
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'center',
+    gap: 8,
   },
   dot: {
-    height: 7,
+    height: 8,
     borderRadius: 4,
-  },
-  ctaBtn: {
-    height: 54,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    fontFamily: Fonts.sansSemiBold,
-    color: '#FFFFFF',
-    fontSize: 15.5,
-    letterSpacing: 0.2,
   },
 });
