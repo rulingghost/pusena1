@@ -1,53 +1,18 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { Tabs, Redirect } from 'expo-router';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/src/theme/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/src/theme/useTheme';
-import { useNotificationsControllerUnreadCount } from '@/src/api/generated/api';
-import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { Fonts } from '@/src/theme/typography';
 import { useBloomAlertSync } from '@/src/notifications/useBloomAlertSync';
-
-function HomeBadgeIcon({ color, size }: { color: string; size: number }) {
-  const { data, refetch } = useNotificationsControllerUnreadCount();
-  const count = data?.count ?? 0;
-
-  useFocusEffect(
-    React.useCallback(() => {
-      refetch();
-    }, [refetch])
-  );
-
-  return (
-    <View>
-      <Ionicons name="home" size={size} color={color} />
-      {count > 0 && (
-        <View style={badgeStyles.badge}>
-          <Text style={badgeStyles.badgeText}>{count > 9 ? '9+' : count}</Text>
-        </View>
-      )}
-    </View>
-  );
-}
-
-const badgeStyles = StyleSheet.create({
-  badge: {
-    position: 'absolute', top: -4, right: -8,
-    backgroundColor: Colors.period, borderRadius: 9, minWidth: 18, height: 18,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
-    borderWidth: 2, borderColor: '#FFF',
-  },
-  badgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
-});
 
 export default function TabsLayout() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   useBloomAlertSync(isAuthenticated && !user?.isAdmin && !!user?.hasCompletedSetup);
 
@@ -61,32 +26,33 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.card,
-          borderTopColor: isDark ? colors.border : '#F3F4F6',
+          borderTopColor: colors.border,
           borderTopWidth: 1,
-          paddingBottom: insets.bottom,
-          height: 60 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 6),
+          paddingTop: 6,
+          height: 60 + Math.max(insets.bottom, 6),
           ...Platform.select({
             ios: {
-              shadowColor: '#000',
-              shadowOpacity: 0.04,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: -3 },
+              shadowColor: '#231A1D',
+              shadowOpacity: 0.03,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: -2 },
             },
-            android: { elevation: 8 },
+            android: { elevation: 4 },
           }),
         },
         tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '700',
-          letterSpacing: 0.2,
-          marginTop: -2,
+          fontFamily: Fonts.sansSemiBold,
+          fontSize: 10.5,
+          letterSpacing: 0.1,
+          marginTop: 1,
         },
         tabBarIconStyle: {
-          marginTop: 4,
+          marginTop: 2,
         },
       }}
     >
@@ -95,7 +61,7 @@ export default function TabsLayout() {
         options={{
           title: 'Bugün',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size - 2} color={color} />
           ),
         }}
       />
@@ -104,7 +70,7 @@ export default function TabsLayout() {
         options={{
           title: 'Rehber',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'book' : 'book-outline'} size={size - 2} color={color} />
           ),
         }}
       />
@@ -113,7 +79,7 @@ export default function TabsLayout() {
         options={{
           title: 'Topluluk',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} size={size - 2} color={color} />
           ),
         }}
       />
@@ -122,7 +88,7 @@ export default function TabsLayout() {
         options={{
           title: 'Partner',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'heart' : 'heart-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'heart' : 'heart-outline'} size={size - 2} color={color} />
           ),
         }}
       />
@@ -137,7 +103,7 @@ export default function TabsLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={size - 2} color={color} />
           ),
         }}
       />

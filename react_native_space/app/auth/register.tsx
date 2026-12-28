@@ -1,16 +1,31 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+  Linking,
+} from 'react-native';
 import { Link, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import { Colors } from '@/src/theme/colors';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { getErrorMessage } from '@/src/api/customFetch';
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
   const { signup } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { language, t } = useLanguage();
   const router = useRouter();
 
@@ -59,11 +74,19 @@ export default function RegisterScreen() {
     }
 
     if (!isAgeConfirmed) {
-      setError(language === 'en' ? 'You must confirm that you are at least 18 years old' : 'Uygulamayı kullanmak için 18 yaşından büyük olduğunuzu onaylamalısınız');
+      setError(
+        language === 'en'
+          ? 'You must confirm that you are at least 18 years old'
+          : 'Uygulamayı kullanmak için 18 yaşından büyük olduğunuzu onaylamalısınız',
+      );
       return;
     }
     if (!isTermsAccepted) {
-      setError(language === 'en' ? 'Please accept the Terms of Service & Privacy Policy' : 'Lütfen Kullanım Koşulları ve Gizlilik Politikası\'nı onaylayın');
+      setError(
+        language === 'en'
+          ? 'Please accept the Terms of Service & Privacy Policy'
+          : "Lütfen Kullanım Koşulları ve Gizlilik Politikası'nı onaylayın",
+      );
       return;
     }
 
@@ -84,69 +107,106 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: Math.max(insets.top + 20, 40), paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.header}>
-          <View style={[styles.logoBadge, { backgroundColor: isDark ? '#2D1622' : '#FFF0F5' }]}>
-            <BrandLogo size={64} />
-          </View>
+          <BrandLogo size={54} />
           <Text style={[styles.title, { color: colors.text }]}>
-            {language === 'en' ? 'Create Account' : 'Hesap Oluştur'}
+            {language === 'en' ? 'Create your account' : 'Hesap Oluştur'}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {language === 'en'
+              ? 'Personalize your cycle and health space.'
+              : 'Kişisel döngü ve sağlık alanını birkaç adımda hazırla.'}
           </Text>
         </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <View style={[styles.errorBox, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '2E' }]}>
+            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.form}>
-          <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <Ionicons name="person-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={[styles.input, { color: colors.text }]}
-              placeholder={language === 'en' ? 'Your name' : 'Adınız'}
-              placeholderTextColor={colors.textMuted}
-              value={name}
-              onChangeText={setName}
-            />
-          </View>
-
-          <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <Ionicons name="mail-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={[styles.input, { color: colors.text }]}
-              placeholder={t.auth.email}
-              placeholderTextColor={colors.textMuted}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-          </View>
-
-          <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={[styles.input, { color: colors.text }]}
-              placeholder={t.auth.password}
-              placeholderTextColor={colors.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-            />
-            <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
-              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          {/* Age / Birth Year Input */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: colors.text }]}>
-              {language === 'en' ? 'Your Age' : 'Yaşınız'}
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {language === 'en' ? 'Name' : 'Adınız'}
             </Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-              <Ionicons name="calendar-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={language === 'en' ? 'e.g. 24 (or birth year 2002)' : 'Örn. 24 (veya doğum yılı 2002)'}
+                placeholder={language === 'en' ? 'Your name' : 'Adınız'}
+                placeholderTextColor={colors.textMuted}
+                value={name}
+                onChangeText={(val) => {
+                  setName(val);
+                  setError('');
+                }}
+              />
+            </View>
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.email}</Text>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                placeholder="ornek@eposta.com"
+                placeholderTextColor={colors.textMuted}
+                value={email}
+                onChangeText={(val) => {
+                  setEmail(val);
+                  setError('');
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.password}</Text>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                placeholder={language === 'en' ? 'At least 6 characters' : 'En az 6 karakter'}
+                placeholderTextColor={colors.textMuted}
+                value={password}
+                onChangeText={(val) => {
+                  setPassword(val);
+                  setError('');
+                }}
+                secureTextEntry={!showPassword}
+              />
+              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
+                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {language === 'en' ? 'Age (optional)' : 'Yaşınız (isteğe bağlı)'}
+            </Text>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="calendar-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                placeholder={language === 'en' ? 'e.g. 26' : 'Örn. 26'}
                 placeholderTextColor={colors.textMuted}
                 value={ageInput}
                 onChangeText={(val) => {
@@ -157,36 +217,48 @@ export default function RegisterScreen() {
                 maxLength={4}
               />
             </View>
-            <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
+            <Text style={[styles.hint, { color: colors.textMuted }]}>
               {language === 'en'
-                ? 'Used to personalize cycle, hormonal and fertility guidance for your age.'
-                : 'Döngü ve sağlık önerilerini yaş grubunuza göre kişiselleştirmek için kullanılır.'}
+                ? 'Helps tailor cycle and wellness insights to your age group.'
+                : 'Döngü ve sağlık özetlerini yaş grubunuza göre uyarlamak için kullanılır.'}
             </Text>
           </View>
 
-          <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: colors.text }]}>{t.auth.gender}</Text>
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.gender}</Text>
             <View style={styles.optionRow}>
               {genderOptions.map((g) => {
                 const active = gender === g.key;
                 return (
                   <Pressable
                     key={g.key}
-                    onPress={() => setGender(g.key)}
+                    onPress={() => {
+                      setGender(g.key);
+                      setError('');
+                    }}
                     style={[
                       styles.genderChip,
-                      { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary + '15' : colors.inputBg },
+                      {
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? colors.primary + '12' : colors.card,
+                      },
                     ]}
                   >
-                    <Ionicons name={g.icon} size={18} color={active ? colors.primary : colors.textMuted} />
-                    <Text style={[styles.genderText, { color: active ? colors.primary : colors.text }]}>{g.label}</Text>
+                    <Ionicons name={g.icon} size={17} color={active ? colors.primary : colors.textMuted} />
+                    <Text
+                      style={[
+                        styles.genderText,
+                        { color: active ? colors.primary : colors.text },
+                      ]}
+                    >
+                      {g.label}
+                    </Text>
                   </Pressable>
                 );
               })}
             </View>
           </View>
 
-          {/* Age and Legal Consent */}
           <View style={styles.consentSection}>
             <Pressable
               style={styles.checkboxRow}
@@ -194,13 +266,18 @@ export default function RegisterScreen() {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isAgeConfirmed }}
             >
-              <Ionicons
-                name={isAgeConfirmed ? 'checkbox' : 'square-outline'}
-                size={22}
-                color={isAgeConfirmed ? colors.primary : colors.textMuted}
-                style={{ marginRight: 10, marginTop: 1 }}
-              />
-              <Text style={[styles.checkboxLabel, { color: colors.text }]}>
+              <View
+                style={[
+                  styles.checkboxBox,
+                  {
+                    borderColor: isAgeConfirmed ? colors.primary : colors.border,
+                    backgroundColor: isAgeConfirmed ? colors.primary : colors.card,
+                  },
+                ]}
+              >
+                {isAgeConfirmed ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+              </View>
+              <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
                 {language === 'en'
                   ? 'I confirm that I am at least 18 years old.'
                   : '18 yaşından büyük olduğumu ve uygulamayı kişisel sağlık takibim için kullandığımı onaylıyorum.'}
@@ -213,18 +290,23 @@ export default function RegisterScreen() {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isTermsAccepted }}
             >
-              <Ionicons
-                name={isTermsAccepted ? 'checkbox' : 'square-outline'}
-                size={22}
-                color={isTermsAccepted ? colors.primary : colors.textMuted}
-                style={{ marginRight: 10, marginTop: 1 }}
-              />
-              <Text style={[styles.checkboxLabel, { color: colors.text }]}>
+              <View
+                style={[
+                  styles.checkboxBox,
+                  {
+                    borderColor: isTermsAccepted ? colors.primary : colors.border,
+                    backgroundColor: isTermsAccepted ? colors.primary : colors.card,
+                  },
+                ]}
+              >
+                {isTermsAccepted ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+              </View>
+              <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
                 {language === 'en' ? (
                   <>
                     I accept the{' '}
                     <Text
-                      style={{ color: colors.primary, fontWeight: '600', textDecorationLine: 'underline' }}
+                      style={[styles.inlineLink, { color: colors.text }]}
                       onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
                     >
                       Terms of Service & Privacy Policy
@@ -234,34 +316,47 @@ export default function RegisterScreen() {
                 ) : (
                   <>
                     <Text
-                      style={{ color: colors.primary, fontWeight: '600', textDecorationLine: 'underline' }}
+                      style={[styles.inlineLink, { color: colors.text }]}
                       onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
                     >
                       Kullanım Koşulları
                     </Text>{' '}
                     ve{' '}
                     <Text
-                      style={{ color: colors.primary, fontWeight: '600', textDecorationLine: 'underline' }}
+                      style={[styles.inlineLink, { color: colors.text }]}
                       onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
                     >
                       Gizlilik Politikası
                     </Text>
-                    'nı okudum, kabul ediyorum.
+                    ’nı okudum, kabul ediyorum.
                   </>
                 )}
               </Text>
             </Pressable>
           </View>
 
-          <Pressable style={[styles.button, { backgroundColor: colors.primary }]} onPress={handleRegister} disabled={isLoading}>
-            {isLoading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.buttonText}>{t.auth.register}</Text>}
+          <Pressable
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: colors.primary, opacity: pressed || isLoading ? 0.88 : 1 },
+            ]}
+            onPress={handleRegister}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.buttonText}>{t.auth.register}</Text>
+            )}
           </Pressable>
         </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textMuted }]}>{t.auth.hasAccount} </Text>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>{t.auth.hasAccount} </Text>
           <Link href="/auth/login" asChild>
-            <Pressable><Text style={[styles.footerLink, { color: colors.primary }]}>{t.auth.login}</Text></Pressable>
+            <Pressable hitSlop={8}>
+              <Text style={[styles.footerLink, { color: colors.primary }]}>{t.auth.login}</Text>
+            </Pressable>
           </Link>
         </View>
       </ScrollView>
@@ -271,47 +366,95 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingVertical: 48 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
   header: { alignItems: 'center', marginBottom: 24 },
-  logoBadge: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+  title: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 27,
+    letterSpacing: -0.2,
+    marginTop: 12,
+  },
+  subtitle: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 20,
+    maxWidth: 280,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  errorText: {
+    fontFamily: Fonts.sansMedium,
+    color: Colors.danger,
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
+  },
+  form: { gap: 15 },
+  fieldGroup: { gap: 7 },
+  label: { fontFamily: Fonts.sansMedium, fontSize: 13 },
+  hint: { fontFamily: Fonts.sansRegular, fontSize: 12, lineHeight: 17 },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 52,
+  },
+  inputIcon: { marginRight: 10 },
+  input: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 15 },
+  optionRow: { flexDirection: 'row', gap: 10 },
+  genderChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.2,
+  },
+  genderText: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
+  consentSection: { gap: 12, marginTop: 4 },
+  checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  checkboxBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxLabel: {
+    flex: 1,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  inlineLink: {
+    fontFamily: Fonts.sansSemiBold,
+    textDecorationLine: 'underline',
+  },
+  button: {
+    height: 54,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
-    shadowColor: '#C96BAE',
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 3,
+    marginTop: 6,
   },
-  title: { fontSize: 28, fontWeight: '700' },
-  error: { color: '#F43F5E', textAlign: 'center', marginBottom: 16, fontSize: 14 },
-  form: { gap: 16 },
-  section: { gap: 8, marginBottom: 8 },
-  sectionLabel: { fontSize: 15, fontWeight: '700' },
-  sectionHint: { fontSize: 12, lineHeight: 17 },
-  optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  langChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1.5, flex: 1,
-  },
-  langFlag: { fontSize: 18 },
-  langText: { fontSize: 14, fontWeight: '600', flex: 1 },
-  genderChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5,
-  },
-  genderText: { fontSize: 13, fontWeight: '600' },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, height: 52 },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16 },
-  consentSection: { gap: 12, marginVertical: 6 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  checkboxLabel: { flex: 1, fontSize: 13, lineHeight: 18 },
-  button: { height: 52, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
-  footerText: { fontSize: 14 },
-  footerLink: { fontSize: 14, fontWeight: '600' },
+  buttonText: { fontFamily: Fonts.sansSemiBold, color: '#FFFFFF', fontSize: 15.5 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
+  footerText: { fontFamily: Fonts.sansRegular, fontSize: 14 },
+  footerLink: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
 });

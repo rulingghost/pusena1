@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/src/api/queryClient';
 import { AuthProvider } from '@/src/contexts/AuthContext';
@@ -14,17 +16,29 @@ import { StatusBar, View } from 'react-native';
 import { AppAlertProvider } from '@/src/components/AppAlert';
 import { PartnerLocationSync } from '@/src/location/PartnerLocationSync';
 import { LiveAlertsSync } from '@/src/notifications/LiveAlertsSync';
+import { FontAssets } from '@/src/theme/typography';
 import '@/src/location/backgroundShare';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 watchQueryCache(queryClient);
 
-/** Kayıtlı sunucu adresi, ilk istek atılmadan önce yüklenmeli. */
+/** Kayıtlı sunucu adresi ve tipografi fontları ilk ekran açılmadan önce yüklenir. */
 function ApiBaseGate({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const [apiReady, setApiReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts(FontAssets);
 
   useEffect(() => {
-    Promise.all([loadApiBase(), hydrateQueryCache(queryClient)]).finally(() => setReady(true));
+    Promise.all([loadApiBase(), hydrateQueryCache(queryClient)]).finally(() => setApiReady(true));
   }, []);
+
+  const ready = apiReady && (fontsLoaded || Boolean(fontError));
+
+  useEffect(() => {
+    if (ready) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready]);
 
   if (!ready) return <LoadingScreen />;
   return <>{children}</>;

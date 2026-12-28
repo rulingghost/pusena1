@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { AppImages } from '@/src/theme/images';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
@@ -246,7 +247,7 @@ export default function ArticlesScreen() {
         </View>
 
         {/* Search Bar */}
-        <View style={[styles.searchBar, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}>
+        <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
@@ -277,12 +278,8 @@ export default function ArticlesScreen() {
                 style={[
                   styles.catChip,
                   {
-                    backgroundColor: isActive
-                      ? Colors.floPink
-                      : isDark
-                      ? colors.card
-                      : '#FFFFFF',
-                    borderColor: isActive ? Colors.floPink : colors.border,
+                    backgroundColor: isActive ? colors.primary : colors.card,
+                    borderColor: isActive ? colors.primary : colors.border,
                   },
                 ]}
               >
@@ -290,8 +287,8 @@ export default function ArticlesScreen() {
                   style={[
                     styles.catChipText,
                     {
-                      color: isActive ? '#FFFFFF' : colors.text,
-                      fontWeight: isActive ? '700' : '500',
+                      color: isActive ? '#FFFFFF' : colors.textSecondary,
+                      fontFamily: isActive ? Fonts.sansSemiBold : Fonts.sansMedium,
                     },
                   ]}
                 >
@@ -313,35 +310,35 @@ export default function ArticlesScreen() {
           <Pressable
             style={[
               styles.quickResCard,
-              { backgroundColor: isDark ? '#2D1F32' : '#FFF0F6', borderColor: Colors.floPink + '30' },
+              { backgroundColor: colors.card, borderColor: colors.border },
             ]}
             onPress={() => router.push('/articles/faq' as any)}
           >
-            <View style={[styles.quickResIcon, { backgroundColor: Colors.floPinkLight }]}>
-              <Ionicons name="help-buoy" size={20} color={Colors.floPink} />
+            <View style={[styles.quickResIcon, { backgroundColor: colors.inputBg }]}>
+              <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickResTitle, { color: colors.text }]}>SSS</Text>
               <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Sık sorulanlar</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.floPink} />
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Pressable>
 
           <Pressable
             style={[
               styles.quickResCard,
-              { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight, borderColor: Colors.floTeal + '30' },
+              { backgroundColor: colors.card, borderColor: colors.border },
             ]}
             onPress={() => router.push('/period/fertility-guide' as any)}
           >
-            <View style={[styles.quickResIcon, { backgroundColor: Colors.floTeal + '25' }]}>
-              <Ionicons name="flower" size={20} color={Colors.floTeal} />
+            <View style={[styles.quickResIcon, { backgroundColor: colors.inputBg }]}>
+              <Ionicons name="leaf-outline" size={20} color={colors.floTeal} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickResTitle, { color: colors.text }]}>Doğurganlık</Text>
               <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Pencere ve evreler</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.floTeal} />
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -630,87 +627,79 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 12 },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
-  screenTitle: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
-  screenSubtitle: { fontSize: 13, marginTop: 2 },
-  badgePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  screenTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 26, letterSpacing: -0.3 },
+  screenSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 2 },
+  badgePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14 },
+  badgeText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
     borderWidth: 1,
     gap: 8,
     marginBottom: 12,
   },
-  searchInput: { flex: 1, fontSize: 14, padding: 0 },
+  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14, padding: 0 },
   catScroll: { gap: 8, paddingVertical: 4 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
-  catChipText: { fontSize: 13 },
+  catChip: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
+  catChipText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
   contentScroll: { paddingHorizontal: 20, paddingTop: 10 },
   loadingBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontSize: 13, marginTop: 10 },
+  loadingText: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 10 },
   emptyBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 12 },
-  emptySubtitle: { fontSize: 13, marginTop: 4, textAlign: 'center' },
+  emptyTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17, marginTop: 12 },
+  emptySubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 4, textAlign: 'center' },
   quickResourceRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   quickResCard: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    padding: 13,
     borderRadius: 16,
     borderWidth: 1,
-    gap: 8,
+    gap: 9,
   },
-  quickResIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  quickResTitle: { fontSize: 13, fontWeight: '800' },
-  quickResSub: { fontSize: 10.5, marginTop: 1 },
+  quickResIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  quickResTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 13.5 },
+  quickResSub: { fontFamily: Fonts.sansRegular, fontSize: 11, marginTop: 1 },
   featuredCard: {
     padding: 18,
     borderRadius: 20,
     borderWidth: 1,
     marginBottom: 20,
     overflow: 'hidden',
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-      android: { elevation: 2 },
-    }),
   },
   featuredHeroImg: { width: '100%', height: 140, borderRadius: 16, marginBottom: 12 },
   featuredBadgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  categoryTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  categoryTagText: { fontSize: 11, fontWeight: '700' },
+  categoryTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  categoryTagText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
   audioTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.floPurpleLight, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  audioTagText: { fontSize: 11, fontWeight: '700', color: Colors.floPurple },
-  featuredTitle: { fontSize: 18, fontWeight: '800', lineHeight: 24, marginBottom: 6 },
-  featuredSubtitle: { fontSize: 13, lineHeight: 18, marginBottom: 14 },
-  featuredFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' },
+  audioTagText: { fontFamily: Fonts.sansSemiBold, fontSize: 11, color: Colors.floPurple },
+  featuredTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 20, lineHeight: 27, marginBottom: 6 },
+  featuredSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 19, marginBottom: 14 },
+  featuredFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   authorAvatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  authorName: { fontSize: 12, fontWeight: '700' },
-  authorTitle: { fontSize: 10 },
-  sectionHeading: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
+  authorName: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
+  authorTitle: { fontFamily: Fonts.sansRegular, fontSize: 10.5 },
+  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12 },
   articleCard: {
     padding: 16,
     borderRadius: 18,
     borderWidth: 1,
     marginBottom: 12,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-      android: { elevation: 1 },
-    }),
   },
   articleCardBody: {},
   articleTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  articleCategory: { fontSize: 11, fontWeight: '700' },
+  articleCategory: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
   articleMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  articleReadTime: { fontSize: 11, fontWeight: '500' },
-  articleTitle: { fontSize: 15, fontWeight: '700', lineHeight: 20, marginBottom: 4 },
-  articleSummary: { fontSize: 12, lineHeight: 17, marginBottom: 10 },
-  articleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' },
-  articleAuthor: { fontSize: 11, fontWeight: '500' },
+  articleReadTime: { fontFamily: Fonts.sansMedium, fontSize: 11 },
+  articleTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5, lineHeight: 22, marginBottom: 5 },
+  articleSummary: { fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 18, marginBottom: 10 },
+  articleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
+  articleAuthor: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 12 },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
@@ -719,23 +708,23 @@ const styles = StyleSheet.create({
   modalScroll: { paddingHorizontal: 20, paddingTop: 8 },
   modalHeroImg: { width: '100%', height: 160, borderRadius: 20, marginBottom: 16 },
   modalCategoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  modalReadTime: { fontSize: 12, fontWeight: '600' },
-  modalTitle: { fontSize: 22, fontWeight: '800', lineHeight: 28, marginBottom: 8 },
-  modalSubtitle: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
+  modalReadTime: { fontFamily: Fonts.sansMedium, fontSize: 12 },
+  modalTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 24, lineHeight: 31, marginBottom: 8 },
+  modalSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 14.5, lineHeight: 21, marginBottom: 16 },
   authorReviewCard: { padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 16 },
   authorDetailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   authorAvatarLarge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  modalAuthorName: { fontSize: 14, fontWeight: '700' },
-  modalAuthorTitle: { fontSize: 12 },
+  modalAuthorName: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
+  modalAuthorTitle: { fontFamily: Fonts.sansRegular, fontSize: 12 },
   reviewedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.08)' },
-  reviewedBadgeText: { fontSize: 12, fontWeight: '600' },
+  reviewedBadgeText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
   audioPlayerBar: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 16, marginBottom: 20 },
   playIconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.floPurple, alignItems: 'center', justifyContent: 'center' },
-  audioTitleText: { fontSize: 13, fontWeight: '700', color: Colors.floPurple },
-  audioTimeText: { fontSize: 11, color: Colors.floPurple, opacity: 0.8 },
+  audioTitleText: { fontFamily: Fonts.sansSemiBold, fontSize: 13, color: Colors.floPurple },
+  audioTimeText: { fontFamily: Fonts.sansRegular, fontSize: 11, color: Colors.floPurple, opacity: 0.8 },
   paragraphsBox: { gap: 14, marginBottom: 24 },
-  paragraphText: { fontSize: 15 },
+  paragraphText: { fontFamily: Fonts.sansRegular, fontSize: 15.5, lineHeight: 24 },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tagChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  tagChipText: { fontSize: 12, fontWeight: '600' },
+  tagChipText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
 });

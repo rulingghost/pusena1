@@ -23,6 +23,8 @@ export type ThemeColors = typeof Colors.light & {
   accentLight: string;
   floPink: string;
   floPinkLight: string;
+  floTeal: string;
+  floTealLight: string;
   gradient: readonly [string, string];
   gradientWarm: readonly [string, string];
   gradientSoft: readonly [string, string];
@@ -69,6 +71,8 @@ const ThemeContext = createContext<ThemeContextType>({
     accentLight: Colors.floPinkLight,
     floPink: Colors.floPink,
     floPinkLight: Colors.floPinkLight,
+    floTeal: Colors.floTeal,
+    floTealLight: Colors.floTealLight,
     gradient: Colors.gradient,
   } as ThemeColors,
 });
@@ -100,6 +104,8 @@ function buildColors(isDark: boolean, paletteKind: PaletteKind): ThemeColors {
     accentLight,
     floPink: accent,
     floPinkLight: accentLight,
+    floTeal: Colors.floTeal,
+    floTealLight: Colors.floTealLight,
     gradient: male ? [Colors.malePrimary, Colors.malePrimaryLight] : Colors.gradient,
     gradientWarm: Colors.gradientWarm,
     gradientSoft: male ? [Colors.malePrimary, Colors.maleAccent] : Colors.gradientSoft,

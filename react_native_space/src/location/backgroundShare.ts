@@ -83,7 +83,7 @@ export async function startPartnerLocationShare(): Promise<ShareMode> {
       foregroundService: {
         notificationTitle: 'Pusena konum paylaşımı',
         notificationBody: 'Paylaşım açık. Partneriniz güncel konumunuzu görür. Ayarlardan kapatabilirsiniz.',
-        notificationColor: '#C96BAE',
+        notificationColor: '#C25569',
       },
     });
     return 'background';

@@ -1,12 +1,25 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+  Linking,
+} from 'react-native';
 import { Link, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
 import { getErrorMessage, customFetch } from '@/src/api/customFetch';
 import { getApiBase } from '@/src/api/apiBase';
 import { Colors } from '@/src/theme/colors';
@@ -15,6 +28,7 @@ import type { UserResponseDto, AuthResponseDto } from '@/src/api/generated/schem
 import { BrandLogo } from '@/src/components/BrandLogo';
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const { login, setAuthFromCallback } = useAuth();
   const { colors, isDark } = useTheme();
   const router = useRouter();
@@ -99,7 +113,7 @@ export default function LoginScreen() {
           }
         }
       }
-    } catch (e) {
+    } catch {
       setError('Google ile giriş şu anda aktif değildir. Lütfen e-posta ve şifrenizle giriş yapınız.');
     } finally {
       setIsLoading(false);
@@ -166,37 +180,41 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: Math.max(insets.top + 24, 44), paddingBottom: Math.max(insets.bottom + 24, 32) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.header}>
-          <View style={[styles.logoBadge, { backgroundColor: isDark ? '#2D1622' : '#FFF0F5' }]}>
-            <BrandLogo size={64} />
-          </View>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Pusena</Text>
-          <Text style={[styles.tagline, { color: colors.textSecondary }]}>Kadın Yaşam & Sağlık Asistanı</Text>
+          <BrandLogo size={68} />
+          <Text style={[styles.brandTitle, { color: colors.text }]}>Pusena</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Döngü ve sağlık takibine kaldığın yerden devam et.
+          </Text>
         </View>
 
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: isDark ? colors.border : '#FCE7F3' }]}>
-          <Text style={[styles.welcome, { color: colors.text }]}>Tekrar Hoş Geldin 💕</Text>
-          <Text style={[styles.welcomeSub, { color: colors.textMuted }]}>
-            Döngü ve sağlık takibinize kaldığınız yerden devam edin.
-          </Text>
+        {error ? (
+          <View style={[styles.errorBox, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '2E' }]}>
+            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
 
-          {error ? (
-            <View style={[styles.errorBox, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '30' }]}>
-              <Ionicons name="alert-circle" size={18} color={Colors.danger} />
-              <Text style={styles.error}>{error}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.form}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta veya Kullanıcı Adı</Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-              <Ionicons name="mail-outline" size={19} color={Colors.primary} style={styles.inputIcon} />
+        <View style={styles.form}>
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta veya kullanıcı adı</Text>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="ornek@gmail.com"
+                placeholder="ornek@eposta.com"
                 placeholderTextColor={colors.textMuted}
                 value={email}
                 onChangeText={(val) => {
@@ -207,13 +225,22 @@ export default function LoginScreen() {
                 autoCorrect={false}
               />
             </View>
+          </View>
 
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Şifre</Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-              <Ionicons name="lock-closed-outline" size={19} color={Colors.primary} style={styles.inputIcon} />
+          <View style={styles.fieldGroup}>
+            <View style={styles.labelRow}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Şifre</Text>
+              <Link href="/auth/forgot-password" asChild>
+                <Pressable hitSlop={8}>
+                  <Text style={[styles.forgotText, { color: colors.primary }]}>Şifremi unuttum</Text>
+                </Pressable>
+              </Link>
+            </View>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="••••••"
+                placeholder="Şifrenizi girin"
                 placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={(val) => {
@@ -223,109 +250,109 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
               />
               <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.textMuted} />
+                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
               </Pressable>
             </View>
+          </View>
 
-            <View style={styles.forgotRow}>
-              <Link href="/auth/forgot-password" asChild>
-                <Pressable hitSlop={6}>
-                  <Text style={[styles.forgotText, { color: Colors.primary }]}>Şifremi Unuttum</Text>
-                </Pressable>
-              </Link>
-            </View>
-
-            <Pressable
-              style={styles.checkboxRow}
-              onPress={() => setIsTermsAccepted(!isTermsAccepted)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isTermsAccepted }}
-            >
-              <Ionicons
-                name={isTermsAccepted ? 'checkbox' : 'square-outline'}
-                size={22}
-                color={isTermsAccepted ? Colors.primary : colors.textMuted}
-                style={{ marginRight: 10, marginTop: 1 }}
-              />
-              <Text style={[styles.checkboxLabel, { color: colors.text }]}>
-                <Text
-                  style={{ color: Colors.primary, fontWeight: '700', textDecorationLine: 'underline' }}
-                  onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-                >
-                  Kullanım Koşulları
-                </Text>{' '}
-                ve{' '}
-                <Text
-                  style={{ color: Colors.primary, fontWeight: '700', textDecorationLine: 'underline' }}
-                  onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
-                >
-                  Gizlilik Politikası
-                </Text>
-                'nı okudum, kabul ediyorum.
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={[styles.button, { backgroundColor: Colors.primary }]}
-              onPress={handleLogin}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <>
-                  <Ionicons name="log-in-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
-                  <Text style={styles.buttonText}>Giriş Yap</Text>
-                </>
-              )}
-            </Pressable>
-
-            <View style={styles.divider}>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-              <Text style={[styles.dividerText, { color: colors.textMuted }]}>veya</Text>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            </View>
-
-            {Platform.OS === 'ios' && (
-              <Pressable
-                style={[styles.appleButton, { backgroundColor: isDark ? '#FFFFFF' : '#000000' }]}
-                onPress={handleAppleLogin}
-                disabled={isLoading}
-              >
-                <Ionicons name="logo-apple" size={19} color={isDark ? '#000000' : '#FFFFFF'} />
-                <Text style={[styles.appleText, { color: isDark ? '#000000' : '#FFFFFF' }]}>Apple ile Devam Et</Text>
-              </Pressable>
-            )}
-
-            <Pressable
+          <Pressable
+            style={styles.checkboxRow}
+            onPress={() => setIsTermsAccepted(!isTermsAccepted)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isTermsAccepted }}
+          >
+            <View
               style={[
-                styles.googleButton,
+                styles.checkboxBox,
                 {
-                  borderColor: isDark ? colors.border : '#E5E7EB',
-                  backgroundColor: isDark ? colors.card : '#FFFFFF',
+                  borderColor: isTermsAccepted ? colors.primary : colors.border,
+                  backgroundColor: isTermsAccepted ? colors.primary : colors.card,
                 },
               ]}
-              onPress={handleGoogleLogin}
             >
-              <Ionicons name="logo-google" size={18} color={isDark ? '#FFF' : '#EA4335'} />
-              <Text style={[styles.googleText, { color: colors.text }]}>Google ile Devam Et</Text>
-            </Pressable>
+              {isTermsAccepted ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+            </View>
+            <Text style={[styles.checkboxLabel, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.inlineLink, { color: colors.text }]}
+                onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
+              >
+                Kullanım Koşulları
+              </Text>{' '}
+              ve{' '}
+              <Text
+                style={[styles.inlineLink, { color: colors.text }]}
+                onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
+              >
+                Gizlilik Politikası
+              </Text>
+              ’nı okudum, kabul ediyorum.
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.primaryButton,
+              { backgroundColor: colors.primary, opacity: pressed || isLoading ? 0.88 : 1 },
+            ]}
+            onPress={handleLogin}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.primaryButtonText}>Giriş Yap</Text>
+            )}
+          </Pressable>
+
+          <View style={styles.divider}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Text style={[styles.dividerText, { color: colors.textMuted }]}>veya</Text>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
           </View>
+
+          {Platform.OS === 'ios' && (
+            <Pressable
+              style={[styles.socialButton, { backgroundColor: isDark ? '#FFFFFF' : '#181415', borderColor: 'transparent' }]}
+              onPress={handleAppleLogin}
+              disabled={isLoading}
+            >
+              <Ionicons name="logo-apple" size={19} color={isDark ? '#181415' : '#FFFFFF'} />
+              <Text style={[styles.socialText, { color: isDark ? '#181415' : '#FFFFFF' }]}>Apple ile Devam Et</Text>
+            </Pressable>
+          )}
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.socialButton,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.card,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+            onPress={handleGoogleLogin}
+          >
+            <Ionicons name="logo-google" size={17} color={isDark ? '#F5EFEF' : '#231A1D'} />
+            <Text style={[styles.socialText, { color: colors.text }]}>Google ile Devam Et</Text>
+          </Pressable>
         </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textMuted }]}>Hesabın yok mu? </Text>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>Hesabın yok mu? </Text>
           <Link href="/auth/register" asChild>
-            <Pressable><Text style={[styles.footerLink, { color: Colors.primary }]}>Kayıt Ol</Text></Pressable>
+            <Pressable hitSlop={8}>
+              <Text style={[styles.footerLink, { color: colors.primary }]}>Kayıt Ol</Text>
+            </Pressable>
           </Link>
         </View>
 
         <Pressable
-          style={{ alignItems: 'center', marginTop: 14 }}
+          style={styles.privacyBtn}
           onPress={() => Linking.openURL('https://pusena-api-live.onrender.com/privacy')}
         >
-          <Text style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>
-            Gizlilik Politikası & Kullanım Koşulları
+          <Text style={[styles.privacyText, { color: colors.textMuted }]}>
+            Gizlilik Politikası ve Kullanım Koşulları
           </Text>
         </Pressable>
 
@@ -333,17 +360,10 @@ export default function LoginScreen() {
           <Link href="/auth/server" asChild>
             <Pressable style={styles.serverLink}>
               <Ionicons name="settings-outline" size={14} color={colors.textMuted} />
-              <Text style={[styles.serverLinkText, { color: colors.textMuted }]}>Sunucu adresi (geliştirme)</Text>
+              <Text style={[styles.serverLinkText, { color: colors.textMuted }]}>Sunucu adresi</Text>
             </Pressable>
           </Link>
         )}
-
-        {/* Decorative Bottom */}
-        <View style={styles.decoBottom}>
-          <Text style={{ fontSize: 20, opacity: 0.4 }}>🌷</Text>
-          <Text style={{ fontSize: 16, opacity: 0.3, marginHorizontal: 8 }}>✿</Text>
-          <Text style={{ fontSize: 20, opacity: 0.4 }}>🌸</Text>
-        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -351,96 +371,168 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-
-  header: { alignItems: 'center', marginBottom: 20 },
-  logoBadge: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  header: {
     alignItems: 'center',
-    marginBottom: 12,
-    shadowColor: '#C96BAE',
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 3,
+    marginBottom: 28,
   },
-  headerTitle: { fontSize: 28, fontWeight: '800', letterSpacing: 0.6 },
-  tagline: { fontSize: 13.5, marginTop: 4, letterSpacing: 0.4 },
-
-  card: {
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    shadowColor: '#C96BAE',
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4,
+  brandTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 30,
+    letterSpacing: -0.2,
+    marginTop: 14,
   },
-  welcome: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
-  welcomeSub: { fontSize: 13.5, textAlign: 'center', marginBottom: 18, lineHeight: 19 },
-
+  subtitle: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 20,
+    maxWidth: 280,
+  },
   errorBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    padding: 12, borderRadius: 12, marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 16,
   },
-  error: { color: Colors.danger, fontSize: 13, flex: 1 },
-
-  form: { gap: 12 },
-  label: { fontSize: 13, fontWeight: '600', marginLeft: 4, marginBottom: -4 },
+  errorText: {
+    fontFamily: Fonts.sansMedium,
+    color: Colors.danger,
+    fontSize: 13,
+    flex: 1,
+    lineHeight: 18,
+  },
+  form: { gap: 16 },
+  fieldGroup: { gap: 7 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  label: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+  },
+  forgotText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12.5,
+  },
   inputContainer: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: 16,
-    paddingHorizontal: 14, height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 52,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15 },
-  forgotRow: { alignItems: 'flex-end', marginTop: 2, marginBottom: 4 },
-  forgotText: { fontSize: 13, fontWeight: '600' },
+  input: {
+    flex: 1,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 15,
+  },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginVertical: 6,
+    gap: 10,
+    marginTop: 2,
+  },
+  checkboxBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
   },
   checkboxLabel: {
     flex: 1,
+    fontFamily: Fonts.sansRegular,
     fontSize: 12.5,
     lineHeight: 18,
   },
-  button: {
-    height: 52, borderRadius: 16,
+  inlineLink: {
+    fontFamily: Fonts.sansSemiBold,
+    textDecorationLine: 'underline',
+  },
+  primaryButton: {
+    height: 54,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  primaryButtonText: {
+    fontFamily: Fonts.sansSemiBold,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+  },
+  divider: {
     flexDirection: 'row',
-    justifyContent: 'center', alignItems: 'center',
-    shadowColor: Colors.primary, shadowOpacity: 0.25, shadowRadius: 12, elevation: 4,
+    alignItems: 'center',
+    gap: 12,
+    marginVertical: 2,
   },
-  buttonText: { color: '#FFF', fontSize: 16, fontWeight: '700', letterSpacing: 0.5 },
-  demoAdminBox: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, paddingVertical: 10, paddingHorizontal: 14,
-    borderRadius: 14, borderWidth: 1,
-  },
-  demoAdminText: { fontSize: 12 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
   dividerLine: { flex: 1, height: 1 },
-  dividerText: { fontSize: 13 },
-  appleButton: {
-    height: 50, borderRadius: 16,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
-    marginBottom: 8,
+  dividerText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
-  appleText: { fontSize: 15, fontWeight: '700' },
-  googleButton: {
-    height: 50, borderRadius: 16, borderWidth: 1,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
+  socialButton: {
+    height: 52,
+    borderRadius: 15,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
-  googleText: { fontSize: 15, fontWeight: '600' },
-
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
-  footerText: { fontSize: 14 },
-  footerLink: { fontSize: 14, fontWeight: '700' },
-
-  decoBottom: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  serverLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14 },
-  serverLinkText: { fontSize: 12, fontWeight: '600' },
+  socialText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14.5,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 28,
+  },
+  footerText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+  },
+  footerLink: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14,
+  },
+  privacyBtn: {
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  privacyText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+    textDecorationLine: 'underline',
+  },
+  serverLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 18,
+  },
+  serverLinkText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+  },
 });

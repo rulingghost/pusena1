@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { usePeriodControllerGet, usePeriodControllerCalendar, usePeriodControllerStart } from '@/src/api/generated/api';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
@@ -25,45 +26,45 @@ function getCyclePhaseInfo(currentCycleDay: number, periodLength: number, cycleL
     return {
       phase: 'menstrual',
       title: 'Menstrüasyon (Adet) Fazı',
-      badgeColor: '#E11D48',
-      bgColor: '#FFE4E6',
-      darkBgColor: '#3F121E',
-      icon: 'water' as const,
-      tip: 'Rahim iç dokusu yenileniyor. Sıcak bitki çayları tüketin, vücudunuzu dinlendirin ve hafif yürüyüşleri tercih edin.',
+      badgeColor: '#C25569',
+      bgColor: '#F7E7EA',
+      darkBgColor: '#311B20',
+      icon: 'water-outline' as const,
+      tip: 'Rahim iç dokusu yenileniyor. Ilık içecekler, dinlenme ve hafif yürüyüşler bu günlerde iyi gelir.',
       hormone: 'Östrojen ve progesteron dinlenme seviyesinde',
     };
   } else if (currentCycleDay < ovulationDay - 1) {
     return {
       phase: 'follicular',
       title: 'Foliküler Faz',
-      badgeColor: '#8B5CF6',
-      bgColor: '#EDE9FE',
-      darkBgColor: '#281744',
-      icon: 'sparkles' as const,
-      tip: 'Östrojen yükseliyor! Enerji seviyeniz, yaratıcılığınız ve odaklanma yeteneğiniz ayın en verimli seviyesine doğru çıkıyor.',
+      badgeColor: '#6F5F8E',
+      bgColor: '#EFEBF5',
+      darkBgColor: '#252030',
+      icon: 'sunny-outline' as const,
+      tip: 'Östrojen yavaşça yükseliyor. Enerji, odaklanma ve hareket isteği bu dönemde belirginleşebilir.',
       hormone: 'Östrojen artıyor, foliküller olgunlaşıyor',
     };
   } else if (currentCycleDay <= ovulationDay + 1) {
     return {
       phase: 'ovulation',
       title: 'Yumurtlama (Ovülasyon) Fazı',
-      badgeColor: '#059669',
-      bgColor: '#D1FAE5',
-      darkBgColor: '#0E3A2F',
-      icon: 'flower' as const,
-      tip: 'Doğurganlığın zirve yaptığı günlerdeyiz. Cilt parlaklığı, sosyalleşme isteği ve özgüven en yüksek noktada.',
+      badgeColor: '#4A8B7A',
+      bgColor: '#E8F2EE',
+      darkBgColor: '#192C27',
+      icon: 'leaf-outline' as const,
+      tip: 'Doğurganlık penceresinin en yüksek günlerindesiniz. Enerji ve dışa dönüklük genelde zirvededir.',
       hormone: 'LH ve östrojen tepe noktasında',
     };
   } else {
     return {
       phase: 'luteal',
       title: 'Luteal Faz',
-      badgeColor: '#D97706',
-      bgColor: '#FEF3C7',
-      darkBgColor: '#3F280D',
-      icon: 'moon' as const,
-      tip: 'Progesteron baskın. Bedeniniz sakinlik arar. Magnezyum, bitter çikolata, ılık duş ve düzenli uyku kendinizi iyi hissettirecektir.',
-      hormone: 'Progesteron yüksek, vücut dinginlik arıyor',
+      badgeColor: '#C4813D',
+      bgColor: '#F6ECE1',
+      darkBgColor: '#2E2318',
+      icon: 'moon-outline' as const,
+      tip: 'Progesteron baskın. Bedeniniz daha sakin bir tempo arayabilir; düzenli uyku ve magnezyum destekleyici olur.',
+      hormone: 'Progesteron yüksek, beden dinginlik arıyor',
     };
   }
 }
@@ -190,9 +191,9 @@ export default function PeriodScreen() {
 
     if (periodStartedToday || isInPeriod) {
       const isSameDayStart = (lastActionDate === todayStr && lastActionType === 'started') || currentCycleDayNum <= 1;
-      const warningTitle = isSameDayStart ? 'Aynı Gün Regl Bitişi ⚠️' : 'Regl Dönemini Bitir ✓';
+      const warningTitle = isSameDayStart ? 'Aynı gün regl bitişi' : 'Regl dönemini bitir';
       const warningMsg = isSameDayStart
-        ? 'Adet kanamanızın bugün başladığını kaydetmiştiniz. Tıbbi olarak bir adet döngüsünde kanama genellikle 3 ila 7 gün sürer.\n\nHenüz ilk günde kanamanızın bittiğini onaylamak istiyor musunuz?'
+        ? 'Adet kanamanızın bugün başladığını kaydetmiştiniz. Normal bir adet kanaması genellikle 3 ila 7 gün sürer.\n\nHenüz ilk günde kanamanızın bittiğini onaylamak istiyor musunuz?'
         : 'Adet kanamanızın bittiğini onaylamak istiyor musunuz?';
 
       Alert.alert(
@@ -201,7 +202,7 @@ export default function PeriodScreen() {
         [
           { text: 'Vazgeç', style: 'cancel' },
           {
-            text: 'Evet, Regl Bitti',
+            text: 'Evet, bitti',
             style: isSameDayStart ? 'destructive' : 'default',
             onPress: async () => {
               setActionLoading(true);
@@ -217,7 +218,7 @@ export default function PeriodScreen() {
                 await AsyncStorage.setItem('last_period_action_type', 'ended');
                 await AsyncStorage.removeItem('last_period_start_date');
                 await invalidatePeriodQueries();
-                Alert.alert('Tamamlandı ✨', 'Regl döneminiz tamamlandı olarak kaydedildi.');
+                Alert.alert('Tamamlandı', 'Regl döneminiz tamamlandı olarak kaydedildi.');
               } catch {
                 Alert.alert('Hata', 'Regl bitişi kaydedilemedi.');
               } finally {
@@ -231,7 +232,7 @@ export default function PeriodScreen() {
     }
 
     const isSameDayEnd = lastActionDate === todayStr && lastActionType === 'ended';
-    const startTitle = isSameDayEnd ? 'Aynı Gün Yeniden Başlatma ⚠️' : 'Regl Başladı 🌸';
+    const startTitle = isSameDayEnd ? 'Aynı gün yeniden başlatma' : 'Regl başladı';
     const startMsg = isSameDayEnd
       ? 'Bugün adetinizin bittiğini kaydetmiştiniz. Yeniden adet başlangıcı kaydetmek döngünüzü güncelleyecektir. Onaylıyor musunuz?'
       : 'Regl döneminizin bugün başladığını onaylamak istiyor musunuz?';
@@ -242,7 +243,7 @@ export default function PeriodScreen() {
       [
         { text: 'İptal', style: 'cancel' },
         {
-          text: 'Evet, Başladı',
+          text: 'Evet, başladı',
           onPress: () => {
             setActionLoading(true);
             startMutation.mutate({ data: { date: todayStr } }, {
@@ -256,7 +257,7 @@ export default function PeriodScreen() {
                 setShowStartFeedback(true);
                 setTimeout(() => setShowStartFeedback(false), 3500);
                 await invalidatePeriodQueries();
-                Alert.alert('Kaydedildi 🌸', 'Regl başlangıcınız başarıyla kaydedildi.');
+                Alert.alert('Kaydedildi', 'Regl başlangıcınız başarıyla kaydedildi.');
                 setActionLoading(false);
               },
               onError: () => {
@@ -289,7 +290,7 @@ export default function PeriodScreen() {
       await queryClient.invalidateQueries({ queryKey: ['/api/period/calendar'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/period/history'] });
       await Promise.all([refetch(), refetchCal()]);
-      Alert.alert('Başarılı ✨', 'Regl başlangıç tarihi kaydedildi.');
+      Alert.alert('Kaydedildi', 'Regl başlangıç tarihi güncellendi.');
     } catch {
       Alert.alert('Hata', 'Kayıt yapılamadı.');
     }
@@ -328,12 +329,14 @@ export default function PeriodScreen() {
           <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Ionicons name="arrow-back" size={20} color={colors.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Regl Takibi 🌺</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü Takvimi</Text>
           <View style={{ width: 38 }} />
         </View>
         <View style={styles.emptyState}>
-          <Text style={{ fontSize: 52 }}>🌺</Text>
-          <Text style={[styles.emptyText, { color: colors.textMuted }]}>Henüz regl takibi başlatılmamış</Text>
+          <View style={[styles.flowerCircle, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name="calendar-outline" size={28} color={colors.primary} />
+          </View>
+          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Henüz regl takibi başlatılmamış</Text>
           <Pressable style={[styles.startBtn, { backgroundColor: Colors.period }]} onPress={() => router.push('/setup/period')}>
             <Text style={styles.startBtnText}>Takibi Başlat</Text>
           </Pressable>
@@ -353,17 +356,17 @@ export default function PeriodScreen() {
           <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Ionicons name="arrow-back" size={20} color={colors.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Regl Takibi 🌺</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü Takvimi</Text>
           <Pressable
             onPress={() => setShowDatePicker(true)}
-            style={[styles.iconBtn, { backgroundColor: Colors.period + '15', borderColor: Colors.period + '30' }]}
+            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Ionicons name="calendar-outline" size={20} color={Colors.period} />
+            <Ionicons name="calendar-outline" size={19} color={colors.primary} />
           </Pressable>
         </View>
 
         {/* Status Card */}
-        <View style={[styles.statusCard, { backgroundColor: isDark ? '#2D1820' : '#FFF0F3', borderColor: Colors.period + '25' }]}>
+        <View style={[styles.statusCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {/* Phase Badge */}
           <View style={[styles.phaseBadge, { backgroundColor: isDark ? phaseInfo.darkBgColor : phaseInfo.bgColor }]}>
             <Ionicons name={phaseInfo.icon} size={14} color={phaseInfo.badgeColor} />
@@ -372,12 +375,8 @@ export default function PeriodScreen() {
             </Text>
           </View>
 
-          <View style={[styles.flowerCircle, { backgroundColor: Colors.period + '18' }]}>
-            <Text style={{ fontSize: 32 }}>🌸</Text>
-          </View>
-
-          <Text style={[styles.cycleDay, { color: Colors.period }]}>
-            Döngünün {currentCycleDayNum}. Günü
+          <Text style={[styles.cycleDay, { color: colors.text }]}>
+            Döngünün {currentCycleDayNum}. günü
           </Text>
           <Text style={[styles.nextPeriod, { color: colors.textSecondary }]}>
             Sonraki regl: {formatDateTr(currentCycle?.nextPeriodDate as string)} {daysRemaining !== null && `(${daysRemaining > 0 ? `${daysRemaining} gün kaldı` : 'Bekleniyor'})`}
@@ -385,7 +384,7 @@ export default function PeriodScreen() {
 
           {/* Progress Bar */}
           <View style={styles.progressContainer}>
-            <View style={[styles.progressBarTrack, { backgroundColor: isDark ? '#3D2530' : '#FCE7F3' }]}>
+            <View style={[styles.progressBarTrack, { backgroundColor: colors.inputBg }]}>
               <View
                 style={[
                   styles.progressBarFill,
@@ -395,7 +394,7 @@ export default function PeriodScreen() {
             </View>
             <View style={styles.progressLabels}>
               <Text style={[styles.progressLabelText, { color: colors.textMuted }]}>1. Gün</Text>
-              <Text style={[styles.progressLabelText, { color: phaseInfo.badgeColor, fontWeight: '700' }]}>
+              <Text style={[styles.progressLabelText, { color: phaseInfo.badgeColor, fontFamily: Fonts.sansSemiBold }]}>
                 {progressPercent}%
               </Text>
               <Text style={[styles.progressLabelText, { color: colors.textMuted }]}>{cycleLengthNum}. Gün</Text>
@@ -404,17 +403,17 @@ export default function PeriodScreen() {
 
           {/* Feedback banner */}
           {showStartFeedback && (
-            <View style={[styles.feedbackBanner, { backgroundColor: Colors.success + '20' }]}>
-              <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
-              <Text style={{ color: Colors.success, fontWeight: '700', fontSize: 13 }}>Regl başlangıcınız kaydedildi!</Text>
+            <View style={[styles.feedbackBanner, { backgroundColor: Colors.success + '18' }]}>
+              <Ionicons name="checkmark-circle-outline" size={16} color={Colors.success} />
+              <Text style={{ color: Colors.success, fontFamily: Fonts.sansSemiBold, fontSize: 13 }}>Regl başlangıcınız kaydedildi</Text>
             </View>
           )}
 
           {/* Same Day Action Notification pill */}
           {lastActionDate === todayStr && !showStartFeedback && (
-            <View style={[styles.todayActionPill, { backgroundColor: Colors.primary + '14' }]}>
-              <Ionicons name="shield-checkmark-outline" size={14} color={Colors.primary} />
-              <Text style={[styles.todayActionPillText, { color: Colors.primary }]}>
+            <View style={[styles.todayActionPill, { backgroundColor: colors.inputBg }]}>
+              <Ionicons name="checkmark-outline" size={14} color={colors.primary} />
+              <Text style={[styles.todayActionPillText, { color: colors.textSecondary }]}>
                 {lastActionType === 'started'
                   ? 'Bugün adet başlangıcı kaydedildi (1. Gün)'
                   : 'Bugün adet tamamlandı olarak kaydedildi'}
@@ -431,13 +430,13 @@ export default function PeriodScreen() {
             onPress={handleStartPeriod}
             disabled={actionLoading || startMutation.isPending}
           >
-            <Ionicons name={(periodStartedToday || isInPeriod) ? 'checkmark-circle' : 'water'} size={18} color="#fff" />
+            <Ionicons name={(periodStartedToday || isInPeriod) ? 'checkmark-circle-outline' : 'water-outline'} size={18} color="#fff" />
             <Text style={styles.startPeriodBtnText}>
               {actionLoading || startMutation.isPending
                 ? 'İşleniyor...'
                 : (periodStartedToday || isInPeriod)
-                  ? '✓ Regl Bitti (Tamamla)'
-                  : '🩸 Bugün Regl Başladı'}
+                  ? 'Regl bitti olarak işaretle'
+                  : 'Bugün regl başladı'}
             </Text>
           </Pressable>
         </View>
@@ -607,31 +606,30 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  headerTitle: { fontSize: 20, fontWeight: '700', letterSpacing: 0.2 },
+  headerTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 21, letterSpacing: -0.2 },
   iconBtn: {
     width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
 
   statusCard: {
     borderRadius: 24, padding: 22, alignItems: 'center', marginBottom: 16, borderWidth: 1,
-    shadowColor: Colors.period, shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
   },
   phaseBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, marginBottom: 14,
   },
-  phaseBadgeText: { fontSize: 12, fontWeight: '700' },
+  phaseBadgeText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
   flowerCircle: {
     width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 8,
   },
-  cycleDay: { fontSize: 22, fontWeight: '800', marginTop: 4 },
-  nextPeriod: { fontSize: 13, marginTop: 3 },
+  cycleDay: { fontFamily: Fonts.serifSemiBold, fontSize: 26, marginTop: 2, letterSpacing: -0.3 },
+  nextPeriod: { fontFamily: Fonts.sansRegular, fontSize: 13.5, marginTop: 4 },
 
-  progressContainer: { width: '100%', marginTop: 14, marginBottom: 2 },
-  progressBarTrack: { height: 8, borderRadius: 4, width: '100%', overflow: 'hidden' },
+  progressContainer: { width: '100%', marginTop: 16, marginBottom: 2 },
+  progressBarTrack: { height: 7, borderRadius: 4, width: '100%', overflow: 'hidden' },
   progressBarFill: { height: '100%', borderRadius: 4 },
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  progressLabelText: { fontSize: 11, fontWeight: '500' },
+  progressLabelText: { fontFamily: Fonts.sansMedium, fontSize: 11 },
 
   feedbackBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -641,71 +639,65 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, marginTop: 12,
   },
-  todayActionPillText: { fontSize: 12, fontWeight: '600' },
+  todayActionPillText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
 
   startPeriodBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 22, paddingVertical: 12, borderRadius: 16, marginTop: 16,
-    shadowColor: Colors.period, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    width: '100%', height: 50, borderRadius: 14, marginTop: 18,
   },
   startPeriodBtnDisabled: { opacity: 0.65 },
-  startPeriodBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  startPeriodBtnText: { fontFamily: Fonts.sansSemiBold, color: '#fff', fontSize: 14.5 },
 
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   statChip: {
-    flex: 1, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1,
+    flex: 1, paddingVertical: 13, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1,
     alignItems: 'center', gap: 3,
-    shadowColor: '#000', shadowOpacity: 0.02, shadowRadius: 4, elevation: 1,
   },
-  statChipValue: { fontSize: 14, fontWeight: '800', marginTop: 2 },
-  statChipLabel: { fontSize: 10, fontWeight: '600', textAlign: 'center' },
+  statChipValue: { fontFamily: Fonts.sansBold, fontSize: 14, marginTop: 2 },
+  statChipLabel: { fontFamily: Fonts.sansMedium, fontSize: 10.5, textAlign: 'center' },
 
   wellnessCard: {
-    borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 16,
-    shadowColor: '#000', shadowOpacity: 0.02, shadowRadius: 6, elevation: 1,
+    borderRadius: 20, padding: 18, borderWidth: 1, marginBottom: 16,
   },
-  wellnessHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  wellnessHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   wellnessIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  wellnessTitle: { fontSize: 14, fontWeight: '700' },
-  wellnessSubtitle: { fontSize: 11.5, fontWeight: '600', marginTop: 1 },
-  wellnessTip: { fontSize: 12.5, lineHeight: 18 },
+  wellnessTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 15.5 },
+  wellnessSubtitle: { fontFamily: Fonts.sansMedium, fontSize: 11.5, marginTop: 1 },
+  wellnessTip: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
 
   calCard: {
     borderRadius: 22, padding: 18, marginBottom: 16, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, elevation: 2,
   },
-  calHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  calNavBtn: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  calMonth: { fontSize: 16, fontWeight: '700' },
+  calHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  calNavBtn: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  calMonth: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
   dayNamesRow: { flexDirection: 'row', marginBottom: 8 },
-  dayName: { flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: '600' },
+  dayName: { flex: 1, textAlign: 'center', fontFamily: Fonts.sansSemiBold, fontSize: 11.5 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calCell: { width: '14.28%', alignItems: 'center', marginBottom: 6 },
   calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  calToday: { borderWidth: 2, borderColor: Colors.primary },
-  calDayText: { fontSize: 13, fontWeight: '500' },
+  calToday: { borderWidth: 1.5, borderColor: Colors.primary },
+  calDayText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 14, flexWrap: 'wrap' },
 
-  actionRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  actionRow: { flexDirection: 'row', gap: 12, marginBottom: 18 },
   actionCard: {
     flex: 1, padding: 16, borderRadius: 20, alignItems: 'center', gap: 4, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 6, elevation: 1,
   },
-  actionIconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  actionLabel: { fontSize: 14, fontWeight: '700' },
-  actionSub: { fontSize: 11, textAlign: 'center' },
+  actionIconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  actionLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
+  actionSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, textAlign: 'center' },
 
-  disclaimer: { fontSize: 11.5, textAlign: 'center', lineHeight: 16, marginHorizontal: 20 },
-  sectionHeading: { fontSize: 16, fontWeight: '800', marginBottom: 12, marginTop: 4 },
+  disclaimer: { fontFamily: Fonts.sansRegular, fontSize: 11.5, textAlign: 'center', lineHeight: 16, marginHorizontal: 20 },
+  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12, marginTop: 4 },
   toolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  toolCard: { width: '31%', minWidth: 100, padding: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', gap: 6 },
+  toolCard: { width: '31%', minWidth: 100, padding: 14, borderRadius: 16, borderWidth: 1, alignItems: 'center', gap: 7 },
   toolIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  toolTitle: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  toolTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5, textAlign: 'center' },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 80, gap: 12 },
-  emptyText: { fontSize: 15 },
+  emptyText: { fontFamily: Fonts.sansRegular, fontSize: 15 },
   startBtn: {
-    paddingHorizontal: 24, paddingVertical: 12, borderRadius: 16, marginTop: 8,
-    shadowColor: Colors.period, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4,
+    paddingHorizontal: 26, height: 48, borderRadius: 14, marginTop: 8, justifyContent: 'center',
   },
-  startBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  startBtnText: { fontFamily: Fonts.sansSemiBold, color: '#fff', fontSize: 15 },
 });

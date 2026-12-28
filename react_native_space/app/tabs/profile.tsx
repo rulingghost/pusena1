@@ -1,10 +1,11 @@
-﻿import React from 'react';
+import React from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useAppTheme } from '@/src/contexts/ThemeContext';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
@@ -16,13 +17,11 @@ interface SectionItem {
   label: string;
   subtitle?: string;
   route?: string;
-  color?: string;
 }
 
 interface MenuSection {
   id: string;
   title: string;
-  color: string;
   items: SectionItem[];
 }
 
@@ -39,40 +38,38 @@ export default function ProfileScreen() {
   const sections: MenuSection[] = [
     {
       id: 'use',
-      title: 'Kullan',
-      color: Colors.primary,
+      title: 'ARAÇLAR',
       items: [
-        { icon: 'people', label: 'Partner', route: '/tabs/story', color: Colors.relationship },
+        { icon: 'people-outline', label: 'Partner alanı', route: '/tabs/story' },
         ...(!male && modules.includes('period')
-          ? [{ icon: 'calendar-outline' as const, label: 'Döngü', route: '/period', color: Colors.floPink }]
+          ? [{ icon: 'calendar-outline' as const, label: 'Döngü takvimi', route: '/period' }]
           : []),
         ...(!male && modules.includes('pregnancy')
-          ? [{ icon: 'happy-outline' as const, label: 'Gebelik', route: '/pregnancy', color: Colors.pregnancy }]
+          ? [{ icon: 'leaf-outline' as const, label: 'Gebelik takibi', route: '/pregnancy' }]
           : []),
-        { icon: 'chatbubble-ellipses-outline', label: 'Asistan', route: '/tabs/messages', color: Colors.floTeal },
-        { icon: 'document-text-outline', label: 'Sağlık özeti', route: '/profile/health-report', color: Colors.floPurple },
+        { icon: 'chatbubble-outline', label: 'Sağlık asistanı', route: '/tabs/messages' },
+        { icon: 'document-text-outline', label: 'PDF sağlık özeti', route: '/profile/health-report' },
       ],
     },
     {
       id: 'settings',
-      title: 'Hesap',
-      color: '#6B7280',
+      title: 'HESAP VE TERCİHLER',
       items: [
         { icon: 'person-outline', label: 'Profili düzenle', route: '/profile/edit' },
-        { icon: 'apps-outline', label: 'Modüller', route: '/setup', color: Colors.primary },
-        { icon: 'notifications-outline', label: 'Bildirimler', route: '/profile/notification-settings', color: '#F59E0B' },
-        { icon: 'eye-outline', label: 'Gizlilik', route: '/profile/privacy-settings', color: '#6366F1' },
-        { icon: 'language-outline', label: 'Dil', route: '/profile/language', color: '#0EA5E9' },
-        { icon: 'lock-closed-outline', label: 'Hesap', route: '/profile/account-settings' },
+        { icon: 'grid-outline', label: 'Aktif modüller', route: '/setup' },
+        { icon: 'notifications-outline', label: 'Bildirimler', route: '/profile/notification-settings' },
+        { icon: 'shield-checkmark-outline', label: 'Gizlilik', route: '/profile/privacy-settings' },
+        { icon: 'globe-outline', label: 'Dil', route: '/profile/language' },
+        { icon: 'lock-closed-outline', label: 'Hesap ayarları', route: '/profile/account-settings' },
       ],
     },
   ];
 
   const handleLogout = () => {
-    Alert.alert('Çıkış Yap', 'Hesabınızdan çıkış yapmak istediğinize emin misiniz?', [
-      { text: 'İptal', style: 'cancel' },
+    Alert.alert('Çıkış yap', 'Hesabınızdan çıkış yapmak istediğinize emin misiniz?', [
+      { text: 'Vazgeç', style: 'cancel' },
       {
-        text: 'Çıkış Yap',
+        text: 'Çıkış yap',
         style: 'destructive',
         onPress: async () => {
           await logout();
@@ -85,91 +82,121 @@ export default function ProfileScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 8 }]}
+        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 14 }]}
         showsVerticalScrollIndicator={false}
       >
+        <Text style={[styles.pageTitle, { color: colors.text }]}>Profil</Text>
+
+        {/* User Identity Card */}
         <View style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={[styles.avatarBox, { backgroundColor: colors.accentLight }]}>
+          <View style={[styles.avatarBox, { backgroundColor: colors.accentLight, borderColor: colors.border }]}>
             {user?.avatarUrl ? (
               <Image source={{ uri: resolveMediaUrl(user.avatarUrl) }} style={styles.avatarImg} />
             ) : (
-              <Text style={[styles.avatarLetter, { color: colors.accent }]}>{user?.name ? user.name[0].toUpperCase() : 'P'}</Text>
+              <Text style={[styles.avatarLetter, { color: colors.primary }]}>
+                {user?.name ? user.name[0].toUpperCase() : 'P'}
+              </Text>
             )}
           </View>
           <View style={{ flex: 1, marginLeft: 14 }}>
             <Text style={[styles.userName, { color: colors.text }]}>{user?.name || 'Pusena kullanıcısı'}</Text>
-            <Text style={[styles.userEmail, { color: colors.textMuted }]}>{user?.email}</Text>
+            <Text style={[styles.userEmail, { color: colors.textMuted }]} numberOfLines={1}>
+              {user?.email}
+            </Text>
           </View>
           <Pressable
-            style={[styles.editBtn, { backgroundColor: colors.accentLight }]}
+            style={[styles.editBtn, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
             onPress={() => router.push('/profile/edit')}
           >
-            <Ionicons name="pencil" size={16} color={colors.accent} />
+            <Ionicons name="pencil-outline" size={16} color={colors.text} />
           </Pressable>
         </View>
 
         {sections.map((section) => (
           <View key={section.id} style={styles.sectionWrap}>
-            <View style={styles.sectionTitleRow}>
-              <View style={[styles.sectionIconDot, { backgroundColor: section.color }]} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
-            </View>
+            <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{section.title}</Text>
             <View style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {section.items.map((item, idx) => (
                 <Pressable
                   key={item.label}
-                  style={[
+                  style={({ pressed }) => [
                     styles.menuRow,
-                    idx < section.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: isDark ? '#2D2030' : '#F3F4F6' },
+                    idx < section.items.length - 1 && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.border,
+                    },
+                    pressed && { opacity: 0.7 },
                   ]}
                   onPress={() => item.route && router.push(item.route as any)}
                 >
-                  <View style={[styles.menuIconCircle, { backgroundColor: (item.color || colors.textMuted) + '15' }]}>
-                    <Ionicons name={item.icon} size={20} color={item.color || colors.text} />
+                  <View style={[styles.menuIconWrap, { backgroundColor: colors.inputBg }]}>
+                    <Ionicons name={item.icon} size={18} color={colors.text} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
-                    {item.subtitle ? <Text style={[styles.menuSub, { color: colors.textMuted }]}>{item.subtitle}</Text> : null}
+                    {item.subtitle ? (
+                      <Text style={[styles.menuSub, { color: colors.textMuted }]}>{item.subtitle}</Text>
+                    ) : null}
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </Pressable>
               ))}
             </View>
           </View>
         ))}
 
-        <View style={[styles.themeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Ionicons name={isDark ? 'moon' : 'sunny'} size={22} color={Colors.floPurple} />
-            <Text style={[styles.themeTitle, { color: colors.text }]}>Görünüm</Text>
-          </View>
-          <View style={styles.themeButtons}>
-            {[
-              { mode: 'light', label: 'Açık' },
-              { mode: 'dark', label: 'Koyu' },
-              { mode: 'system', label: 'Sistem' },
-            ].map((t) => (
-              <Pressable
-                key={t.mode}
-                style={[
-                  styles.themeBtn,
-                  { backgroundColor: themeMode === t.mode ? Colors.floPurple : isDark ? '#2D2030' : '#F3F4F6' },
-                ]}
-                onPress={() => setThemeMode(t.mode as any)}
-              >
-                <Text style={[styles.themeBtnText, { color: themeMode === t.mode ? '#FFFFFF' : colors.text }]}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            ))}
+        {/* Theme Appearance Card */}
+        <View style={styles.sectionWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>GÖRÜNÜM</Text>
+          <View style={[styles.themeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.themeSegment, { backgroundColor: colors.inputBg }]}>
+              {[
+                { mode: 'light', label: 'Açık' },
+                { mode: 'dark', label: 'Koyu' },
+                { mode: 'system', label: 'Sistem' },
+              ].map((t) => {
+                const active = themeMode === t.mode;
+                return (
+                  <Pressable
+                    key={t.mode}
+                    style={[
+                      styles.themeBtn,
+                      active && {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                    onPress={() => setThemeMode(t.mode as any)}
+                  >
+                    <Text
+                      style={[
+                        styles.themeBtnText,
+                        { color: active ? colors.text : colors.textSecondary },
+                        active && { fontFamily: Fonts.sansSemiBold },
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
 
         <Pressable
-          style={[styles.logoutBtn, { backgroundColor: Colors.danger + '12', borderColor: Colors.danger + '25' }]}
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            {
+              backgroundColor: colors.card,
+              borderColor: isDark ? Colors.danger + '38' : Colors.danger + '30',
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}
           onPress={handleLogout}
         >
-          <Ionicons name="log-out-outline" size={20} color={Colors.danger} />
+          <Ionicons name="log-out-outline" size={18} color={Colors.danger} />
           <Text style={[styles.logoutText, { color: Colors.danger }]}>Çıkış yap</Text>
         </Pressable>
 
@@ -181,28 +208,80 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingBottom: 40 },
-  userCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 22, borderWidth: 1, marginBottom: 14 },
-  avatarBox: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImg: { width: 54, height: 54 },
-  avatarLetter: { fontSize: 24, fontWeight: '900' },
-  userName: { fontSize: 17, fontWeight: '800' },
-  userEmail: { fontSize: 12, marginTop: 2 },
-  editBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  sectionWrap: { marginBottom: 18 },
-  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, paddingHorizontal: 4 },
-  sectionIconDot: { width: 8, height: 8, borderRadius: 4 },
-  sectionTitle: { fontSize: 14, fontWeight: '800' },
-  menuCard: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14 },
-  menuIconCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { fontSize: 14, fontWeight: '700' },
-  menuSub: { fontSize: 11, marginTop: 2 },
-  themeCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 18, borderWidth: 1, marginBottom: 14 },
-  themeTitle: { fontSize: 14, fontWeight: '700' },
-  themeButtons: { flexDirection: 'row', gap: 6 },
-  themeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  themeBtnText: { fontSize: 11.5, fontWeight: '700' },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 16, borderWidth: 1, marginTop: 4 },
-  logoutText: { fontSize: 14, fontWeight: '800' },
+  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
+  pageTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 26,
+    letterSpacing: -0.2,
+    marginBottom: 16,
+  },
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 22,
+  },
+  avatarBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: { width: 52, height: 52 },
+  avatarLetter: { fontFamily: Fonts.serifSemiBold, fontSize: 22 },
+  userName: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
+  userEmail: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
+  editBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionWrap: { marginBottom: 20 },
+  sectionTitle: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  menuCard: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 14 },
+  menuIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuLabel: { fontFamily: Fonts.sansMedium, fontSize: 14.5 },
+  menuSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 2 },
+  themeCard: { padding: 8, borderRadius: 16, borderWidth: 1 },
+  themeSegment: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 4 },
+  themeBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeBtnText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 50,
+    borderRadius: 15,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  logoutText: { fontFamily: Fonts.sansSemiBold, fontSize: 14.5 },
 });
