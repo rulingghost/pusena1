@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
-
+import { Fonts } from '@/src/theme/typography';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
+import { EditorialEmptyState, EditorialScreen, EditorialSectionHeader } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const FEATURE_KEY = 'mood_journal';
 
@@ -21,26 +20,61 @@ interface MoodLog {
   createdAt: string;
 }
 
-const MOODS = [
-  { emoji: '🥰', name: 'Huzurlu & Mutlu', color: Colors.floPink },
-  { emoji: '⚡', name: 'Enerjik & Canlı', color: '#F59E0B' },
-  { emoji: '😌', name: 'Sakin & Dingin', color: Colors.floTeal },
-  { emoji: '🥺', name: 'Duygusal & Hassas', color: Colors.floPurple },
-  { emoji: '🥱', name: 'Yorgun & Bitkin', color: '#6B7280' },
+type MoodOption = {
+  icon: keyof typeof Ionicons.glyphMap;
+  shortLabel: string;
+  name: string;
+  toneKey: 'primary' | 'floTeal' | 'warning' | 'accent' | 'textMuted';
+};
+
+const MOODS: MoodOption[] = [
+  { icon: 'sunny-outline', shortLabel: 'Huzurlu', name: 'Huzurlu ve mutlu', toneKey: 'primary' },
+  { icon: 'flash-outline', shortLabel: 'Enerjik', name: 'Enerjik ve canlı', toneKey: 'warning' },
+  { icon: 'leaf-outline', shortLabel: 'Sakin', name: 'Sakin ve dingin', toneKey: 'floTeal' },
+  { icon: 'water-outline', shortLabel: 'Hassas', name: 'Duygusal ve hassas', toneKey: 'accent' },
+  { icon: 'moon-outline', shortLabel: 'Yorgun', name: 'Yorgun ve dinlenmeye ihtiyaç duyan', toneKey: 'textMuted' },
 ];
 
-export default function MoodJournalScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const { user } = useAuth();
-  const router = useRouter();
+const KNOWN_ICONS = new Set<string>(MOODS.map((m) => m.icon));
 
-  const [selectedMood, setSelectedMood] = useState(MOODS[0]);
+function resolveMoodIcon(storedIcon: string, moodName: string): keyof typeof Ionicons.glyphMap {
+  if (KNOWN_ICONS.has(storedIcon)) {
+    return storedIcon as keyof typeof Ionicons.glyphMap;
+  }
+  const lower = (moodName || '').toLowerCase();
+  if (lower.includes('huzurlu') || lower.includes('mutlu')) return 'sunny-outline';
+  if (lower.includes('enerjik') || lower.includes('canlı')) return 'flash-outline';
+  if (lower.includes('sakin') || lower.includes('dingin')) return 'leaf-outline';
+  if (lower.includes('duygusal') || lower.includes('hassas')) return 'water-outline';
+  if (lower.includes('yorgun') || lower.includes('bitkin')) return 'moon-outline';
+  return 'ellipse-outline';
+}
+
+export default function MoodJournalScreen() {
+  const { colors } = useTheme();
+  const { user } = useAuth();
+
+  const [selectedMood, setSelectedMood] = useState<MoodOption>(MOODS[0]);
   const [gratitude, setGratitude] = useState('');
   const [notes, setNotes] = useState('');
   const [logs, setLogs] = useState<MoodLog[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const getToneColor = (toneKey: MoodOption['toneKey']) => {
+    switch (toneKey) {
+      case 'floTeal':
+        return colors.floTeal;
+      case 'warning':
+        return colors.warning;
+      case 'accent':
+        return colors.accent;
+      case 'textMuted':
+        return colors.textMuted;
+      default:
+        return colors.primary;
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -57,7 +91,7 @@ export default function MoodJournalScreen() {
 
   useEffect(() => {
     if (!loaded) return;
-    setWellnessData(FEATURE_KEY, logs, user?.id);
+    void setWellnessData(FEATURE_KEY, logs, user?.id);
   }, [logs, loaded, user?.id]);
 
   const resetForm = () => {
@@ -69,14 +103,21 @@ export default function MoodJournalScreen() {
 
   const handleSave = () => {
     if (!gratitude.trim() && !notes.trim()) {
-      Alert.alert('Eksik', 'Minnettarlık veya not yazın.');
+      Alert.alert('Eksik alan', 'En azından kısa bir şükür notu veya günlük satırı ekleyin.');
       return;
     }
+    triggerHaptic('success');
     if (editingId) {
       setLogs((prev) =>
         prev.map((l) =>
           l.id === editingId
-            ? { ...l, moodEmoji: selectedMood.emoji, moodName: selectedMood.name, gratitudeText: gratitude.trim(), notes: notes.trim() }
+            ? {
+                ...l,
+                moodEmoji: selectedMood.icon,
+                moodName: selectedMood.name,
+                gratitudeText: gratitude.trim(),
+                notes: notes.trim(),
+              }
             : l,
         ),
       );
@@ -86,7 +127,7 @@ export default function MoodJournalScreen() {
     const now = new Date();
     const newLog: MoodLog = {
       id: `${Date.now()}`,
-      moodEmoji: selectedMood.emoji,
+      moodEmoji: selectedMood.icon,
       moodName: selectedMood.name,
       gratitudeText: gratitude.trim(),
       notes: notes.trim(),
@@ -98,10 +139,12 @@ export default function MoodJournalScreen() {
   };
 
   const startEdit = (log: MoodLog) => {
+    triggerHaptic('light');
     setEditingId(log.id);
     setGratitude(log.gratitudeText);
     setNotes(log.notes);
-    setSelectedMood(MOODS.find((m) => m.name === log.moodName) ?? MOODS[0]);
+    const resolvedIcon = resolveMoodIcon(log.moodEmoji, log.moodName);
+    setSelectedMood(MOODS.find((m) => m.icon === resolvedIcon) ?? MOODS[0]);
   };
 
   const remove = (id: string) => {
@@ -111,6 +154,7 @@ export default function MoodJournalScreen() {
         text: 'Sil',
         style: 'destructive',
         onPress: () => {
+          triggerHaptic('light');
           setLogs((prev) => prev.filter((l) => l.id !== id));
           if (editingId === id) resetForm();
         },
@@ -118,113 +162,277 @@ export default function MoodJournalScreen() {
     ]);
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Duygu & Minnettarlık Günlüğü</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            {editingId ? 'Kaydı düzenliyorsunuz' : 'Kayıtlar cihazda saklanır; örnek metin yok'}
-          </Text>
-        </View>
-      </View>
+  const activeTone = getToneColor(selectedMood.toneKey);
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Bugün nasıl hissediyorsun?</Text>
+  return (
+    <EditorialScreen
+      keyboardAware
+      kicker="İç gözlem"
+      title="Duygu ve şükür günlüğü"
+      subtitle={editingId ? 'Seçili kaydı düzenliyorsunuz' : 'Yazdıklarınız yalnızca bu cihazda saklanır'}
+    >
+      <RevealView delay={30}>
+        <View style={[styles.card, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Bugün nasıl hissediyorsunuz?</Text>
           <View style={styles.moodRow}>
             {MOODS.map((m) => {
-              const isSel = selectedMood.name === m.name;
+              const isSel = selectedMood.icon === m.icon;
+              const tone = getToneColor(m.toneKey);
               return (
                 <Pressable
-                  key={m.name}
-                  style={[styles.moodBtn, { backgroundColor: isSel ? m.color + '20' : isDark ? '#2D2030' : '#F9F7F8', borderColor: isSel ? m.color : 'transparent' }]}
-                  onPress={() => setSelectedMood(m)}
+                  key={m.icon}
+                  style={[
+                    styles.moodBtn,
+                    {
+                      backgroundColor: isSel ? tone + '1A' : colors.background,
+                      borderColor: isSel ? tone : colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    triggerHaptic('light');
+                    setSelectedMood(m);
+                  }}
                 >
-                  <Text style={{ fontSize: 30 }}>{m.emoji}</Text>
-                  <Text style={[styles.moodLabel, { color: isSel ? m.color : colors.textMuted }]}>{m.name.split(' ')[0]}</Text>
+                  <Ionicons name={m.icon} size={22} color={isSel ? tone : colors.textMuted} />
+                  <Text style={[styles.moodLabel, { color: isSel ? tone : colors.textMuted }]} numberOfLines={1}>
+                    {m.shortLabel}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
-          <Text style={[styles.inputLabel, { color: colors.text }]}>Minnettar olduğun şey</Text>
-          <TextInput style={[styles.input, { color: colors.text, borderColor: colors.border }]} placeholder="İsteğe bağlı" placeholderTextColor={colors.textMuted} value={gratitude} onChangeText={setGratitude} />
-          <Text style={[styles.inputLabel, { color: colors.text, marginTop: 10 }]}>Notlar</Text>
-          <TextInput style={[styles.input, { height: 60, color: colors.text, borderColor: colors.border, textAlignVertical: 'top' }]} placeholder="İçinden geçenler" placeholderTextColor={colors.textMuted} multiline value={notes} onChangeText={setNotes} />
-          <Pressable style={[styles.saveBtn, { backgroundColor: selectedMood.color }]} onPress={handleSave}>
-            <Text style={styles.saveBtnText}>{editingId ? 'Değişiklikleri kaydet' : 'Günlüğe ekle'}</Text>
-          </Pressable>
+
+          <Text style={[styles.inputLabel, { color: colors.text }]}>İyi ki dediğiniz küçük bir şey</Text>
+          <TextInput
+            style={[
+              styles.input,
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+            ]}
+            placeholder="İsteğe bağlı"
+            placeholderTextColor={colors.textMuted}
+            value={gratitude}
+            onChangeText={setGratitude}
+          />
+
+          <Text style={[styles.inputLabel, { color: colors.text, marginTop: 10 }]}>Kısa notlar</Text>
+          <TextInput
+            style={[
+              styles.input,
+              styles.textArea,
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+            ]}
+            placeholder="Bugün zihninizden geçenler"
+            placeholderTextColor={colors.textMuted}
+            multiline
+            value={notes}
+            onChangeText={setNotes}
+          />
+
+          <SpringButton
+            title={editingId ? 'Değişiklikleri kaydet' : 'Günlüğe ekle'}
+            icon={editingId ? 'checkmark-outline' : 'add-outline'}
+            color={activeTone}
+            lipColor={activeTone}
+            onPress={handleSave}
+            style={styles.saveBtn}
+          />
           {editingId ? (
-            <Pressable onPress={resetForm} style={{ marginTop: 8, alignItems: 'center' }}>
-              <Text style={{ color: colors.textMuted, fontWeight: '700' }}>Düzenlemeyi iptal et</Text>
+            <Pressable onPress={resetForm} style={styles.cancelEdit}>
+              <Text style={[styles.cancelText, { color: colors.textMuted }]}>Düzenlemeyi iptal et</Text>
             </Pressable>
           ) : null}
         </View>
+      </RevealView>
 
-        <Text style={[styles.histTitle, { color: colors.text }]}>Kayıtlar ({logs.length})</Text>
+      <RevealView delay={80}>
+        <EditorialSectionHeader title={`Kayıtlar (${logs.length})`} />
         {loaded && logs.length === 0 ? (
-          <Text style={{ color: colors.textMuted }}>Henüz günlük yok. Eklediğiniz maddeleri buradan silip düzenleyebilirsiniz.</Text>
+          <EditorialEmptyState
+            icon="journal-outline"
+            title="Henüz günlük kaydı yok"
+            message="Kısa bir şükür notu ya da günün duygusunu yazarak başlayabilirsiniz."
+          />
         ) : (
-          logs.map((log) => (
-            <View key={log.id} style={[styles.logCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.logHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                  <Text style={{ fontSize: 24 }}>{log.moodEmoji}</Text>
-                  <Text style={[styles.logMood, { color: colors.text }]}>{log.moodName}</Text>
+          logs.map((log) => {
+            const iconName = resolveMoodIcon(log.moodEmoji, log.moodName);
+            const matchedMood = MOODS.find((m) => m.icon === iconName) ?? MOODS[0];
+            const tone = getToneColor(matchedMood.toneKey);
+            return (
+              <View
+                key={log.id}
+                style={[styles.logCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <View style={styles.logHeader}>
+                  <View style={styles.logHeadLeft}>
+                    <View style={[styles.logIconWrap, { backgroundColor: tone + '1A' }]}>
+                      <Ionicons name={iconName} size={18} color={tone} />
+                    </View>
+                    <Text style={[styles.logMood, { color: colors.text }]} numberOfLines={1}>
+                      {log.moodName}
+                    </Text>
+                  </View>
+                  <Text style={[styles.logDate, { color: colors.textMuted }]}>{log.date}</Text>
                 </View>
-                <Text style={[styles.logDate, { color: colors.textMuted }]}>{log.date}</Text>
-              </View>
-              {log.gratitudeText ? (
-                <View style={[styles.gratBox, { backgroundColor: isDark ? '#2D1F32' : '#FFF0F6' }]}>
-                  <Text style={[styles.gratText, { color: colors.text }]}>{log.gratitudeText}</Text>
+
+                {log.gratitudeText ? (
+                  <View style={[styles.gratBox, { backgroundColor: tone + '12', borderColor: tone + '28' }]}>
+                    <Text style={[styles.gratLabel, { color: tone }]}>Şükür notu</Text>
+                    <Text style={[styles.gratText, { color: colors.text }]}>{log.gratitudeText}</Text>
+                  </View>
+                ) : null}
+
+                {log.notes ? (
+                  <Text style={[styles.notesText, { color: colors.textSecondary }]}>{log.notes}</Text>
+                ) : null}
+
+                <View style={styles.actions}>
+                  <Pressable onPress={() => startEdit(log)} style={styles.actBtn} hitSlop={6}>
+                    <Ionicons name="create-outline" size={16} color={colors.floTeal} />
+                    <Text style={[styles.actLabel, { color: colors.floTeal }]}>Düzenle</Text>
+                  </Pressable>
+                  <Pressable onPress={() => remove(log.id)} style={styles.actBtn} hitSlop={6}>
+                    <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                    <Text style={[styles.actLabel, { color: colors.danger }]}>Sil</Text>
+                  </Pressable>
                 </View>
-              ) : null}
-              {log.notes ? <Text style={[styles.notesText, { color: colors.textSecondary }]}>{log.notes}</Text> : null}
-              <View style={styles.actions}>
-                <Pressable onPress={() => startEdit(log)} style={styles.actBtn}>
-                  <Ionicons name="pencil" size={16} color={Colors.floTeal} />
-                  <Text style={{ color: Colors.floTeal, fontWeight: '700', fontSize: 12 }}>Düzenle</Text>
-                </Pressable>
-                <Pressable onPress={() => remove(log.id)} style={styles.actBtn}>
-                  <Ionicons name="trash-outline" size={16} color={Colors.danger} />
-                  <Text style={{ color: Colors.danger, fontWeight: '700', fontSize: 12 }}>Sil</Text>
-                </Pressable>
               </View>
-            </View>
-          ))
+            );
+          })
         )}
-      </ScrollView>
-    </View>
+      </RevealView>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  card: { padding: 18, borderRadius: 22, borderWidth: 1, marginVertical: 12 },
-  cardTitle: { fontSize: 15, fontWeight: '800', marginBottom: 12 },
-  moodRow: { flexDirection: 'row', gap: 6, marginBottom: 16 },
-  moodBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 14, borderWidth: 1.5 },
-  moodLabel: { fontSize: 10, fontWeight: '700', marginTop: 4 },
-  inputLabel: { fontSize: 13, fontWeight: '700', marginBottom: 6 },
-  input: { borderRadius: 14, borderWidth: 1, padding: 12, fontSize: 13, marginBottom: 6 },
-  saveBtn: { alignItems: 'center', paddingVertical: 13, borderRadius: 16, marginTop: 10 },
-  saveBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  histTitle: { fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 10 },
-  logCard: { padding: 16, borderRadius: 20, borderWidth: 1, marginBottom: 10 },
-  logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  logMood: { fontSize: 14, fontWeight: '800' },
-  logDate: { fontSize: 12 },
-  gratBox: { padding: 10, borderRadius: 12, marginVertical: 6 },
-  gratText: { fontSize: 12.5, lineHeight: 17 },
-  notesText: { fontSize: 13, lineHeight: 18, marginTop: 4 },
-  actions: { flexDirection: 'row', gap: 16, marginTop: 10 },
-  actBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  card: {
+    padding: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    marginBottom: 18,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontFamily: Fonts.sansBold,
+    marginBottom: 12,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 16,
+  },
+  moodBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 2,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 5,
+  },
+  moodLabel: {
+    fontSize: 10.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
+    marginBottom: 6,
+  },
+  input: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 13.5,
+    fontFamily: Fonts.sansRegular,
+    marginBottom: 4,
+  },
+  textArea: {
+    minHeight: 76,
+    textAlignVertical: 'top',
+  },
+  saveBtn: {
+    marginTop: 12,
+  },
+  cancelEdit: {
+    marginTop: 10,
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  cancelText: {
+    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  logCard: {
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  logHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 10,
+  },
+  logHeadLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  logIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logMood: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Fonts.sansBold,
+  },
+  logDate: {
+    fontSize: 12,
+    fontFamily: Fonts.sansMedium,
+  },
+  gratBox: {
+    padding: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginVertical: 6,
+    gap: 2,
+  },
+  gratLabel: {
+    fontSize: 11,
+    fontFamily: Fonts.sansBold,
+  },
+  gratText: {
+    fontSize: 13,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 19,
+  },
+  notesText: {
+    fontSize: 13,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 18,
+    marginTop: 12,
+  },
+  actBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  actLabel: {
+    fontSize: 12.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
 });

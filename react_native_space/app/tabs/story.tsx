@@ -231,7 +231,7 @@ export default function PartnerScreen() {
                 />
                 <View style={styles.heroImgCaption}>
                   <Text style={styles.heroCaptionTitle}>
-                    {isPaired ? `${partnerDisplayName} & Sen` : 'İkinize Özel Alan'}
+                    {isPaired ? `${partnerDisplayName} ve sen` : 'İkinize özel alan'}
                   </Text>
                   <Text style={styles.heroCaptionSub}>
                     {isPaired
@@ -244,7 +244,7 @@ export default function PartnerScreen() {
 
             <View style={[styles.codeBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
               <View style={styles.codeTextCol}>
-                <Text style={[styles.codeLabel, { color: colors.textMuted }]}>PARTNER KODUN</Text>
+                <Text style={[styles.codeLabel, { color: colors.textMuted }]}>Partner kodun</Text>
                 <Text style={[styles.codeValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
                   {myCode || '—'}
                 </Text>
@@ -269,7 +269,7 @@ export default function PartnerScreen() {
                   onPress={shareInvite}
                   hitSlop={6}
                 >
-                  <Ionicons name="share-social" size={14} color="#FFFFFF" />
+                  <Ionicons name="share-social-outline" size={14} color="#FFFFFF" />
                   <Text style={styles.shareBtnText}>Paylaş</Text>
                 </Pressable>
               </View>
@@ -280,13 +280,13 @@ export default function PartnerScreen() {
         {/* Tactile Quick Nudges */}
         {isPaired && (
           <RevealView delay={110} style={styles.nudgeWrap}>
-            <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>TATLI DOKUNUŞLAR</Text>
+            <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>Küçük dokunuşlar</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nudgeStrip}>
               {[
-                { id: 'massage', emoji: '💆', label: 'Masaj' },
-                { id: 'calm', emoji: '🌿', label: 'Huzur' },
-                { id: 'intimacy', emoji: '💕', label: 'Yakınlık' },
-                { id: 'hug', emoji: '🤗', label: 'Sarıl' },
+                { id: 'massage', icon: 'hand-left-outline' as const, label: 'Masaj' },
+                { id: 'calm', icon: 'leaf-outline' as const, label: 'Huzur' },
+                { id: 'intimacy', icon: 'heart-outline' as const, label: 'Yakınlık' },
+                { id: 'hug', icon: 'happy-outline' as const, label: 'Sarıl' },
               ].map((n) => {
                 const sent = sentNudge === n.id;
                 return (
@@ -298,13 +298,17 @@ export default function PartnerScreen() {
                       {
                         backgroundColor: sent ? colors.primary : colors.card,
                         borderColor: sent ? colors.primaryDark : colors.border,
-                        borderBottomWidth: 3,
+                        borderBottomWidth: 2.5,
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: 17 }}>{sent ? '✨' : n.emoji}</Text>
+                    <Ionicons
+                      name={sent ? 'checkmark-circle' : n.icon}
+                      size={16}
+                      color={sent ? '#FFFFFF' : colors.primary}
+                    />
                     <Text style={[styles.nudgeChipText, { color: sent ? '#FFFFFF' : colors.text }]}>
-                      {sent ? 'Gönderildi!' : n.label}
+                      {sent ? 'Gönderildi' : n.label}
                     </Text>
                   </Pressable>
                 );
@@ -316,7 +320,8 @@ export default function PartnerScreen() {
                 }}
                 style={[styles.nudgeChip, { backgroundColor: colors.accentLight, borderColor: colors.border }]}
               >
-                <Text style={[styles.nudgeChipText, { color: colors.primary }]}>Tümü →</Text>
+                <Text style={[styles.nudgeChipText, { color: colors.primary }]}>Tümü</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.primary} />
               </Pressable>
             </ScrollView>
           </RevealView>
@@ -334,13 +339,15 @@ export default function PartnerScreen() {
             style={[styles.relationshipDetailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <View style={styles.relDetailHeader}>
-              <Text style={[styles.relDetailTitle, { color: colors.text }]}>Birliktelik Özeti</Text>
+              <Text style={[styles.relDetailTitle, { color: colors.text }]}>Birliktelik özeti</Text>
               <Text style={[styles.relEditLink, { color: colors.primary }]}>Düzenle</Text>
             </View>
             <View style={[styles.statRow, { backgroundColor: colors.accentLight }]}>
-              <Text style={{ fontSize: 22 }}>💛</Text>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Birlikte Geçen Süre</Text>
+              <View style={[styles.statIconWrap, { backgroundColor: colors.card }]}>
+                <Ionicons name="heart-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Birlikte geçen süre</Text>
                 <Text style={[styles.statValue, { color: colors.text }]}>
                   {rel.daysTogether || 0} gün ({Math.floor((rel.daysTogether || 0) / 365)} yıl{' '}
                   {Math.floor(((rel.daysTogether || 0) % 365) / 30)} ay)
@@ -352,7 +359,7 @@ export default function PartnerScreen() {
 
         {/* Special Dates */}
         <RevealView delay={200} style={styles.datesHeaderRow}>
-          <Text style={[styles.sectionHeading, { color: colors.text }]}>Özel Günler</Text>
+          <Text style={[styles.sectionHeading, { color: colors.text }]}>Özel günler</Text>
           <Pressable
             style={[styles.addDatePill, { backgroundColor: colors.accentLight }]}
             onPress={() => {
@@ -370,7 +377,9 @@ export default function PartnerScreen() {
             delay={220}
             style={[styles.emptyDatesCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Text style={{ fontSize: 32 }}>🌷</Text>
+            <View style={[styles.emptyIconCircle, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="calendar-outline" size={22} color={colors.primary} />
+            </View>
             <Text style={[styles.emptyDatesText, { color: colors.text }]}>Henüz özel gün eklenmedi</Text>
             <Text style={[styles.emptyDatesSub, { color: colors.textMuted }]}>
               Yıldönümü, doğum günü ve unutulmaz anlarınızı birlikte saklayın
@@ -385,7 +394,7 @@ export default function PartnerScreen() {
               onPress={() => router.push(`/story/dates?id=${d.id}`)}
             >
               <View style={[styles.dateIconBox, { backgroundColor: colors.accentLight }]}>
-                <Ionicons name="gift" size={18} color={colors.primary} />
+                <Ionicons name="gift-outline" size={18} color={colors.primary} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={[styles.dateTitle, { color: colors.text }]}>{d.title}</Text>
@@ -395,7 +404,7 @@ export default function PartnerScreen() {
               </View>
               <View style={[styles.daysLeftBadge, { backgroundColor: colors.accentLight }]}>
                 <Text style={[styles.daysLeftText, { color: colors.primary }]}>
-                  {d.daysUntil === 0 ? 'Bugün!' : `${d.daysUntil ?? '?'} gün`}
+                  {d.daysUntil === 0 ? 'Bugün' : `${d.daysUntil ?? '?'} gün`}
                 </Text>
               </View>
             </SpringCard>
@@ -409,7 +418,7 @@ export default function PartnerScreen() {
       <SmoothModalSheet
         visible={showPairModal}
         onClose={() => setShowPairModal(false)}
-        title={isPaired ? 'Partner Bağlantısı' : 'Partneri Bağla'}
+        title={isPaired ? 'Partner bağlantısı' : 'Partneri bağla'}
         subtitle={
           isPaired
             ? `${partnerDisplayName} ile eşleştiniz`
@@ -419,10 +428,10 @@ export default function PartnerScreen() {
         {isPaired ? (
           <View style={{ gap: 14 }}>
             <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
-              Sohbet, tatlı dokunuşlar, özel günler ve konum yalnızca ikiniz arasında paylaşılır.
+              Sohbet, küçük dokunuşlar, özel günler ve konum yalnızca ikiniz arasında paylaşılır.
             </Text>
             <SpringButton
-              title={unpair.isPending ? 'Kesiliyor...' : 'Bağlantıyı Kes'}
+              title={unpair.isPending ? 'Kesiliyor...' : 'Bağlantıyı kes'}
               color={Colors.danger}
               lipColor="#9E3030"
               onPress={handleUnpair}
@@ -436,7 +445,7 @@ export default function PartnerScreen() {
                 styles.modalInput,
                 { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.border },
               ]}
-              placeholder="Örn: BL-9X2K4A"
+              placeholder="Örn: PS-9X2K4A"
               placeholderTextColor={colors.textMuted}
               autoCapitalize="characters"
               autoCorrect={false}
@@ -445,7 +454,7 @@ export default function PartnerScreen() {
             />
             <SpringButton
               title={isPairing ? 'Eşleştiriliyor...' : 'Eşleştir'}
-              icon="heart"
+              icon="heart-outline"
               onPress={handlePair}
               loading={isPairing}
               disabled={isPairing}
@@ -577,6 +586,13 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
   },
+  statIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   statLabel: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
   statValue: { fontFamily: Fonts.sansBold, fontSize: 14.5, marginTop: 2 },
   datesHeaderRow: {
@@ -601,7 +617,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 24,
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+  },
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
   },
   emptyDatesText: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5 },
   emptyDatesSub: { fontFamily: Fonts.sansRegular, fontSize: 13, textAlign: 'center', lineHeight: 19 },

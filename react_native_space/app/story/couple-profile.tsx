@@ -1,25 +1,29 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
-import { useRelationshipControllerGet, useRelationshipControllerUpdate, useRelationshipControllerCreate } from '@/src/api/generated/api';
-import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import {
+  useRelationshipControllerCreate,
+  useRelationshipControllerGet,
+  useRelationshipControllerUpdate,
+} from '@/src/api/generated/api';
+import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
 import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { copyToClipboard } from '@/src/utils/copyText';
 import { localDateKey } from '@/src/utils/dateOnly';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { stopPartnerLocationShare } from '@/src/location/backgroundShare';
 import { confirmPartnerPair } from '@/src/utils/pairFlow';
+import { EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function CoupleProfileScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, refreshUser } = useAuth();
@@ -31,8 +35,6 @@ export default function CoupleProfileScreen() {
   const [partnerName, setPartnerName] = useState('');
   const [startDate, setStartDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
-
-  // Pairing state
   const [partnerCodeInput, setPartnerCodeInput] = useState('');
   const [isPairing, setIsPairing] = useState(false);
 
@@ -58,7 +60,6 @@ export default function CoupleProfileScreen() {
       Alert.alert('Uyarı', 'Lütfen partnerinizin kodunu girin.');
       return;
     }
-
     try {
       const confirmed = await confirmPartnerPair({
         partnerCode: partnerCodeInput.trim(),
@@ -69,14 +70,15 @@ export default function CoupleProfileScreen() {
       setIsPairing(true);
       const res = (await customFetch('/api/relationship/pair', {
         method: 'POST',
-            body: JSON.stringify({ partnerCode: partnerCodeInput.trim() }),
+        body: JSON.stringify({ partnerCode: partnerCodeInput.trim() }),
       })) as any;
       await refreshUser();
       await refetchPartnerInfo();
       await queryClient.invalidateQueries({ queryKey: ['/api/relationship'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
       await queryClient.invalidateQueries({ queryKey: ['relationship'] });
-      Alert.alert('Eşleştiniz', `${res.pairedUserName || res.partnerName || 'Partneriniz'} ile bağlandı. Çift soruları ve özel günler ortak.`);
+      triggerHaptic('success');
+      Alert.alert('Eşleştiniz', `${res.pairedUserName || res.partnerName || 'Partneriniz'} ile bağlantı kuruldu.`);
       setPartnerCodeInput('');
     } catch (e: unknown) {
       Alert.alert('Eşleştirme hatası', getErrorMessage(e, 'Geçersiz partner kodu veya bir hata oluştu.'));
@@ -90,11 +92,7 @@ export default function CoupleProfileScreen() {
       Alert.alert('Uyarı', 'Lütfen partnerinizin adını girin.');
       return;
     }
-
-    const payload = {
-      partnerName: partnerName.trim(),
-      startDate: localDateKey(startDate),
-    };
+    const payload = { partnerName: partnerName.trim(), startDate: localDateKey(startDate) };
 
     if (rel?.id) {
       updateMutation.mutate(
@@ -103,11 +101,12 @@ export default function CoupleProfileScreen() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['/api/relationship'] });
             queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
-            Alert.alert('Başarılı ✨', 'İlişki bilgileri güncellendi.');
+            triggerHaptic('success');
+            Alert.alert('Kaydedildi', 'İlişki bilgileri güncellendi.');
             router.back();
           },
           onError: () => Alert.alert('Hata', 'Güncelleme başarısız.'),
-        }
+        },
       );
     } else {
       createMutation.mutate(
@@ -116,11 +115,12 @@ export default function CoupleProfileScreen() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['/api/relationship'] });
             queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
-            Alert.alert('Başarılı ✨', 'İlişki bilgileri kaydedildi.');
+            triggerHaptic('success');
+            Alert.alert('Kaydedildi', 'İlişki bilgileri kaydedildi.');
             router.back();
           },
           onError: () => Alert.alert('Hata', 'Kayıt başarısız.'),
-        }
+        },
       );
     }
   };
@@ -131,55 +131,51 @@ export default function CoupleProfileScreen() {
   const myPartnerCode = partnerInfo?.partnerCode || (user as any)?.partnerCode || '';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 8 }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="arrow-back" size={20} color={colors.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>İlişki & Partner Eşleştirme 💕</Text>
-          <View style={{ width: 38 }} />
-        </View>
-
-        {/* Partner Pairing Section */}
-        <View style={[styles.card, { backgroundColor: isDark ? '#3D202E' : '#FFF0F6', borderColor: Colors.relationship + '30' }]}>
+    <EditorialScreen
+      kicker="Ortak hesap"
+      title="İlişki ve eşleştirme"
+      subtitle="Partner kodunuz ve birliktelik bilgileriniz"
+      keyboardAware
+    >
+      <RevealView delay={25}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="link" size={20} color={Colors.relationship} />
-            <Text style={[styles.sectionTitle, { color: Colors.relationship }]}>Partner Eşleştirme (Canlı Senkron)</Text>
+            <Ionicons name="link-outline" size={20} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Canlı partner bağlantısı</Text>
           </View>
           <Text style={[styles.sectionDesc, { color: colors.textSecondary }]}>
-            Partnerinizle eşleştiğinizde, özel günleriniz ve ilişki sayacınız ikinize de anında senkronize olur.
+            Eşleştiğinizde özel günler, günlük sorular ve notlar iki hesapta ortak görünür.
           </Text>
 
           <Pressable
-            style={[styles.codeBox, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[styles.codeBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
             onPress={async () => {
               if (!myPartnerCode) return;
               const ok = await copyToClipboard(myPartnerCode);
+              triggerHaptic('success');
               Alert.alert(ok ? 'Kopyalandı' : 'Partner kodunuz', myPartnerCode);
             }}
           >
             <View>
-              <Text style={[styles.codeLabel, { color: colors.textMuted }]}>Sizin Partner Kodunuz:</Text>
-              <Text style={[styles.codeVal, { color: Colors.relationship }]}>{myPartnerCode || '—'}</Text>
+              <Text style={[styles.codeLabel, { color: colors.textMuted }]}>Sizin partner kodunuz</Text>
+              <Text style={[styles.codeVal, { color: colors.primary }]}>{myPartnerCode || '—'}</Text>
             </View>
-            <Ionicons name="copy-outline" size={18} color={Colors.relationship} />
+            <Ionicons name="copy-outline" size={19} color={colors.primary} />
           </Pressable>
 
           {partnerInfo?.isPaired ? (
-            <View style={[styles.pairedBadge, { backgroundColor: Colors.success + '15', borderColor: Colors.success + '30' }]}>
-              <Ionicons name="checkmark-circle" size={20} color={Colors.success} />
+            <View style={[styles.pairedBadge, { backgroundColor: colors.floTealLight, borderColor: colors.floTeal + '40' }]}>
+              <Ionicons name="checkmark-circle-outline" size={21} color={colors.floTeal} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: Colors.success, fontWeight: '700', fontSize: 13 }}>
-                  Eşleşme aktif
-                </Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                  {partnerInfo.pairedUserName}{partnerInfo.pairedUserEmail ? ` (${partnerInfo.pairedUserEmail})` : ''}
+                <Text style={[styles.pairedTitle, { color: colors.floTeal }]}>Eşleşme aktif</Text>
+                <Text style={[styles.pairedSub, { color: colors.textSecondary }]}>
+                  {partnerInfo.pairedUserName}
+                  {partnerInfo.pairedUserEmail ? ` (${partnerInfo.pairedUserEmail})` : ''}
                 </Text>
               </View>
               <Pressable
                 onPress={() => {
-                  Alert.alert('Bağlantıyı kes', 'Eşleşme her iki hesapta da kalkar.', [
+                  Alert.alert('Bağlantıyı kes', 'Eşleşme her iki hesapta da kaldırılır.', [
                     { text: 'Vazgeç', style: 'cancel' },
                     {
                       text: 'Kes',
@@ -202,54 +198,45 @@ export default function CoupleProfileScreen() {
                   ]);
                 }}
               >
-                <Text style={{ color: Colors.danger, fontWeight: '700', fontSize: 12 }}>Kes</Text>
+                <Text style={styles.unpairText}>Kes</Text>
               </Pressable>
             </View>
           ) : (
-            <View style={{ marginTop: 12 }}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Partnerinizin Kodunu Girin</Text>
-              <View style={[styles.inputBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Ionicons name="qr-code-outline" size={18} color={Colors.relationship} style={styles.inputIcon} />
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <Text style={[styles.label, { color: colors.text }]}>Partnerinizin kodu</Text>
+              <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="qr-code-outline" size={18} color={colors.primary} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   value={partnerCodeInput}
                   onChangeText={setPartnerCodeInput}
-                  placeholder="Örn: BL-9X2K4A"
+                  placeholder="Örn. PS-9X2K4A"
                   placeholderTextColor={colors.textMuted}
                   autoCapitalize="characters"
+                  autoCorrect={false}
                 />
               </View>
-
-              <Pressable
-                style={[styles.pairBtn, { backgroundColor: Colors.relationship }]}
+              <SpringButton
+                title={isPairing ? 'Bağlanıyor...' : 'Partner ile eşleş'}
+                icon="heart-outline"
                 onPress={handlePair}
+                loading={isPairing}
                 disabled={isPairing}
-              >
-                {isPairing ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="heart" size={16} color="#fff" />
-                    <Text style={styles.pairBtnText}>Partner ile Eşleş</Text>
-                  </>
-                )}
-              </Pressable>
+              />
             </View>
           )}
         </View>
+      </RevealView>
 
-        {/* Relationship Details Card */}
+      <RevealView delay={55}>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 14 }]}>
-          <View style={styles.avatarRow}>
-            <View style={[styles.heartCircle, { backgroundColor: Colors.relationship + '15' }]}>
-              <Text style={{ fontSize: 32 }}>💑</Text>
-            </View>
-            <Text style={[styles.cardTag, { color: colors.textSecondary }]}>Birlikteliğinizi Özelleştirin</Text>
-          </View>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 10 }]}>
+            Birliktelik bilgileri
+          </Text>
 
-          <Text style={[styles.label, { color: colors.textSecondary }]}>Partnerinizin Adı</Text>
+          <Text style={[styles.label, { color: colors.text }]}>Partnerinizin adı</Text>
           <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <Ionicons name="heart-outline" size={18} color={Colors.relationship} style={styles.inputIcon} />
+            <Ionicons name="person-outline" size={18} color={colors.primary} />
             <TextInput
               style={[styles.input, { color: colors.text }]}
               value={partnerName}
@@ -259,12 +246,15 @@ export default function CoupleProfileScreen() {
             />
           </View>
 
-          <Text style={[styles.label, { color: colors.textSecondary }]}>Birlikte Olma Tarihi</Text>
+          <Text style={[styles.label, { color: colors.text }]}>Birliktelik başlangıç tarihi</Text>
           <Pressable
             style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
-            onPress={() => setShowDatePicker(true)}
+            onPress={() => {
+              triggerHaptic('selection');
+              setShowDatePicker(true);
+            }}
           >
-            <Ionicons name="calendar-outline" size={18} color={Colors.relationship} style={styles.inputIcon} />
+            <Ionicons name="calendar-outline" size={18} color={colors.primary} />
             <Text style={[styles.inputText, { color: colors.text }]}>
               {startDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
             </Text>
@@ -276,76 +266,61 @@ export default function CoupleProfileScreen() {
             onSelect={(d) => setStartDate(d)}
             selectedDate={startDate}
             maxDate={new Date()}
-            accentColor={Colors.relationship}
+            accentColor={colors.primary}
           />
 
-          <Pressable
-            style={[styles.saveBtn, { backgroundColor: Colors.primary }]}
-            onPress={handleSave}
-            disabled={isPending}
-          >
-            <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-            <Text style={styles.saveBtnText}>{isPending ? 'Kaydediliyor...' : 'Bilgileri Kaydet'}</Text>
-          </Pressable>
+          <View style={{ marginTop: 16 }}>
+            <SpringButton
+              title={isPending ? 'Kaydediliyor...' : 'Bilgileri kaydet'}
+              icon="checkmark-circle-outline"
+              onPress={handleSave}
+              loading={isPending}
+              disabled={isPending}
+            />
+          </View>
         </View>
-
-        <View style={{ height: 32 }} />
-      </ScrollView>
-    </View>
+      </RevealView>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scroll: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  headerTitle: { fontSize: 18, fontWeight: '700', letterSpacing: 0.2 },
-  iconBtn: {
-    width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-  },
-
-  card: {
-    borderRadius: 24, padding: 20, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 10, elevation: 2,
-  },
+  card: { borderRadius: 22, padding: 18, borderWidth: 1 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  sectionTitle: { fontSize: 16, fontWeight: '700' },
-  sectionDesc: { fontSize: 12.5, lineHeight: 18, marginBottom: 12 },
-
+  sectionTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
+  sectionDesc: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19, marginBottom: 12 },
   codeBox: {
-    padding: 14, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: 14,
+    borderRadius: 15,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  codeLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase' },
-  codeVal: { fontSize: 20, fontWeight: '800', letterSpacing: 1.5, marginTop: 2 },
-
+  codeLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5 },
+  codeVal: { fontFamily: Fonts.serifSemiBold, fontSize: 22, letterSpacing: 1.4, marginTop: 2 },
   pairedBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    padding: 14, borderRadius: 16, borderWidth: 1, marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 13,
+    borderRadius: 15,
+    borderWidth: 1,
+    marginTop: 12,
   },
-
-  pairBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    height: 48, borderRadius: 16, marginTop: 10,
-  },
-  pairBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-
-  avatarRow: { alignItems: 'center', marginBottom: 16 },
-  heartCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  cardTag: { fontSize: 13, fontWeight: '600' },
-
-  label: { fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 10, marginLeft: 2 },
+  pairedTitle: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  pairedSub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 1 },
+  unpairText: { fontFamily: Fonts.sansBold, color: '#B94A48', fontSize: 12.5 },
+  label: { fontFamily: Fonts.sansSemiBold, fontSize: 13, marginBottom: 6, marginTop: 8 },
   inputBox: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, height: 50, marginBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    height: 50,
   },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15 },
-  inputText: { fontSize: 15, fontWeight: '500' },
-
-  saveBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    height: 52, borderRadius: 16, marginTop: 20,
-    shadowColor: Colors.primary, shadowOpacity: 0.25, shadowRadius: 10, elevation: 4,
-  },
-  saveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  input: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14.5 },
+  inputText: { fontFamily: Fonts.sansMedium, fontSize: 14.5 },
 });

@@ -1,21 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useAssessment, useSaveAssessment, type AssessmentResult } from '@/src/api/bloomClient';
 import { getErrorMessage } from '@/src/api/customFetch';
+import { EditorialScreen, EditorialSectionHeader } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
+import { MedicalDisclaimer } from '@/src/components/MedicalDisclaimer';
 
 interface Option {
   label: string;
@@ -24,8 +18,15 @@ interface Option {
 
 interface Question {
   id: string;
-  /** Which field of the backend payload this question feeds. */
-  field: 'mood' | 'goal' | 'tryingDuration' | 'fertileAwareness' | 'cycleRegularity' | 'contraceptionPast' | 'healthConditions' | 'partnerInvolvement';
+  field:
+    | 'mood'
+    | 'goal'
+    | 'tryingDuration'
+    | 'fertileAwareness'
+    | 'cycleRegularity'
+    | 'contraceptionPast'
+    | 'healthConditions'
+    | 'partnerInvolvement';
   title: string;
   subtitle?: string;
   options?: Option[];
@@ -37,20 +38,20 @@ const QUESTIONS: Question[] = [
   {
     id: 'mood',
     field: 'mood',
-    title: 'Kendinizi nasıl hissediyorsunuz?',
-    subtitle: 'Bu yolculuk heyecan verici ve yorucu olabilir. Yanınızda olduğumuzu bilmenizi istiyoruz.',
+    title: 'Kendinizi şu an nasıl hissediyorsunuz?',
+    subtitle: 'Bu süreç hem heyecan verici hem yorucu olabilir; yanıtınız içeriğin tonunu ayarlamamıza yardımcı olur.',
     options: [
-      { label: 'Bu, heyecan verici bir yolculuğun ilk adımları 😃', value: 'excited' },
-      { label: 'Biraz hazırlıksız hissediyorum 😐', value: 'unprepared' },
-      { label: 'Endişeli veya stresliyim 😟', value: 'anxious' },
-      { label: 'Her duygudan biraz var ☺️', value: 'mixed' },
+      { label: 'Heyecan verici bir başlangıç gibi geliyor', value: 'excited' },
+      { label: 'Biraz hazırlıksız hissediyorum', value: 'unprepared' },
+      { label: 'Endişeli veya gerginim', value: 'anxious' },
+      { label: 'Karışık duygular içindeyim', value: 'mixed' },
     ],
   },
   {
     id: 'goal',
     field: 'goal',
-    title: 'Bu uygulamayı hangi amaçla kullanıyorsunuz?',
-    subtitle: 'Tüm tahminler ve öneriler bu seçime göre şekillenecek.',
+    title: 'Uygulamayı hangi amaçla kullanıyorsunuz?',
+    subtitle: 'Tahminler ve rehber önerileri bu seçime göre düzenlenir.',
     options: [
       { label: 'Gebe kalmak istiyorum', value: 'ttc' },
       { label: 'Genel döngü ve sağlık takibi yapıyorum', value: 'track' },
@@ -61,7 +62,7 @@ const QUESTIONS: Question[] = [
     id: 'tryingDuration',
     field: 'tryingDuration',
     title: 'Ne süredir gebe kalmaya çalışıyorsunuz?',
-    subtitle: 'Deneme süresi, ne zaman tıbbi değerlendirme önerileceğini belirler.',
+    subtitle: 'Deneme süresi, ne zaman uzman değerlendirmesi önerileceğini belirler.',
     options: [
       { label: 'Yeni başladım', value: 'new' },
       { label: '0 ila 3 ay', value: '0-3' },
@@ -73,10 +74,10 @@ const QUESTIONS: Question[] = [
   {
     id: 'fertileAwareness',
     field: 'fertileAwareness',
-    title: 'Doğurgan döneminizi biliyor musunuz?',
+    title: 'Doğurgan döneminizi takip ediyor musunuz?',
     options: [
       { label: 'Evet, takip ediyorum', value: 'yes' },
-      { label: 'Hayır, takip etmiyorum', value: 'no' },
+      { label: 'Hayır, henüz etmiyorum', value: 'no' },
       { label: 'Doğurgan dönemimi bilmiyorum', value: 'unknown' },
     ],
   },
@@ -84,11 +85,11 @@ const QUESTIONS: Question[] = [
     id: 'cycleRegularity',
     field: 'cycleRegularity',
     title: 'Adetleriniz düzenli mi?',
-    subtitle: 'Düzenli olduğunda adetleriniz arasındaki gün sayısı her ay yaklaşık olarak aynıdır.',
+    subtitle: 'Düzenli döngülerde iki adet arası gün sayısı her ay birbirine yakındır.',
     options: [
       { label: 'Evet, düzenli', value: 'regular' },
       { label: 'Hayır, düzensiz', value: 'irregular' },
-      { label: 'Bilmiyorum', value: 'unknown' },
+      { label: 'Emin değilim', value: 'unknown' },
     ],
   },
   {
@@ -99,9 +100,9 @@ const QUESTIONS: Question[] = [
     options: [
       { label: 'Hayır', value: 'none' },
       { label: 'Hâlâ kullanıyorum', value: 'current' },
-      { label: 'Evet, doğum kontrol hapı', value: 'pill' },
-      { label: 'Evet, hormonal spiral', value: 'hormonal_iud' },
-      { label: 'Evet, kondom veya hormonal olmayan yöntem', value: 'barrier' },
+      { label: 'Doğum kontrol hapı', value: 'pill' },
+      { label: 'Hormonal spiral', value: 'hormonal_iud' },
+      { label: 'Kondom veya hormonal olmayan yöntem', value: 'barrier' },
       { label: 'Yanıtlamak istemiyorum', value: 'skip' },
     ],
   },
@@ -109,21 +110,21 @@ const QUESTIONS: Question[] = [
     id: 'age',
     field: 'mood',
     title: 'Yaşınız kaç?',
-    subtitle: 'Yaş, aylık gebe kalma olasılığını en çok etkileyen tek faktördür.',
+    subtitle: 'Yaş, aylık gebe kalma olasılığını etkileyen temel göstergelerden biridir.',
     type: 'age',
   },
   {
     id: 'height_weight',
     field: 'mood',
-    title: 'Boyunuz ve kilonuz ne kadar?',
-    subtitle: 'Vücut kitle indeksi ovülasyon ve hormon dengesi hakkında en temel ipuçlarını verir.',
+    title: 'Boy ve kilonuz nedir?',
+    subtitle: 'Vücut kitle indeksi, hormon ve yumurtlama dengesi hakkında genel bir fikir verir.',
     type: 'height_weight',
   },
   {
     id: 'healthConditions',
     field: 'healthConditions',
-    title: 'Aşağıdaki üreme sağlığı durumlarından herhangi biri sizde var mı?',
-    subtitle: 'Birden fazla seçebilirsiniz. Size uygun içerikleri buna göre sunuyoruz.',
+    title: 'Aşağıdaki durumlardan herhangi biri sizde var mı?',
+    subtitle: 'Birden fazla seçenek işaretleyebilirsiniz.',
     multiple: true,
     options: [
       { label: 'Endometriozis', value: 'endometriosis' },
@@ -131,17 +132,17 @@ const QUESTIONS: Question[] = [
       { label: 'Tiroid rahatsızlığı', value: 'thyroid' },
       { label: 'Fibroid (miyom)', value: 'fibroid' },
       { label: 'Emin değilim', value: 'unsure' },
-      { label: 'Hayır, sağlık sorunum yok', value: 'none' },
+      { label: 'Hayır, bilinen bir sorunum yok', value: 'none' },
     ],
   },
   {
     id: 'partnerInvolvement',
     field: 'partnerInvolvement',
-    title: 'Partneriniz bu süreçte yer alıyor mu?',
+    title: 'Partneriniz bu sürece dahil oluyor mu?',
     options: [
-      { label: 'Evet, birlikte hareket ediyoruz', value: 'yes' },
-      { label: 'Partnerimin bir şey yapması gerektiğini bilmiyordum', value: 'unaware' },
-      { label: 'Partnerim bu sürece dahil olmayacak', value: 'no' },
+      { label: 'Evet, birlikte takip ediyoruz', value: 'yes' },
+      { label: 'Birlikte takip edilebileceğini bilmiyordum', value: 'unaware' },
+      { label: 'Partnerim dahil olmayacak', value: 'no' },
       { label: 'Şu anda partnerim yok', value: 'single' },
       { label: 'Hayır', value: 'none' },
     ],
@@ -151,8 +152,7 @@ const QUESTIONS: Question[] = [
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function AssessmentScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
 
@@ -186,7 +186,7 @@ export default function AssessmentScreen() {
   }, [existing]);
 
   useEffect(() => {
-    const birthYear = (user as any)?.birthYear;
+    const birthYear = (user as { birthYear?: number } | null)?.birthYear;
     if (birthYear && !existing?.age) setAge(CURRENT_YEAR - birthYear);
   }, [user, existing]);
 
@@ -194,6 +194,7 @@ export default function AssessmentScreen() {
   const progress = ((currentStep + 1) / QUESTIONS.length) * 100;
 
   const toggleCondition = (value: string) => {
+    triggerHaptic('light');
     setConditions((prev) => {
       if (value === 'none' || value === 'unsure') return prev.includes(value) ? [] : [value];
       const withoutExclusive = prev.filter((c) => c !== 'none' && c !== 'unsure');
@@ -218,6 +219,7 @@ export default function AssessmentScreen() {
       },
       {
         onSuccess: (data) => {
+          triggerHaptic('success');
           setResult(data);
           setReviewing(true);
         },
@@ -227,6 +229,7 @@ export default function AssessmentScreen() {
   };
 
   const handleNext = () => {
+    triggerHaptic('light');
     if (currentStep < QUESTIONS.length - 1) {
       setCurrentStep((prev) => prev + 1);
     } else {
@@ -246,293 +249,424 @@ export default function AssessmentScreen() {
 
   if (loadingExisting) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center' }]}>
-        <ActivityIndicator color={Colors.floPink} />
-      </View>
+      <EditorialScreen kicker="Kişisel özet" title="Doğurganlık değerlendirmesi">
+        <ActivityIndicator style={{ marginTop: 48 }} color={colors.primary} />
+      </EditorialScreen>
     );
   }
 
-  // ---- Result view ----
   if (reviewing && result) {
     const score = result.score ?? 0;
-    const scoreColor = score >= 85 ? Colors.success : score >= 65 ? Colors.floTeal : score >= 50 ? '#F59E0B' : Colors.danger;
-    const scoreLabel = score >= 85 ? 'Optimum' : score >= 65 ? 'İyi' : score >= 50 ? 'Geliştirilebilir' : 'Değerlendirme önerilir';
+    const scoreColor =
+      score >= 85
+        ? colors.success
+        : score >= 65
+          ? colors.floTeal
+          : score >= 50
+            ? colors.warning
+            : colors.danger;
+    const scoreLabel =
+      score >= 85
+        ? 'Optimum'
+        : score >= 65
+          ? 'İyi'
+          : score >= 50
+            ? 'Geliştirilebilir'
+            : 'Değerlendirme önerilir';
 
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color={colors.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Doğurganlık Değerlendirmeniz</Text>
-        </View>
-
-        <ScrollView contentContainerStyle={styles.resultScroll} showsVerticalScrollIndicator={false}>
-          <View style={[styles.scoreCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: scoreColor + '40' }]}>
+      <EditorialScreen
+        kicker="Kişisel özet"
+        title="Doğurganlık değerlendirmesi"
+        subtitle="Yanıtlarınıza göre hazırlanmış genel tablo"
+      >
+        <RevealView delay={30}>
+          <View style={[styles.scoreCard, { backgroundColor: colors.cardElevated, borderColor: scoreColor + '45' }]}>
             <View style={styles.scoreRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.scoreLabel, { color: colors.textMuted }]}>Kişisel Doğurganlık Skorunuz</Text>
-                <Text style={[styles.scoreValue, { color: scoreColor }]}>%{score} · {scoreLabel}</Text>
+                <Text style={[styles.scoreLabel, { color: colors.textMuted }]}>Genel uyum puanı</Text>
+                <Text style={[styles.scoreValue, { color: scoreColor }]}>
+                  %{score} · {scoreLabel}
+                </Text>
               </View>
-              <Ionicons name="shield-checkmark" size={32} color={scoreColor} />
+              <View style={[styles.scoreIconWrap, { backgroundColor: scoreColor + '18' }]}>
+                <Ionicons name="shield-checkmark-outline" size={26} color={scoreColor} />
+              </View>
             </View>
             <View style={[styles.scoreBarTrack, { backgroundColor: colors.border }]}>
               <View style={[styles.scoreBarFill, { width: `${score}%`, backgroundColor: scoreColor }]} />
             </View>
-            <Text style={[styles.scoreNote, { color: colors.textMuted }]}>
-              Bu skor verdiğiniz yanıtlardan hesaplandı: yaş, vücut kitle indeksi, döngü düzeni, deneme süresi ve bildirdiğiniz sağlık durumları.
+            <Text style={[styles.scoreNote, { color: colors.textSecondary }]}>
+              Bu değer yaş, vücut kitle indeksi, döngü düzeni, deneme süresi ve paylaştığınız sağlık bilgileri üzerinden hesaplanır.
             </Text>
-            {result.bmi !== null && (
+            {result.bmi !== null ? (
               <View style={[styles.bmiPill, { backgroundColor: colors.background, borderColor: colors.border }]}>
                 <Ionicons name="body-outline" size={15} color={colors.textMuted} />
                 <Text style={[styles.bmiText, { color: colors.textSecondary }]}>
                   Vücut kitle indeksi: {result.bmi}
                 </Text>
               </View>
-            )}
+            ) : null}
           </View>
+        </RevealView>
 
-          {result.insights.length > 0 && (
-            <>
-              <Text style={[styles.sectionHeading, { color: colors.text }]}>Verilerinizin Söyledikleri</Text>
-              {result.insights.map((text, idx) => (
-                <View key={idx} style={[styles.insightRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Ionicons name="analytics-outline" size={17} color={Colors.floTeal} />
-                  <Text style={[styles.insightText, { color: colors.textSecondary }]}>{text}</Text>
-                </View>
-              ))}
-            </>
-          )}
+        {result.insights.length > 0 ? (
+          <RevealView delay={70}>
+            <EditorialSectionHeader title="Verilerinizin söyledikleri" />
+            {result.insights.map((text, idx) => (
+              <View
+                key={idx}
+                style={[styles.insightRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <Ionicons name="analytics-outline" size={17} color={colors.floTeal} />
+                <Text style={[styles.insightText, { color: colors.textSecondary }]}>{text}</Text>
+              </View>
+            ))}
+          </RevealView>
+        ) : null}
 
-          {result.recommendations.length > 0 && (
-            <>
-              <Text style={[styles.sectionHeading, { color: colors.text }]}>Size Özel Öneriler</Text>
-              {result.recommendations.map((text, idx) => (
-                <View key={idx} style={[styles.insightRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Ionicons name="checkmark-circle-outline" size={17} color={Colors.floPink} />
-                  <Text style={[styles.insightText, { color: colors.textSecondary }]}>{text}</Text>
-                </View>
-              ))}
-            </>
-          )}
+        {result.recommendations.length > 0 ? (
+          <RevealView delay={110}>
+            <EditorialSectionHeader title="Size özel öneriler" />
+            {result.recommendations.map((text, idx) => (
+              <View
+                key={idx}
+                style={[styles.insightRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <Ionicons name="checkmark-circle-outline" size={17} color={colors.primary} />
+                <Text style={[styles.insightText, { color: colors.textSecondary }]}>{text}</Text>
+              </View>
+            ))}
+          </RevealView>
+        ) : null}
 
-          <Pressable
-            style={[styles.secondaryBtn, { borderColor: colors.border }]}
+        <RevealView delay={140} style={styles.resultActions}>
+          <SpringButton
+            title="Gebe kalma rehberini aç"
+            icon="book-outline"
+            onPress={() => router.push('/period/fertility-guide')}
+          />
+          <SpringButton
+            title="Yanıtlarımı güncelle"
+            icon="refresh-outline"
+            variant="secondary"
             onPress={() => {
               setReviewing(false);
               setCurrentStep(0);
             }}
-          >
-            <Ionicons name="refresh" size={17} color={Colors.floPink} />
-            <Text style={[styles.secondaryBtnText, { color: Colors.floPink }]}>Yanıtlarımı Güncelle</Text>
-          </Pressable>
+          />
+        </RevealView>
 
-          <Pressable style={[styles.primaryBtn, { backgroundColor: Colors.floPink }]} onPress={() => router.push('/period/fertility-guide')}>
-            <Text style={styles.primaryBtnText}>Gebe Kalma Rehberini Aç</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
+        <MedicalDisclaimer />
+      </EditorialScreen>
     );
   }
 
-  // ---- Questionnaire view ----
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={handleBack} style={styles.backBtn} hitSlop={8}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={styles.progressContainer}>
-          <View style={[styles.progressBar, { width: `${progress}%`, backgroundColor: Colors.floPink }]} />
-        </View>
-        <Pressable onPress={handleNext} style={styles.skipBtn} hitSlop={8}>
+    <EditorialScreen
+      kicker={`Soru ${currentStep + 1} / ${QUESTIONS.length}`}
+      title={q.title}
+      subtitle={q.subtitle}
+      onBack={handleBack}
+      rightAction={
+        <Pressable onPress={handleNext} hitSlop={8} style={styles.skipBtn}>
           <Text style={[styles.skipText, { color: colors.textMuted }]}>Atla</Text>
         </Pressable>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.stepCounter, { color: colors.textMuted }]}>
-          Soru {currentStep + 1} / {QUESTIONS.length}
-        </Text>
-        <Text style={[styles.questionTitle, { color: colors.text }]}>{q.title}</Text>
-        {q.subtitle && <Text style={[styles.questionSubtitle, { color: colors.textMuted }]}>{q.subtitle}</Text>}
-
-        {q.options && (
-          <View style={styles.optionsList}>
-            {q.options.map((opt) => {
-              const isSelected = q.multiple ? conditions.includes(opt.value) : answers[q.id] === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  style={[
-                    styles.optionCard,
-                    {
-                      backgroundColor: isSelected ? Colors.floPinkLight : isDark ? colors.card : '#F9F7F8',
-                      borderColor: isSelected ? Colors.floPink : colors.border,
-                    },
-                  ]}
-                  onPress={() =>
-                    q.multiple
-                      ? toggleCondition(opt.value)
-                      : setAnswers((prev) => ({ ...prev, [q.id]: opt.value }))
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      { color: isSelected ? Colors.floPink : colors.text, fontWeight: isSelected ? '700' : '500' },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                  {isSelected && (
-                    <Ionicons name={q.multiple ? 'checkbox' : 'checkmark-circle'} size={20} color={Colors.floPink} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        {q.type === 'age' && (
-          <View style={styles.pickerBox}>
-            <View style={[styles.stepperCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-              <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Yaşınız</Text>
-              <Text style={[styles.stepperBigValue, { color: colors.text }]}>{age}</Text>
-              <View style={styles.stepperBtns}>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                  onPress={() => setAge((prev) => Math.max(15, prev - 1))}
-                >
-                  <Ionicons name="remove" size={22} color={colors.text} />
-                </Pressable>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: Colors.floPinkLight }]}
-                  onPress={() => setAge((prev) => Math.min(60, prev + 1))}
-                >
-                  <Ionicons name="add" size={22} color={Colors.floPink} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {q.type === 'height_weight' && (
-          <View style={styles.pickerBox}>
-            <View style={[styles.stepperCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-              <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Boyunuz</Text>
-              <Text style={[styles.stepperBigValue, { color: colors.text }]}>{heightCm} cm</Text>
-              <View style={styles.stepperBtns}>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                  onPress={() => setHeightCm((prev) => Math.max(120, prev - 1))}
-                >
-                  <Ionicons name="remove" size={22} color={colors.text} />
-                </Pressable>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: Colors.floPinkLight }]}
-                  onPress={() => setHeightCm((prev) => Math.min(220, prev + 1))}
-                >
-                  <Ionicons name="add" size={22} color={Colors.floPink} />
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={[styles.stepperCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-              <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Kilonuz</Text>
-              <Text style={[styles.stepperBigValue, { color: colors.text }]}>{weightKg} kg</Text>
-              <View style={styles.stepperBtns}>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                  onPress={() => setWeightKg((prev) => Math.max(35, prev - 1))}
-                >
-                  <Ionicons name="remove" size={22} color={colors.text} />
-                </Pressable>
-                <Pressable
-                  style={[styles.stepperBtn, { backgroundColor: Colors.floPinkLight }]}
-                  onPress={() => setWeightKg((prev) => Math.min(200, prev + 1))}
-                >
-                  <Ionicons name="add" size={22} color={Colors.floPink} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        )}
-
-        <View style={{ height: 110 }} />
-      </ScrollView>
-
-      <View
-        style={[
-          styles.footer,
-          { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 16) },
-        ]}
-      >
-        <Pressable
-          style={[styles.primaryBtn, { backgroundColor: canAdvance ? Colors.floPink : colors.border }]}
+      }
+      footer={
+        <SpringButton
+          title={currentStep === QUESTIONS.length - 1 ? 'Analizi tamamla' : 'İleri'}
+          icon={currentStep === QUESTIONS.length - 1 ? 'checkmark-outline' : 'arrow-forward-outline'}
           onPress={handleNext}
           disabled={!canAdvance || saveAssessment.isPending}
-        >
-          {saveAssessment.isPending ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryBtnText}>
-              {currentStep === QUESTIONS.length - 1 ? 'Analizi Bitir' : 'İleri'}
-            </Text>
-          )}
-        </Pressable>
+          loading={saveAssessment.isPending}
+        />
+      }
+    >
+      <View style={[styles.progressContainer, { backgroundColor: colors.border }]}>
+        <View style={[styles.progressBar, { width: `${progress}%`, backgroundColor: colors.primary }]} />
       </View>
-    </View>
+
+      {q.options ? (
+        <View style={styles.optionsList}>
+          {q.options.map((opt) => {
+            const isSelected = q.multiple ? conditions.includes(opt.value) : answers[q.id] === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                style={[
+                  styles.optionCard,
+                  {
+                    backgroundColor: isSelected ? colors.primary + '14' : colors.cardElevated,
+                    borderColor: isSelected ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  if (q.multiple) {
+                    toggleCondition(opt.value);
+                  } else {
+                    triggerHaptic('light');
+                    setAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
+                  }
+                }}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    {
+                      color: isSelected ? colors.primary : colors.text,
+                      fontFamily: isSelected ? Fonts.sansBold : Fonts.sansMedium,
+                    },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+                <Ionicons
+                  name={
+                    isSelected
+                      ? q.multiple
+                        ? 'checkbox'
+                        : 'checkmark-circle'
+                      : 'ellipse-outline'
+                  }
+                  size={21}
+                  color={isSelected ? colors.primary : colors.border}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {q.type === 'age' ? (
+        <View style={styles.pickerBox}>
+          <View style={[styles.stepperCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
+            <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Yaşınız</Text>
+            <Text style={[styles.stepperBigValue, { color: colors.text }]}>{age}</Text>
+            <View style={styles.stepperBtns}>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setAge((prev) => Math.max(15, prev - 1));
+                }}
+              >
+                <Ionicons name="remove" size={22} color={colors.text} />
+              </Pressable>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.primary + '1A', borderColor: colors.primary + '40' }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setAge((prev) => Math.min(60, prev + 1));
+                }}
+              >
+                <Ionicons name="add" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {q.type === 'height_weight' ? (
+        <View style={styles.pickerBox}>
+          <View style={[styles.stepperCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
+            <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Boyunuz</Text>
+            <Text style={[styles.stepperBigValue, { color: colors.text }]}>{heightCm} cm</Text>
+            <View style={styles.stepperBtns}>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setHeightCm((prev) => Math.max(120, prev - 1));
+                }}
+              >
+                <Ionicons name="remove" size={22} color={colors.text} />
+              </Pressable>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.primary + '1A', borderColor: colors.primary + '40' }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setHeightCm((prev) => Math.min(220, prev + 1));
+                }}
+              >
+                <Ionicons name="add" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={[styles.stepperCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
+            <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Kilonuz</Text>
+            <Text style={[styles.stepperBigValue, { color: colors.text }]}>{weightKg} kg</Text>
+            <View style={styles.stepperBtns}>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setWeightKg((prev) => Math.max(35, prev - 1));
+                }}
+              >
+                <Ionicons name="remove" size={22} color={colors.text} />
+              </Pressable>
+              <Pressable
+                style={[styles.stepperBtn, { backgroundColor: colors.primary + '1A', borderColor: colors.primary + '40' }]}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setWeightKg((prev) => Math.min(200, prev + 1));
+                }}
+              >
+                <Ionicons name="add" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 12, gap: 12 },
-  headerTitle: { fontSize: 17, fontWeight: '800', flex: 1 },
-  backBtn: { padding: 4 },
-  progressContainer: { flex: 1, height: 4, backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 2, overflow: 'hidden' },
-  progressBar: { height: '100%', borderRadius: 2 },
-  skipBtn: { padding: 4 },
-  skipText: { fontSize: 13, fontWeight: '600' },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 16 },
-  stepCounter: { fontSize: 12, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase' },
-  questionTitle: { fontSize: 23, fontWeight: '800', lineHeight: 31, marginBottom: 8 },
-  questionSubtitle: { fontSize: 14, lineHeight: 20, marginBottom: 22 },
-  optionsList: { gap: 12 },
+  skipBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  skipText: {
+    fontSize: 13.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  progressContainer: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: 18,
+  },
+  progressBar: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  optionsList: {
+    gap: 10,
+  },
   optionCard: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    padding: 16, borderRadius: 16, borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
   },
-  optionText: { fontSize: 15, flex: 1, paddingRight: 10, lineHeight: 20 },
-  pickerBox: { gap: 16, marginTop: 10 },
-  stepperCard: { padding: 20, borderRadius: 20, borderWidth: 1, alignItems: 'center' },
-  stepperLabel: { fontSize: 13, fontWeight: '600' },
-  stepperBigValue: { fontSize: 32, fontWeight: '800', marginVertical: 8 },
-  stepperBtns: { flexDirection: 'row', gap: 16 },
-  stepperBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1 },
-  primaryBtn: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  secondaryBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    height: 50, borderRadius: 16, borderWidth: 1.5, marginTop: 10,
+  optionText: {
+    fontSize: 14.5,
+    flex: 1,
+    paddingRight: 10,
+    lineHeight: 20,
   },
-  secondaryBtnText: { fontSize: 14.5, fontWeight: '700' },
-  resultScroll: { paddingHorizontal: 24, paddingBottom: 40, gap: 10 },
-  scoreCard: { padding: 20, borderRadius: 20, borderWidth: 1.5, marginBottom: 8 },
-  scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  scoreLabel: { fontSize: 12, fontWeight: '600' },
-  scoreValue: { fontSize: 22, fontWeight: '800', marginTop: 3 },
-  scoreBarTrack: { height: 8, borderRadius: 4, overflow: 'hidden', marginBottom: 12 },
-  scoreBarFill: { height: '100%', borderRadius: 4 },
-  scoreNote: { fontSize: 12.5, lineHeight: 18 },
+  pickerBox: {
+    gap: 14,
+    marginTop: 6,
+  },
+  stepperCard: {
+    padding: 22,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  stepperLabel: {
+    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  stepperBigValue: {
+    fontSize: 34,
+    fontFamily: Fonts.serifBold,
+    marginVertical: 10,
+  },
+  stepperBtns: {
+    flexDirection: 'row',
+    gap: 18,
+  },
+  stepperBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scoreCard: {
+    padding: 20,
+    borderRadius: 22,
+    borderWidth: 1,
+    marginBottom: 18,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  scoreLabel: {
+    fontSize: 12.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  scoreValue: {
+    fontSize: 22,
+    fontFamily: Fonts.serifBold,
+    marginTop: 2,
+  },
+  scoreIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scoreBarTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  scoreBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  scoreNote: {
+    fontSize: 13,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 19,
+  },
   bmiPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start',
-    marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  bmiText: { fontSize: 12.5, fontWeight: '600' },
-  sectionHeading: { fontSize: 16, fontWeight: '800', marginTop: 14, marginBottom: 4 },
-  insightRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 16, borderWidth: 1 },
-  insightText: { flex: 1, fontSize: 13, lineHeight: 19.5 },
+  bmiText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  insightRow: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-start',
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  insightText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 19,
+  },
+  resultActions: {
+    gap: 10,
+    marginTop: 14,
+    marginBottom: 12,
+  },
 });

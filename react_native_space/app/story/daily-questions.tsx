@@ -1,26 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { useCoupleQuestions, useSaveCoupleAnswer } from '@/src/api/bloomClient';
 import { syncDailyQuestionAlert } from '@/src/notifications/bloomAlerts';
+import {
+  EditorialEmptyState,
+  EditorialScreen,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const STORAGE_KEY = 'couple_daily_questions';
 
 export default function DailyQuestionsScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
-
+  const { colors } = useTheme();
   const { data, isLoading, refetch } = useCoupleQuestions();
   const saveAnswer = useSaveCoupleAnswer();
   const today = data?.today ?? data?.items?.[0] ?? null;
   const isPaired = !!data?.isPaired;
-  const partnerName = data?.partnerName || 'Partnerin';
+  const partnerName = data?.partnerName || 'Partneriniz';
 
   const [currentAnswer, setCurrentAnswer] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -32,6 +33,7 @@ export default function DailyQuestionsScreen() {
 
   const handleSaveAnswer = () => {
     if (!today || !currentAnswer.trim()) return;
+    triggerHaptic('light');
     const text = currentAnswer.trim();
     saveAnswer.mutate(
       { questionId: today.id, answer: text },
@@ -42,11 +44,12 @@ export default function DailyQuestionsScreen() {
           AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
           syncDailyQuestionAlert(true).catch(() => {});
           refetch();
+          triggerHaptic('success');
           Alert.alert(
-            'Cevabın kaydedildi',
+            'Kaydedildi',
             isPaired
-              ? 'Partnerin de cevapladıysa yanıtı burada görünür.'
-              : 'Partner kodu ile eşleşince cevaplarınız birbirinize açılır.',
+              ? 'Partneriniz de yanıtladıysa cevabını burada görebilirsiniz.'
+              : 'Partner koduyla eşleştiğinizde cevaplarınız birbirinize açılır.',
           );
         },
         onError: () => Alert.alert('Kaydedilemedi', 'İnternet bağlantınızı kontrol edin.'),
@@ -54,39 +57,23 @@ export default function DailyQuestionsScreen() {
     );
   };
 
-  const header = (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn}>
-        <Ionicons name="arrow-back" size={24} color={colors.text} />
-      </Pressable>
-      <View style={{ flex: 1, marginLeft: 8 }}>
-        <Text style={[styles.title, { color: colors.text }]}>Günün çift sorusu</Text>
-        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          {isPaired ? `${partnerName} ile bugünün tek sorusu` : 'Her gün bir soru'}
-        </Text>
-      </View>
-    </View>
-  );
-
   if (isLoading && !today) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={Colors.relationship} />
-        </View>
-      </View>
+      <EditorialScreen kicker="Birlikte" title="Günün sorusu">
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 48 }} />
+      </EditorialScreen>
     );
   }
 
   if (!today) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <Text style={[styles.centerText, { color: colors.textSecondary }]}>Bugünün sorusu yüklenemedi.</Text>
-        </View>
-      </View>
+      <EditorialScreen kicker="Birlikte" title="Günün sorusu">
+        <EditorialEmptyState
+          icon="chatbubble-ellipses-outline"
+          title="Soru yüklenemedi"
+          message="Lütfen biraz sonra tekrar deneyin."
+        />
+      </EditorialScreen>
     );
   }
 
@@ -94,41 +81,48 @@ export default function DailyQuestionsScreen() {
   const showInput = !savedAnswer || isEditing;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {header}
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: isDark ? '#2D1828' : '#FFF0F6', borderColor: Colors.relationship + '30' },
-          ]}
-        >
-          <View style={[styles.catBadge, { backgroundColor: Colors.floPinkLight }]}>
-            <Text style={[styles.catText, { color: Colors.floPink }]}>{today.category.toLocaleUpperCase('tr-TR')}</Text>
-          </View>
-          <Text style={[styles.qText, { color: colors.text }]}>"{today.question}"</Text>
+    <EditorialScreen
+      kicker="Her gün bir soru"
+      title="Günün çift sorusu"
+      subtitle={isPaired ? `${partnerName} ile ortak yanıt alanı` : 'İkiniz de yanıtlayınca açılır'}
+      keyboardAware
+    >
+      <IllustratedBanner
+        image={AppImages.onboardPartner}
+        kicker={today.category}
+        title="Bugünü birlikte düşünelim"
+        subtitle="İki taraf da yanıt verdiğinde cevaplar görünür olur"
+        height={146}
+      />
+
+      <RevealView delay={30}>
+        <View style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.qText, { color: colors.text }]}>{today.question}</Text>
 
           {showInput ? (
-            <View style={styles.answerInputSection}>
+            <View style={{ gap: 12 }}>
               <TextInput
                 style={[
                   styles.input,
-                  { backgroundColor: isDark ? '#3D2032' : '#FFFFFF', color: colors.text, borderColor: Colors.relationship + '30' },
+                  { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.border },
                 ]}
-                placeholder="Bugünkü cevabını yaz..."
+                placeholder="Bugünkü cevabınızı yazın"
                 placeholderTextColor={colors.textMuted}
                 multiline
                 value={currentAnswer}
                 onChangeText={setCurrentAnswer}
               />
-              <Pressable style={[styles.sendBtn, { backgroundColor: Colors.relationship }]} onPress={handleSaveAnswer}>
-                <Ionicons name="heart" size={18} color="#FFFFFF" />
-                <Text style={styles.sendBtnText}>Cevabı gönder</Text>
-              </Pressable>
+              <SpringButton
+                title="Cevabı gönder"
+                icon="checkmark-circle-outline"
+                onPress={handleSaveAnswer}
+                loading={saveAnswer.isPending}
+                disabled={saveAnswer.isPending || !currentAnswer.trim()}
+              />
             </View>
           ) : (
-            <View style={[styles.myAnswerBox, { backgroundColor: isDark ? '#3D2032' : '#FFFFFF' }]}>
-              <Text style={[styles.ansName, { color: Colors.floPink }]}>Senin cevabın</Text>
+            <View style={[styles.answerBox, { backgroundColor: colors.accentLight }]}>
+              <Text style={[styles.ansName, { color: colors.primary }]}>Sizin cevabınız</Text>
               <Text style={[styles.ansBody, { color: colors.text }]}>{savedAnswer}</Text>
               <Pressable
                 onPress={() => {
@@ -137,49 +131,45 @@ export default function DailyQuestionsScreen() {
                 }}
                 style={styles.editRow}
               >
-                <Text style={[styles.editText, { color: Colors.relationship }]}>Düzenle</Text>
+                <Text style={[styles.editText, { color: colors.primary }]}>Düzenle</Text>
               </Pressable>
             </View>
           )}
 
           {today.partnerAnswer ? (
-            <View style={[styles.myAnswerBox, { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight, marginTop: 10 }]}>
-              <Text style={[styles.ansName, { color: Colors.floTeal }]}>{partnerName} cevabı</Text>
+            <View style={[styles.answerBox, { backgroundColor: colors.floTealLight, marginTop: 10 }]}>
+              <Text style={[styles.ansName, { color: colors.floTeal }]}>{partnerName}</Text>
               <Text style={[styles.ansBody, { color: colors.text }]}>{today.partnerAnswer}</Text>
             </View>
           ) : isPaired && savedAnswer ? (
-            <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 10 }}>
+            <Text style={[styles.waitHint, { color: colors.textMuted }]}>
               {today.partnerHasAnswered
-                ? 'Partnerin cevapladı. Kilidi açmak için sen de gönder.'
-                : `${partnerName} henüz cevaplamadı.`}
+                ? 'Partneriniz yanıtladı. Cevabını görmek için siz de gönderin.'
+                : `${partnerName} henüz yanıtlamadı.`}
             </Text>
           ) : null}
         </View>
-      </ScrollView>
-    </View>
+      </RevealView>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  centerText: { fontSize: 13, textAlign: 'center' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  heroCard: { padding: 20, borderRadius: 24, borderWidth: 1, marginVertical: 12 },
-  catBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, marginBottom: 10 },
-  catText: { fontSize: 10, fontWeight: '900' },
-  qText: { fontSize: 18, fontWeight: '800', lineHeight: 26, marginBottom: 16 },
-  answerInputSection: { gap: 10 },
-  input: { minHeight: 70, borderRadius: 16, borderWidth: 1, padding: 12, fontSize: 14, textAlignVertical: 'top' },
-  sendBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 16 },
-  sendBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  myAnswerBox: { padding: 14, borderRadius: 16 },
-  ansName: { fontSize: 12, fontWeight: '800', marginBottom: 4 },
-  ansBody: { fontSize: 13.5, lineHeight: 19 },
-  editRow: { marginTop: 10 },
-  editText: { fontSize: 12, fontWeight: '700' },
+  heroCard: { padding: 20, borderRadius: 22, borderWidth: 1 },
+  qText: { fontFamily: Fonts.serifSemiBold, fontSize: 21, lineHeight: 29, marginBottom: 16 },
+  input: {
+    minHeight: 88,
+    borderRadius: 15,
+    borderWidth: 1,
+    padding: 13,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14.5,
+    textAlignVertical: 'top',
+  },
+  answerBox: { padding: 15, borderRadius: 16 },
+  ansName: { fontFamily: Fonts.sansBold, fontSize: 12.5, marginBottom: 4 },
+  ansBody: { fontFamily: Fonts.sansRegular, fontSize: 14, lineHeight: 20 },
+  editRow: { marginTop: 10, alignSelf: 'flex-start' },
+  editText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
+  waitHint: { fontFamily: Fonts.sansMedium, fontSize: 12.5, marginTop: 12 },
 });

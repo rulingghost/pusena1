@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Fonts } from '@/src/theme/typography';
 
 interface Props {
   children: React.ReactNode;
@@ -24,11 +26,18 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <Text style={styles.emoji}>😔</Text>
-          <Text style={styles.title}>Bir hata oluştu</Text>
-          <Text style={styles.message}>{this.state.error?.message ?? 'Bilinmeyen hata'}</Text>
-          <Pressable style={styles.button} onPress={() => this.setState({ hasError: false, error: null })}>
-            <Text style={styles.buttonText}>Tekrar Dene</Text>
+          <View style={styles.iconWrap}>
+            <Ionicons name="alert-circle-outline" size={34} color="#C85A6A" />
+          </View>
+          <Text style={styles.title}>Beklenmeyen bir sorun oluştu</Text>
+          <Text style={styles.message}>
+            {this.state.error?.message ?? 'Sayfa yeniden yüklenirken bir aksaklık yaşandı.'}
+          </Text>
+          <Pressable
+            style={styles.button}
+            onPress={() => this.setState({ hasError: false, error: null })}
+          >
+            <Text style={styles.buttonText}>Tekrar dene</Text>
           </Pressable>
         </View>
       );
@@ -38,10 +47,46 @@ export class ErrorBoundary extends React.Component<Props, State> {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0F0F0F' },
-  emoji: { fontSize: 48, marginBottom: 16 },
-  title: { fontSize: 20, fontWeight: '600', color: '#E4E4E7', marginBottom: 8 },
-  message: { fontSize: 14, color: '#A1A1AA', textAlign: 'center', marginBottom: 24 },
-  button: { backgroundColor: '#8B5CF6', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 28,
+    backgroundColor: '#FAF6F2',
+  },
+  iconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    backgroundColor: '#C85A6A18',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 21,
+    fontFamily: Fonts.serifSemiBold,
+    color: '#2B201F',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  message: {
+    fontSize: 13.5,
+    fontFamily: Fonts.sansRegular,
+    color: '#6E5B59',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  button: {
+    backgroundColor: '#C85A6A',
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+    borderRadius: 15,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
+    fontFamily: Fonts.sansBold,
+  },
 });

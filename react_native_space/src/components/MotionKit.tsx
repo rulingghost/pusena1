@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -11,11 +13,11 @@ import {
   View,
   type StyleProp,
   type ViewStyle,
-  ActivityIndicator,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
 import { LIVING_THEME_LIST, type LivingThemeId } from '@/src/theme/livingThemes';
@@ -36,14 +38,71 @@ export function triggerHaptic(kind: 'light' | 'medium' | 'success' | 'selection'
 }
 
 /**
+ * Splits container-level flex/sizing/margin properties from visual/inner-layout
+ * properties so animated wrapper Views properly participate in parent row/grid
+ * flex layouts without collapsing widths or stretching inner Pressables vertically.
+ */
+function splitWrapperStyle(style?: StyleProp<ViewStyle>): {
+  outerStyle: ViewStyle;
+  innerStyle: ViewStyle;
+} {
+  const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
+  const outerStyle: ViewStyle = {};
+  const innerStyle: ViewStyle = { ...flat };
+
+  const hoistKeys: Array<keyof ViewStyle> = [
+    'flex',
+    'flexGrow',
+    'flexShrink',
+    'flexBasis',
+    'width',
+    'minWidth',
+    'maxWidth',
+    'height',
+    'minHeight',
+    'maxHeight',
+    'alignSelf',
+    'margin',
+    'marginTop',
+    'marginBottom',
+    'marginLeft',
+    'marginRight',
+    'marginHorizontal',
+    'marginVertical',
+    'marginStart',
+    'marginEnd',
+    'position',
+    'top',
+    'bottom',
+    'left',
+    'right',
+    'zIndex',
+  ];
+
+  for (const key of hoistKeys) {
+    if (flat[key] !== undefined) {
+      (outerStyle as any)[key] = flat[key];
+      delete (innerStyle as any)[key];
+    }
+  }
+
+  // If the caller specified explicit width/height/flex on the outer card,
+  // allow the inner Pressable to fill it cleanly without distorting row children.
+  if (flat.flex !== undefined && flat.height !== undefined) {
+    innerStyle.flex = 1;
+  }
+
+  return { outerStyle, innerStyle };
+}
+
+/**
  * Staggered silky entrance wrapper (Fade + Gentle Slide Up + Subtle Scale).
- * Eliminates harsh instant pops when screens or cards appear.
  */
 export function RevealView({
   children,
   delay = 0,
-  yOffset = 18,
-  duration = 420,
+  yOffset = 14,
+  duration = 380,
   style,
 }: {
   children: React.ReactNode;
@@ -54,7 +113,7 @@ export function RevealView({
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(yOffset)).current;
-  const scale = useRef(new Animated.Value(0.975)).current;
+  const scale = useRef(new Animated.Value(0.985)).current;
 
   useEffect(() => {
     const anim = Animated.sequence([
@@ -68,14 +127,14 @@ export function RevealView({
         }),
         Animated.spring(translateY, {
           toValue: 0,
-          tension: 68,
-          friction: 11,
+          tension: 74,
+          friction: 12,
           useNativeDriver: true,
         }),
         Animated.spring(scale, {
           toValue: 1,
-          tension: 75,
-          friction: 11,
+          tension: 80,
+          friction: 12,
           useNativeDriver: true,
         }),
       ]),
@@ -104,8 +163,8 @@ export function RevealView({
  */
 export function FloatingArt({
   children,
-  amplitude = 5,
-  duration = 3400,
+  amplitude = 4,
+  duration = 3800,
   style,
 }: {
   children: React.ReactNode;
@@ -142,7 +201,7 @@ export function FloatingArt({
   });
   const scale = floatAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.016],
+    outputRange: [1, 1.012],
   });
 
   return (
@@ -153,7 +212,7 @@ export function FloatingArt({
 }
 
 /**
- * Duolingo-style tactile 3D button with crisp spring depression & haptic feedback.
+ * Tactile 3D spring button with subtle lip depression & haptic feedback.
  */
 export function SpringButton({
   title,
@@ -213,15 +272,15 @@ export function SpringButton({
 
   const handlePressIn = () => {
     Animated.parallel([
-      Animated.spring(scale, { toValue: 0.962, speed: 40, bounciness: 4, useNativeDriver: true }),
-      Animated.timing(pressY, { toValue: 2.5, duration: 70, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 0.968, speed: 44, bounciness: 3, useNativeDriver: true }),
+      Animated.timing(pressY, { toValue: 2, duration: 65, useNativeDriver: true }),
     ]).start();
   };
 
   const handlePressOut = () => {
     Animated.parallel([
-      Animated.spring(scale, { toValue: 1, speed: 22, bounciness: 10, useNativeDriver: true }),
-      Animated.spring(pressY, { toValue: 0, speed: 26, bounciness: 8, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 8, useNativeDriver: true }),
+      Animated.spring(pressY, { toValue: 0, speed: 28, bounciness: 7, useNativeDriver: true }),
     ]).start();
   };
 
@@ -234,7 +293,7 @@ export function SpringButton({
   const has3DLip = variant === 'primary' || variant === 'secondary' || variant === 'soft';
 
   return (
-    <Animated.View style={[{ transform: [{ scale }, { translateY: pressY }] }, style]}>
+    <Animated.View style={[style, { transform: [{ scale }, { translateY: pressY }] }]}>
       <Pressable
         onPress={handlePress}
         onPressIn={handlePressIn}
@@ -245,10 +304,10 @@ export function SpringButton({
           {
             backgroundColor: bg,
             borderColor: variant === 'secondary' ? colors.border : 'transparent',
-            borderWidth: variant === 'secondary' ? 1.2 : 0,
-            borderBottomWidth: has3DLip ? (variant === 'primary' ? 4 : 3) : 0,
+            borderWidth: variant === 'secondary' ? 1 : 0,
+            borderBottomWidth: has3DLip ? (variant === 'primary' ? 3.5 : 2.5) : 0,
             borderBottomColor: bottomLip,
-            opacity: disabled ? 0.58 : 1,
+            opacity: disabled ? 0.56 : 1,
           },
           variant === 'primary' && !isDark && styles.primaryShadow,
         ]}
@@ -259,7 +318,7 @@ export function SpringButton({
           children
         ) : (
           <View style={styles.btnInner}>
-            {icon ? <Ionicons name={icon} size={18} color={textColor} /> : null}
+            {icon ? <Ionicons name={icon} size={17} color={textColor} /> : null}
             {title ? <Text style={[styles.btnText, { color: textColor }]}>{title}</Text> : null}
           </View>
         )}
@@ -269,7 +328,8 @@ export function SpringButton({
 }
 
 /**
- * Tactile spring card with gentle entrance + press bounce.
+ * Tactile spring card with proper flex/margin hoisting so horizontal row cards
+ * (`flex: 1, flexDirection: 'row'`) never collapse or stretch vertically.
  */
 export function SpringCard({
   children,
@@ -285,15 +345,16 @@ export function SpringCard({
   haptic?: 'light' | 'selection';
 }) {
   const scale = useRef(new Animated.Value(1)).current;
+  const { outerStyle, innerStyle } = splitWrapperStyle(style);
 
   const onPressIn = () => {
     if (!onPress) return;
-    Animated.spring(scale, { toValue: 0.972, speed: 38, bounciness: 4, useNativeDriver: true }).start();
+    Animated.spring(scale, { toValue: 0.974, speed: 42, bounciness: 3, useNativeDriver: true }).start();
   };
 
   const onPressOut = () => {
     if (!onPress) return;
-    Animated.spring(scale, { toValue: 1, speed: 22, bounciness: 10, useNativeDriver: true }).start();
+    Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 9, useNativeDriver: true }).start();
   };
 
   const handlePress = () => {
@@ -302,37 +363,40 @@ export function SpringCard({
     onPress();
   };
 
-  const inner = onPress ? (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable onPress={handlePress} onPressIn={onPressIn} onPressOut={onPressOut} style={style}>
+  const content = onPress ? (
+    <Animated.View style={[delay > 0 ? undefined : outerStyle, { transform: [{ scale }] }]}>
+      <Pressable onPress={handlePress} onPressIn={onPressIn} onPressOut={onPressOut} style={innerStyle}>
         {children}
       </Pressable>
     </Animated.View>
   ) : (
-    <View style={style}>{children}</View>
+    <View style={[delay > 0 ? undefined : outerStyle, innerStyle]}>{children}</View>
   );
 
   if (delay > 0) {
-    return <RevealView delay={delay}>{inner}</RevealView>;
+    return (
+      <RevealView delay={delay} style={outerStyle}>
+        {content}
+      </RevealView>
+    );
   }
-  return inner;
+  return content;
 }
 
-const BURST_ITEMS = [
-  { angle: -85, dist: 96, emoji: '✨' },
-  { angle: -55, dist: 112, emoji: '🌸' },
-  { angle: -25, dist: 104, emoji: '💛' },
-  { angle: 10, dist: 110, emoji: '✨' },
-  { angle: 40, dist: 94, emoji: '🌷' },
-  { angle: 75, dist: 108, emoji: '💖' },
-  { angle: 115, dist: 92, emoji: '✨' },
-  { angle: 150, dist: 106, emoji: '🌸' },
-  { angle: -120, dist: 100, emoji: '💫' },
-  { angle: -155, dist: 95, emoji: '🌷' },
-];
+const BURST_PETALS = [
+  { angle: -88, dist: 86, kind: 'petal', color: '#DC8599', size: 14 },
+  { angle: -56, dist: 102, kind: 'dot', color: '#D8B46E', size: 8 },
+  { angle: -22, dist: 94, kind: 'petal', color: '#7EA592', size: 13 },
+  { angle: 12, dist: 96, kind: 'dot', color: '#E8A592', size: 9 },
+  { angle: 44, dist: 84, kind: 'petal', color: '#DC8599', size: 12 },
+  { angle: 118, dist: 82, kind: 'dot', color: '#D8B46E', size: 8 },
+  { angle: 152, dist: 96, kind: 'petal', color: '#7EA592', size: 14 },
+  { angle: -135, dist: 92, kind: 'petal', color: '#E8A592', size: 13 },
+  { angle: -162, dist: 88, kind: 'dot', color: '#DC8599', size: 7 },
+] as const;
 
 /**
- * Duolingo-style joyful burst of sparkles & petals on positive actions.
+ * Refined organic SVG petal & warm gold dot celebration burst (zero emojis).
  */
 export function CelebrationBurst({ triggerKey }: { triggerKey: number }) {
   const anim = useRef(new Animated.Value(0)).current;
@@ -343,7 +407,7 @@ export function CelebrationBurst({ triggerKey }: { triggerKey: number }) {
     anim.setValue(0);
     Animated.timing(anim, {
       toValue: 1,
-      duration: 920,
+      duration: 860,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -353,37 +417,50 @@ export function CelebrationBurst({ triggerKey }: { triggerKey: number }) {
 
   return (
     <View style={styles.burstOverlay} pointerEvents="none">
-      {BURST_ITEMS.map((item, idx) => {
+      {BURST_PETALS.map((item, idx) => {
         const rad = (item.angle * Math.PI) / 180;
         const tx = Math.cos(rad) * item.dist;
-        const ty = Math.sin(rad) * item.dist - 24;
+        const ty = Math.sin(rad) * item.dist - 20;
         const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [0, tx] });
         const translateY = anim.interpolate({
-          inputRange: [0, 0.55, 1],
-          outputRange: [0, ty, ty + 48],
+          inputRange: [0, 0.52, 1],
+          outputRange: [0, ty, ty + 42],
+        });
+        const rotate = anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: ['0deg', idx % 2 === 0 ? '140deg' : '-120deg'],
         });
         const scale = anim.interpolate({
-          inputRange: [0, 0.25, 0.75, 1],
-          outputRange: [0.2, 1.25, 1, 0.3],
+          inputRange: [0, 0.25, 0.72, 1],
+          outputRange: [0.25, 1.15, 0.95, 0.25],
         });
         const opacity = anim.interpolate({
-          inputRange: [0, 0.12, 0.72, 1],
-          outputRange: [0, 1, 0.9, 0],
+          inputRange: [0, 0.14, 0.74, 1],
+          outputRange: [0, 0.95, 0.85, 0],
         });
 
         return (
-          <Animated.Text
+          <Animated.View
             key={idx}
             style={[
-              styles.burstEmoji,
+              styles.burstItem,
               {
                 opacity,
-                transform: [{ translateX }, { translateY }, { scale }],
+                transform: [{ translateX }, { translateY }, { rotate }, { scale }],
               },
             ]}
           >
-            {item.emoji}
-          </Animated.Text>
+            <Svg width={item.size} height={item.size} viewBox="0 0 24 24">
+              {item.kind === 'petal' ? (
+                <Path
+                  d="M12 2C16 5.4 19 10 17.8 15C16.8 19 13.6 21.4 12 22C10.4 21.4 7.2 19 6.2 15C5 10 8 5.4 12 2Z"
+                  fill={item.color}
+                />
+              ) : (
+                <Circle cx="12" cy="12" r="8" fill={item.color} />
+              )}
+            </Svg>
+          </Animated.View>
         );
       })}
     </View>
@@ -408,12 +485,12 @@ export function SmoothModalSheet({
 }) {
   const { colors } = useTheme();
   const backdrop = useRef(new Animated.Value(0)).current;
-  const sheetY = useRef(new Animated.Value(360)).current;
+  const sheetY = useRef(new Animated.Value(380)).current;
 
   useEffect(() => {
     if (visible) {
       backdrop.setValue(0);
-      sheetY.setValue(360);
+      sheetY.setValue(380);
       Animated.parallel([
         Animated.timing(backdrop, {
           toValue: 1,
@@ -423,8 +500,8 @@ export function SmoothModalSheet({
         }),
         Animated.spring(sheetY, {
           toValue: 0,
-          tension: 62,
-          friction: 11,
+          tension: 66,
+          friction: 12,
           useNativeDriver: true,
         }),
       ]).start();
@@ -434,8 +511,8 @@ export function SmoothModalSheet({
   const handleClose = () => {
     triggerHaptic('selection');
     Animated.parallel([
-      Animated.timing(backdrop, { toValue: 0, duration: 180, useNativeDriver: true }),
-      Animated.timing(sheetY, { toValue: 340, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(backdrop, { toValue: 0, duration: 170, useNativeDriver: true }),
+      Animated.timing(sheetY, { toValue: 360, duration: 190, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
     ]).start(() => onClose());
   };
 
@@ -449,7 +526,7 @@ export function SmoothModalSheet({
           style={[
             styles.sheetCard,
             {
-              backgroundColor: colors.card,
+              backgroundColor: colors.cardElevated,
               borderColor: colors.border,
               transform: [{ translateY: sheetY }],
             },
@@ -481,7 +558,7 @@ export function SmoothModalSheet({
 }
 
 /**
- * Xiaomi-Themes-inspired Living Theme Chooser Modal.
+ * Painted living theme chooser modal showing actual 9:16 watercolor world previews.
  */
 export function ThemePickerSheet({
   visible,
@@ -504,13 +581,13 @@ export function ThemePickerSheet({
     <SmoothModalSheet
       visible={visible}
       onClose={onClose}
-      title="Canlı Temalar"
-      subtitle="Arka planda hareket eden atmosferini seç"
+      title="Canlı temalar"
+      subtitle="Arka planda hareket eden suluboya atmosferini seç"
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ gap: 12, paddingBottom: 18 }}
-        style={{ maxHeight: 420 }}
+        contentContainerStyle={{ gap: 11, paddingBottom: 16 }}
+        style={{ maxHeight: 430 }}
       >
         {LIVING_THEME_LIST.map((theme) => {
           const active = livingThemeId === theme.id;
@@ -521,26 +598,29 @@ export function ThemePickerSheet({
               style={[
                 styles.themeRowCard,
                 {
-                  backgroundColor: colors.cardElevated,
+                  backgroundColor: colors.card,
                   borderColor: active ? theme.primary : colors.border,
                   borderWidth: active ? 2 : 1,
                 },
               ]}
             >
-              <LinearGradient
-                colors={theme.previewGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.themeSwatch}
-              >
-                <Text style={{ fontSize: 22 }}>{theme.badge}</Text>
-              </LinearGradient>
+              <View style={styles.themeThumbWrap}>
+                <Image source={theme.backgroundImage} style={styles.themeThumbImg} resizeMode="cover" />
+                <LinearGradient
+                  colors={['transparent', 'rgba(20,16,18,0.28)']}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[styles.themeIconDot, { backgroundColor: 'rgba(255,255,255,0.88)' }]}>
+                  <Ionicons name={theme.iconName} size={15} color={theme.primary} />
+                </View>
+              </View>
+
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                   <Text style={[styles.themeRowName, { color: colors.text }]}>{theme.name}</Text>
                   {active && (
                     <View style={[styles.activePill, { backgroundColor: theme.primary }]}>
-                      <Text style={styles.activePillText}>Aktif</Text>
+                      <Text style={styles.activePillText}>Seçili</Text>
                     </View>
                   )}
                 </View>
@@ -550,7 +630,7 @@ export function ThemePickerSheet({
               </View>
               <Ionicons
                 name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                size={22}
+                size={21}
                 color={active ? theme.primary : colors.textMuted}
               />
             </Pressable>
@@ -563,18 +643,18 @@ export function ThemePickerSheet({
 
 const styles = StyleSheet.create({
   springBtnBase: {
-    minHeight: 54,
-    borderRadius: 18,
+    minHeight: 52,
+    borderRadius: 16,
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryShadow: {
     shadowColor: '#2B161C',
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   btnInner: {
     flexDirection: 'row',
@@ -584,8 +664,8 @@ const styles = StyleSheet.create({
   },
   btnText: {
     fontFamily: Fonts.sansBold,
-    fontSize: 15,
-    letterSpacing: 0.15,
+    fontSize: 14.5,
+    letterSpacing: 0.1,
   },
   burstOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -593,9 +673,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 99,
   },
-  burstEmoji: {
+  burstItem: {
     position: 'absolute',
-    fontSize: 22,
   },
   sheetRoot: {
     flex: 1,
@@ -603,32 +682,32 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(18, 12, 20, 0.48)',
+    backgroundColor: 'rgba(18, 12, 20, 0.44)',
   },
   sheetCard: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 28,
+    paddingBottom: 26,
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 18,
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -5 },
+    elevation: 16,
   },
   sheetHandle: {
-    width: 42,
-    height: 4.5,
-    borderRadius: 3,
+    width: 40,
+    height: 4,
+    borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 14,
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
     gap: 10,
   },
   sheetTitle: {
@@ -650,25 +729,40 @@ const styles = StyleSheet.create({
   themeRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 20,
+    padding: 10,
+    borderRadius: 18,
   },
-  themeSwatch: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
+  themeThumbWrap: {
+    width: 52,
+    height: 64,
+    borderRadius: 13,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  themeIconDot: {
+    position: 'absolute',
+    bottom: 5,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   themeRowName: {
-    fontFamily: Fonts.sansSemiBold,
-    fontSize: 15,
+    fontFamily: Fonts.sansBold,
+    fontSize: 14.5,
   },
   themeRowDesc: {
     fontFamily: Fonts.sansRegular,
-    fontSize: 12.5,
+    fontSize: 12,
     marginTop: 2,
-    lineHeight: 17,
+    lineHeight: 16,
   },
   activePill: {
     paddingHorizontal: 8,

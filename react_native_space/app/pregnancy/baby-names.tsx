@@ -1,14 +1,25 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, Pressable, TextInput, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView, Platform } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
-import { customFetch } from '@/src/api/customFetch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import { customFetch } from '@/src/api/customFetch';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
+import { EditorialEmptyState, EditorialScreen } from '@/src/components/ScreenShell';
+import { SmoothModalSheet, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const FEATURE_KEY = 'favorite_baby_names';
 
@@ -21,30 +32,29 @@ interface BabyNameItem {
   isPopular: boolean;
 }
 
-const ALPHABET = ['TÜMÜ', 'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'H', 'I', 'İ', 'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z'];
+const ALPHABET = [
+  'Tümü', 'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'H', 'I', 'İ',
+  'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
+];
 
 export default function BabyNamesScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [genderFilter, setGenderFilter] = useState<'all' | 'girl' | 'boy' | 'unisex' | 'favorites'>('all');
-  const [selectedLetter, setSelectedLetter] = useState<string>('TÜMÜ');
+  const [selectedLetter, setSelectedLetter] = useState<string>('Tümü');
   const [search, setSearch] = useState('');
   const [savingName, setSavingName] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [randomModalVisible, setRandomModalVisible] = useState(false);
   const [randomName, setRandomName] = useState<BabyNameItem | null>(null);
 
-  // Load saved favorites
   useEffect(() => {
     let active = true;
     getWellnessData<string[]>(FEATURE_KEY, user?.id).then((saved) => {
-      if (active && Array.isArray(saved)) {
-        setFavorites(saved);
-      }
+      if (active && Array.isArray(saved)) setFavorites(saved);
     });
     return () => {
       active = false;
@@ -52,17 +62,15 @@ export default function BabyNamesScreen() {
   }, [user?.id]);
 
   const toggleFavorite = async (name: string) => {
-    let updated: string[];
-    if (favorites.includes(name)) {
-      updated = favorites.filter((n) => n !== name);
-    } else {
-      updated = [...favorites, name];
-    }
+    triggerHaptic('selection');
+    const updated = favorites.includes(name)
+      ? favorites.filter((n) => n !== name)
+      : [...favorites, name];
     setFavorites(updated);
     await setWellnessData(FEATURE_KEY, updated, user?.id);
   };
 
-  const { data, isLoading, refetch } = useQuery<{ items: BabyNameItem[]; total: number }>({
+  const { data, isLoading } = useQuery<{ items: BabyNameItem[]; total: number }>({
     queryKey: ['baby-names', genderFilter === 'favorites' ? 'all' : genderFilter, search],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -73,11 +81,9 @@ export default function BabyNamesScreen() {
   });
 
   const allItems = data?.items || [];
-  
-  // Filter by favorites and selected starting letter
   const filteredItems = allItems.filter((item) => {
     if (genderFilter === 'favorites' && !favorites.includes(item.name)) return false;
-    if (selectedLetter !== 'TÜMÜ') {
+    if (selectedLetter !== 'Tümü') {
       const firstChar = item.name.charAt(0).toLocaleUpperCase('tr-TR');
       if (firstChar !== selectedLetter) return false;
     }
@@ -86,12 +92,12 @@ export default function BabyNamesScreen() {
 
   const handleSelectName = async (name: string) => {
     Alert.alert(
-      'Bebek İsmi Belirle 🍼',
+      'Bebek ismi belirle',
       `Bebeğinizin ismini "${name}" olarak kaydetmek istiyor musunuz?`,
       [
         { text: 'Vazgeç', style: 'cancel' },
         {
-          text: 'Evet, Seç',
+          text: 'Seç',
           onPress: async () => {
             setSavingName(name);
             try {
@@ -102,7 +108,8 @@ export default function BabyNamesScreen() {
               await queryClient.invalidateQueries({ queryKey: ['/api/pregnancy'] });
               await queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
               setRandomModalVisible(false);
-              Alert.alert('Harika Bir Seçim! 🌸', `Bebeğinizin ismi "${name}" olarak kaydedildi.`);
+              triggerHaptic('success');
+              Alert.alert('Kaydedildi', `Bebeğinizin ismi "${name}" olarak güncellendi.`);
             } catch {
               Alert.alert('Hata', 'İsim kaydedilemedi.');
             } finally {
@@ -110,7 +117,7 @@ export default function BabyNamesScreen() {
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -119,34 +126,37 @@ export default function BabyNamesScreen() {
       Alert.alert('Uyarı', 'Seçili filtrelere uygun isim bulunamadı.');
       return;
     }
-    const randomIndex = Math.floor(Math.random() * filteredItems.length);
-    setRandomName(filteredItems[randomIndex]);
+    triggerHaptic('light');
+    const idx = Math.floor(Math.random() * filteredItems.length);
+    setRandomName(filteredItems[idx]);
     setRandomModalVisible(true);
   };
 
   const renderItem = ({ item }: { item: BabyNameItem }) => {
     const isGirl = item.gender === 'girl';
     const isBoy = item.gender === 'boy';
-    const tagBg = isGirl ? '#FFF0F6' : isBoy ? '#EFF6FF' : '#F5F3FF';
-    const tagColor = isGirl ? Colors.floPink : isBoy ? '#0284C7' : Colors.floPurple;
-    const genderEmoji = isGirl ? '👧' : isBoy ? '👦' : '✨';
+    const tagColor = isGirl ? colors.primary : isBoy ? '#4C7A9B' : colors.floTeal;
     const isFav = favorites.includes(item.name);
 
     return (
       <View style={[styles.nameCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.nameHeader}>
           <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
               <Text style={[styles.nameTitle, { color: colors.text }]}>{item.name}</Text>
-              <Text style={{ fontSize: 16 }}>{genderEmoji}</Text>
+              <View style={[styles.genderPill, { backgroundColor: tagColor + '18' }]}>
+                <Text style={[styles.genderPillText, { color: tagColor }]}>
+                  {isGirl ? 'Kız' : isBoy ? 'Erkek' : 'Uniseks'}
+                </Text>
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-              <View style={[styles.pill, { backgroundColor: tagBg }]}>
-                <Text style={[styles.pillText, { color: tagColor }]}>{item.origin}</Text>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 5 }}>
+              <View style={[styles.pill, { backgroundColor: colors.inputBg }]}>
+                <Text style={[styles.pillText, { color: colors.textSecondary }]}>{item.origin}</Text>
               </View>
               {item.isPopular && (
-                <View style={[styles.pill, { backgroundColor: '#FEF3C7' }]}>
-                  <Text style={[styles.pillText, { color: '#D97706' }]}>★ Popüler</Text>
+                <View style={[styles.pill, { backgroundColor: colors.floTealLight }]}>
+                  <Text style={[styles.pillText, { color: colors.floTeal }]}>Sık tercih edilen</Text>
                 </View>
               )}
             </View>
@@ -154,219 +164,238 @@ export default function BabyNamesScreen() {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable onPress={() => toggleFavorite(item.name)} style={styles.favBtn} hitSlop={8}>
-              <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? Colors.floPink : colors.textMuted} />
+              <Ionicons
+                name={isFav ? 'heart' : 'heart-outline'}
+                size={21}
+                color={isFav ? colors.primary : colors.textMuted}
+              />
             </Pressable>
-
             <Pressable
-              style={[styles.selectBtn, { backgroundColor: Colors.floPink + '15', borderColor: Colors.floPink + '30' }]}
+              style={[styles.selectBtn, { backgroundColor: colors.accentLight, borderColor: colors.primary + '44' }]}
               onPress={() => handleSelectName(item.name)}
               disabled={savingName === item.name}
             >
               {savingName === item.name ? (
-                <ActivityIndicator size="small" color={Colors.floPink} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.selectBtnText, { color: Colors.floPink }]}>İsim Seç</Text>
+                <Text style={[styles.selectBtnText, { color: colors.primary }]}>Seç</Text>
               )}
             </Pressable>
           </View>
         </View>
-
         <Text style={[styles.nameMeaning, { color: colors.textSecondary }]}>{item.meaning}</Text>
       </View>
     );
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Top Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+    <EditorialScreen
+      kicker="İsim rehberi"
+      title="Bebek isimleri"
+      subtitle={`${filteredItems.length} isim ve anlamları`}
+      scrollable={false}
+      rightAction={
+        <Pressable
+          style={[styles.randomBtn, { backgroundColor: colors.primary }]}
+          onPress={handlePickRandom}
+        >
+          <Ionicons name="shuffle-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.randomBtnText}>Öneri</Text>
         </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Bebek İsimleri Sözlüğü 🍼</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>{filteredItems.length} İsim ve Detaylı Anlamları</Text>
-        </View>
-        <Pressable style={[styles.randomWheelBtn, { backgroundColor: Colors.floPink }]} onPress={handlePickRandom}>
-          <Ionicons name="shuffle" size={18} color="#FFFFFF" />
-          <Text style={styles.randomWheelText}>Şans Çarkı</Text>
-        </Pressable>
-      </View>
-
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <View style={[styles.searchBar, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}>
-          <Ionicons name="search" size={18} color={colors.textMuted} />
+      }
+    >
+      <View style={styles.topControls}>
+        <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
-            placeholder="İsim veya anlam ara (örn. Zeynep, nehir, ay...)"
+            placeholder="İsim veya anlam ara"
             placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch('')}>
+            <Pressable onPress={() => setSearch('')} hitSlop={8}>
               <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </Pressable>
           )}
         </View>
-      </View>
 
-      {/* Gender & Favorites Category Filter */}
-      <View style={styles.filterRow}>
-        {[
-          { key: 'all', label: 'Tümü' },
-          { key: 'girl', label: '👧 Kız' },
-          { key: 'boy', label: '👦 Erkek' },
-          { key: 'unisex', label: '✨ Uniseks' },
-          { key: 'favorites', label: `❤️ Favoriler (${favorites.length})` },
-        ].map((tab) => {
-          const isActive = genderFilter === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              style={[
-                styles.filterChip,
-                { backgroundColor: isActive ? Colors.floPink : isDark ? colors.card : '#F3F4F6' },
-              ]}
-              onPress={() => setGenderFilter(tab.key as any)}
-            >
-              <Text style={[styles.filterChipText, { color: isActive ? '#FFFFFF' : colors.text }]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          {[
+            { key: 'all' as const, label: 'Tümü' },
+            { key: 'girl' as const, label: 'Kız' },
+            { key: 'boy' as const, label: 'Erkek' },
+            { key: 'unisex' as const, label: 'Uniseks' },
+            { key: 'favorites' as const, label: `Favoriler (${favorites.length})` },
+          ].map((tab) => {
+            const active = genderFilter === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? colors.primary : colors.card,
+                    borderColor: active ? colors.primaryDark : colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setGenderFilter(tab.key);
+                }}
+              >
+                <Text style={[styles.filterChipText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-      {/* Alphabet A-Z Bar */}
-      <View style={styles.alphabetWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.alphabetScroll}>
           {ALPHABET.map((letter) => {
-            const isSelected = selectedLetter === letter;
+            const active = selectedLetter === letter;
             return (
               <Pressable
                 key={letter}
                 style={[
                   styles.letterChip,
-                  { backgroundColor: isSelected ? Colors.floPurple : 'transparent', borderColor: isSelected ? Colors.floPurple : colors.border },
+                  {
+                    backgroundColor: active ? colors.floTeal : 'transparent',
+                    borderColor: active ? colors.floTeal : colors.border,
+                    paddingHorizontal: letter.length > 1 ? 10 : 0,
+                  },
                 ]}
-                onPress={() => setSelectedLetter(letter)}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setSelectedLetter(letter);
+                }}
               >
-                <Text style={[styles.letterChipText, { color: isSelected ? '#FFFFFF' : colors.text }]}>{letter}</Text>
+                <Text style={[styles.letterChipText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
+                  {letter}
+                </Text>
               </Pressable>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* Names List */}
       {isLoading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={Colors.floPink} />
-          <Text style={[styles.loadingText, { color: colors.textMuted }]}>İsimler listeleniyor...</Text>
-        </View>
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={filteredItems}
           keyExtractor={(item) => item.id || item.name}
           renderItem={renderItem}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 20 }]}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 4,
+            paddingBottom: Math.max(insets.bottom + 24, 32),
+            gap: 10,
+          }}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Ionicons name="sparkles-outline" size={48} color={colors.textMuted} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>İsim Bulunamadı</Text>
-              <Text style={[styles.emptySub, { color: colors.textMuted }]}>Farklı bir arama veya harf filtresi deneyin.</Text>
-            </View>
+            <EditorialEmptyState
+              icon="book-outline"
+              title="İsim bulunamadı"
+              message="Farklı bir arama kelimesi veya harf filtresi deneyebilirsiniz."
+            />
           }
         />
       )}
 
-      {/* Random Name Modal */}
-      <Modal visible={randomModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.randomCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.randomIconBox, { backgroundColor: Colors.floPinkLight }]}>
-              <Ionicons name="gift" size={32} color={Colors.floPink} />
-            </View>
-            <Text style={[styles.randomCardTitle, { color: colors.textMuted }]}>GÜNÜN ŞANSLI İSİM ÖNERİSİ</Text>
-            <Text style={[styles.randomNameText, { color: colors.text }]}>{randomName?.name}</Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>
-              <View style={[styles.pill, { backgroundColor: '#FFF0F6' }]}>
-                <Text style={[styles.pillText, { color: Colors.floPink }]}>{randomName?.origin}</Text>
-              </View>
-              <View style={[styles.pill, { backgroundColor: '#EFF6FF' }]}>
-                <Text style={[styles.pillText, { color: '#0284C7' }]}>{randomName?.gender === 'girl' ? 'Kız' : randomName?.gender === 'boy' ? 'Erkek' : 'Uniseks'}</Text>
-              </View>
-            </View>
-            <Text style={[styles.randomMeaningText, { color: colors.textSecondary }]}>{randomName?.meaning}</Text>
-
-            <View style={styles.randomActions}>
-              <Pressable style={[styles.randomSecondaryBtn, { borderColor: colors.border }]} onPress={handlePickRandom}>
-                <Ionicons name="refresh" size={16} color={colors.text} />
-                <Text style={[styles.randomSecondaryBtnText, { color: colors.text }]}>Başka İsim Bul</Text>
-              </Pressable>
-
-              <Pressable
-                style={[styles.randomPrimaryBtn, { backgroundColor: Colors.floPink }]}
-                onPress={() => randomName && handleSelectName(randomName.name)}
-              >
-                <Text style={styles.randomPrimaryBtnText}>Bu İsmi Seç 🌸</Text>
-              </Pressable>
-            </View>
-
-            <Pressable style={styles.modalCloseBtn} onPress={() => setRandomModalVisible(false)}>
-              <Ionicons name="close-circle" size={24} color={colors.textMuted} />
-            </Pressable>
-          </View>
+      <SmoothModalSheet
+        visible={randomModalVisible}
+        onClose={() => setRandomModalVisible(false)}
+        title={randomName?.name ?? 'İsim önerisi'}
+        subtitle={
+          randomName
+            ? `${randomName.origin} · ${randomName.gender === 'girl' ? 'Kız' : randomName.gender === 'boy' ? 'Erkek' : 'Uniseks'}`
+            : undefined
+        }
+      >
+        <Text style={[styles.randomMeaning, { color: colors.textSecondary }]}>
+          {randomName?.meaning}
+        </Text>
+        <View style={{ gap: 10, marginTop: 12 }}>
+          <SpringButton
+            title="Bu ismi seç"
+            icon="checkmark-circle-outline"
+            onPress={() => randomName && handleSelectName(randomName.name)}
+          />
+          <Pressable
+            style={[styles.randomAgainBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
+            onPress={handlePickRandom}
+          >
+            <Ionicons name="refresh-outline" size={16} color={colors.text} />
+            <Text style={[styles.randomAgainText, { color: colors.text }]}>Başka isim öner</Text>
+          </Pressable>
         </View>
-      </Modal>
-    </View>
+      </SmoothModalSheet>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  randomWheelBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
-  randomWheelText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  searchContainer: { paddingHorizontal: 16, marginBottom: 8 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42, borderRadius: 14, borderWidth: 1 },
-  searchInput: { flex: 1, fontSize: 13 },
-  filterRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 6, marginBottom: 8, flexWrap: 'wrap' },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
-  filterChipText: { fontSize: 12, fontWeight: '700' },
-  alphabetWrap: { borderBottomWidth: 1, borderBottomColor: '#00000010', paddingBottom: 8, marginBottom: 8 },
-  alphabetScroll: { paddingHorizontal: 16, gap: 6 },
-  letterChip: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  letterChipText: { fontSize: 12, fontWeight: '700' },
-  list: { paddingHorizontal: 16, gap: 10 },
-  nameCard: { padding: 14, borderRadius: 18, borderWidth: 1 },
-  nameHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  nameTitle: { fontSize: 17, fontWeight: '800' },
+  randomBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  randomBtnText: { fontFamily: Fonts.sansBold, color: '#FFFFFF', fontSize: 12.5 },
+  topControls: { paddingHorizontal: 18, gap: 9, paddingBottom: 10 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    height: 45,
+    borderRadius: 15,
+    borderWidth: 1,
+  },
+  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 13.5, paddingVertical: 0 },
+  filterRow: { gap: 7 },
+  filterChip: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 14, borderWidth: 1 },
+  filterChipText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
+  alphabetScroll: { gap: 6 },
+  letterChip: {
+    minWidth: 31,
+    height: 31,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letterChipText: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  nameCard: { padding: 15, borderRadius: 18, borderWidth: 1 },
+  nameHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
+  nameTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
+  genderPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  genderPillText: { fontFamily: Fonts.sansBold, fontSize: 10.5 },
   pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  pillText: { fontSize: 11, fontWeight: '700' },
+  pillText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
   favBtn: { padding: 4 },
-  selectBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, borderWidth: 1 },
-  selectBtnText: { fontSize: 12, fontWeight: '700' },
-  nameMeaning: { fontSize: 13, lineHeight: 18 },
-  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  loadingText: { fontSize: 13 },
-  emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 6 },
-  emptyTitle: { fontSize: 16, fontWeight: '700' },
-  emptySub: { fontSize: 13 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  randomCard: { width: '100%', borderRadius: 24, padding: 24, alignItems: 'center', borderWidth: 1, position: 'relative' },
-  randomIconBox: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  randomCardTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, marginBottom: 4 },
-  randomNameText: { fontSize: 26, fontWeight: '900' },
-  randomMeaningText: { fontSize: 14, textAlign: 'center', lineHeight: 20, marginVertical: 12 },
-  randomActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 8 },
-  randomSecondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 14, borderWidth: 1 },
-  randomSecondaryBtnText: { fontSize: 13, fontWeight: '700' },
-  randomPrimaryBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 14 },
-  randomPrimaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  modalCloseBtn: { position: 'absolute', top: 12, right: 12 },
+  selectBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  selectBtnText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
+  nameMeaning: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
+  randomMeaning: { fontFamily: Fonts.sansRegular, fontSize: 14.5, lineHeight: 22 },
+  randomAgainBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  randomAgainText: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
 });

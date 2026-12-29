@@ -1,20 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { usePartnerGuide, type PartnerGuide } from '@/src/api/bloomClient';
 import { isMaleUser } from '@/src/utils/gender';
 import { useAuth } from '@/src/contexts/AuthContext';
+import {
+  EditorialEmptyState,
+  EditorialScreen,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
-const ACCENT = '#0284C7';
-
-/** Builds the "personalised on ..." caption from whatever the API knows about the viewer. */
 function buildPersonalizationCaption(guide: PartnerGuide): string {
   const parts: string[] = [];
-
   if (guide.perspective === 'male') parts.push('partner bakış açısı');
   else if (guide.perspective === 'female') parts.push('anne adayı bakış açısı');
   else parts.push('genel bakış açısı');
@@ -22,21 +24,19 @@ function buildPersonalizationCaption(guide: PartnerGuide): string {
   if (guide.pregnancyWeek != null) {
     parts.push(`hamileliğin ${guide.pregnancyWeek}. haftası`);
   } else if (guide.cyclePhase) {
-    parts.push(guide.cycleDay != null ? `${guide.cyclePhase} (döngünün ${guide.cycleDay}. günü)` : guide.cyclePhase);
+    parts.push(guide.cycleDay != null ? `${guide.cyclePhase} (gün ${guide.cycleDay})` : guide.cyclePhase);
   } else if (guide.cycleDay != null) {
     parts.push(`döngünün ${guide.cycleDay}. günü`);
   }
 
   if (guide.isPaired && guide.partnerName) {
-    parts.push(`partneriniz ${guide.partnerName}`);
+    parts.push(guide.partnerName);
   }
-
-  return `${parts.join(' · ')} bilgilerine göre kişiselleştirildi`;
+  return parts.join(' · ');
 }
 
 export default function PartnerGuideScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const male = isMaleUser(user);
   const router = useRouter();
@@ -54,168 +54,133 @@ export default function PartnerGuideScreen() {
 
   const activeSection = sections.find((s) => s.id === activeSectionId) ?? sections[0] ?? null;
 
-  const header = (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn}>
-        <Ionicons name="arrow-back" size={24} color={colors.text} />
-      </Pressable>
-      <View style={{ flex: 1, marginLeft: 8 }}>
-        <Text style={[styles.title, { color: colors.text }]}>{male ? 'Partner Rehberi' : 'Partner Rehberi 💙'}</Text>
-        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          {male ? 'Eşinizin dönemine göre sizin için yazılan destek ipuçları' : 'Size ve döneminize göre hazırlanan destek ipuçları'}
-        </Text>
-      </View>
-    </View>
-  );
-
   if (isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={ACCENT} />
-          <Text style={[styles.centerText, { color: colors.textMuted }]}>Rehberiniz hazırlanıyor...</Text>
-        </View>
-      </View>
+      <EditorialScreen kicker="Destek rehberi" title="Partner rehberi">
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 48 }} />
+      </EditorialScreen>
     );
   }
 
   if (!data) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <Text style={{ fontSize: 52 }}>💙</Text>
-          <Text style={[styles.centerText, { color: colors.textSecondary }]}>
-            Rehber şu anda yüklenemedi. Lütfen daha sonra tekrar deneyin.
-          </Text>
-        </View>
-      </View>
+      <EditorialScreen kicker="Destek rehberi" title="Partner rehberi">
+        <EditorialEmptyState
+          icon="heart-outline"
+          title="Rehber yüklenemedi"
+          message="Bağlantınızı kontrol edip biraz sonra tekrar deneyin."
+        />
+      </EditorialScreen>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {header}
+    <EditorialScreen
+      kicker={male ? 'Eşinize destek' : 'İkiniz için'}
+      title="Partner rehberi"
+      subtitle={
+        male
+          ? 'Eşinizin dönemine göre hazırlanmış pratik ipuçları'
+          : 'Bulunduğunuz döneme göre destek notları'
+      }
+    >
+      <IllustratedBanner
+        image={AppImages.onboardPartner}
+        kicker="Kişiselleştirildi"
+        title={data.headline}
+        subtitle={buildPersonalizationCaption(data)}
+        height={152}
+      />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Hero */}
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: isDark ? '#152A38' : '#E8F4FC', borderColor: ACCENT + '30' },
-          ]}
-        >
-          <Text style={[styles.heroHeadline, { color: colors.text }]}>{data.headline}</Text>
-          <Text style={[styles.heroCaption, { color: colors.textSecondary }]}>
-            {buildPersonalizationCaption(data)}
-          </Text>
-        </View>
-
-        {/* Missing gender banner */}
-        {data.viewerGender == null && (
-          <View
-            style={[
-              styles.infoBanner,
-              { backgroundColor: isDark ? '#33280F' : '#FEF6E6', borderColor: Colors.warning + '40' },
-            ]}
-          >
-            <Ionicons name="information-circle" size={20} color={Colors.warning} />
+      {data.viewerGender == null && (
+        <RevealView delay={25}>
+          <View style={[styles.infoBanner, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
             <View style={{ flex: 1, gap: 10 }}>
-              <Text style={[styles.infoText, { color: colors.text }]}>
-                Rehberi size göre kişiselleştirebilmemiz için profilinizde cinsiyet bilginiz gerekli.
+              <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                Rehberi size göre uyarlamak için profilinizde cinsiyet bilgisi seçili olmalıdır.
               </Text>
-              <Pressable
-                style={[styles.infoBtn, { backgroundColor: Colors.warning }]}
+              <SpringButton
+                title="Profili düzenle"
                 onPress={() => router.push('/profile/edit')}
+              />
+            </View>
+          </View>
+        </RevealView>
+      )}
+
+      {sections.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
+          {sections.map((section) => {
+            const active = activeSection?.id === section.id;
+            return (
+              <Pressable
+                key={section.id}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setActiveSectionId(section.id);
+                }}
+                style={[
+                  styles.tabChip,
+                  {
+                    backgroundColor: active ? colors.floTeal : colors.card,
+                    borderColor: active ? colors.floTeal : colors.border,
+                  },
+                ]}
               >
-                <Text style={styles.infoBtnText}>Profili Düzenle</Text>
+                <Text style={[styles.tabText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
+                  {section.title}
+                </Text>
               </Pressable>
-            </View>
-          </View>
-        )}
+            );
+          })}
+        </ScrollView>
+      )}
 
-        {/* Dynamic section tabs */}
-        {sections.length > 1 && (
-          <View style={styles.tabRow}>
-            {sections.map((section) => {
-              const isSel = activeSection?.id === section.id;
-              return (
-                <Pressable
-                  key={section.id}
-                  style={[
-                    styles.tabChip,
-                    { backgroundColor: isSel ? ACCENT : isDark ? colors.card : '#F3F4F6' },
-                  ]}
-                  onPress={() => setActiveSectionId(section.id)}
-                >
-                  <Text style={[styles.tabText, { color: isSel ? '#FFFFFF' : colors.text }]}>{section.title}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        {/* Active section */}
-        {activeSection ? (
-          <View style={{ gap: 12 }}>
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>{activeSection.title}</Text>
-              {!!activeSection.subtitle && (
-                <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>{activeSection.subtitle}</Text>
-              )}
-
-              <View style={styles.tipsList}>
-                {activeSection.tips.map((tip, idx) => (
-                  <View key={`${activeSection.id}-${idx}`} style={[styles.tipBox, { borderColor: colors.border }]}>
-                    <Text style={styles.tipIcon}>{tip.icon || '💡'}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.tipTitle, { color: colors.text }]}>{tip.title}</Text>
-                      <Text style={[styles.tipDesc, { color: colors.textSecondary }]}>{tip.body}</Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-        ) : (
+      {activeSection ? (
+        <RevealView key={activeSection.id} delay={20}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Henüz içerik yok</Text>
-            <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
-              Profilinizi ve takip verilerinizi tamamladıkça size özel bölümler burada görünecek.
-            </Text>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{activeSection.title}</Text>
+            {!!activeSection.subtitle && (
+              <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
+                {activeSection.subtitle}
+              </Text>
+            )}
+            <View style={{ gap: 10 }}>
+              {activeSection.tips.map((tip, idx) => (
+                <View key={`${activeSection.id}-${idx}`} style={[styles.tipBox, { backgroundColor: colors.inputBg }]}>
+                  <View style={[styles.tipDot, { backgroundColor: colors.floTeal }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.tipTitle, { color: colors.text }]}>{tip.title}</Text>
+                    <Text style={[styles.tipDesc, { color: colors.textSecondary }]}>{tip.body}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
           </View>
-        )}
-      </ScrollView>
-    </View>
+        </RevealView>
+      ) : (
+        <EditorialEmptyState
+          icon="book-outline"
+          title="Henüz içerik yok"
+          message="Profil ve takip verilerinizi tamamladıkça size özel bölümler burada görünür."
+        />
+      )}
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
-  centerText: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
-  heroCard: { padding: 20, borderRadius: 24, borderWidth: 1 },
-  heroHeadline: { fontSize: 19, fontWeight: '900', lineHeight: 26 },
-  heroCaption: { fontSize: 12, lineHeight: 17, marginTop: 8 },
-  infoBanner: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 18, borderWidth: 1 },
-  infoText: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  infoBtn: { alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12 },
-  infoBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  tabRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  tabChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
-  tabText: { fontSize: 11.5, fontWeight: '700' },
-  card: { padding: 18, borderRadius: 20, borderWidth: 1 },
-  cardTitle: { fontSize: 16, fontWeight: '800', marginBottom: 4 },
-  cardSubtitle: { fontSize: 13, lineHeight: 18, marginBottom: 12 },
-  tipsList: { gap: 10 },
-  tipBox: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 14, borderWidth: 1 },
-  tipIcon: { fontSize: 20, lineHeight: 24 },
-  tipTitle: { fontSize: 14, fontWeight: '700', marginBottom: 2 },
-  tipDesc: { fontSize: 12.5, lineHeight: 18 },
+  infoBanner: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, borderWidth: 1, marginBottom: 14 },
+  infoText: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
+  tabRow: { gap: 8, paddingBottom: 12 },
+  tabChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1 },
+  tabText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
+  card: { padding: 18, borderRadius: 22, borderWidth: 1 },
+  cardTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 19, marginBottom: 4 },
+  cardSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 19, marginBottom: 14 },
+  tipBox: { flexDirection: 'row', gap: 11, alignItems: 'flex-start', padding: 13, borderRadius: 14 },
+  tipDot: { width: 7, height: 7, borderRadius: 3.5, marginTop: 7 },
+  tipTitle: { fontFamily: Fonts.sansBold, fontSize: 14, marginBottom: 2 },
+  tipDesc: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
 });

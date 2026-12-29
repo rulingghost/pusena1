@@ -338,7 +338,7 @@ export default function RegisterScreen() {
 
             <SpringButton
               title={language === 'en' ? 'Sign Up' : 'Kayıt Ol'}
-              icon="sparkles"
+              icon="arrow-forward"
               onPress={handleRegister}
               loading={isLoading}
               disabled={isLoading}

@@ -1,177 +1,360 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform, Image } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { AppImages } from '@/src/theme/images';
+import { ambientAudio, type AmbientSoundKey } from '@/src/utils/ambientAudio';
+import { EditorialScreen, IllustratedBanner } from '@/src/components/ScreenShell';
+import { AudioWaveVisual } from '@/src/components/AnimatedVisuals';
+import { RevealView, triggerHaptic } from '@/src/components/MotionKit';
 
 interface SoundItem {
-  id: string;
+  id: AmbientSoundKey;
   name: string;
   category: string;
-  icon: string;
-  color: string;
+  icon: keyof typeof Ionicons.glyphMap;
   description: string;
 }
 
 const SOUNDS: SoundItem[] = [
-  { id: '1', name: 'Anne Karnı Ritmi', category: 'Rahim İçi', icon: 'heart', color: Colors.floPink, description: 'Bebeklerin anne karnında duyduğu güven verici kalp atışı ve kan akış sesi.' },
-  { id: '2', name: 'Fön Makinesi', category: 'Beyaz Gürültü', icon: 'flash', color: '#F59E0B', description: 'Kolik bebekleri anında sakinleştiren sürekli ve monoton frekans.' },
-  { id: '3', name: 'Elektrik Süpürgesi', category: 'Beyaz Gürültü', icon: 'power', color: '#6366F1', description: 'Dış sesleri izole ederek derin uykuya geçişi kolaylaştırır.' },
-  { id: '4', name: 'Gece Yağmuru', category: 'Doğa Sesleri', icon: 'rainy', color: '#0284C7', description: 'Cama vuran hafif ve dinlendirici yağmur damlaları.' },
-  { id: '5', name: 'Okyanus Dalgaları', category: 'Doğa Sesleri', icon: 'water', color: Colors.floTeal, description: 'Ritmik kumsal dalgaları ile bebek ve anne için sakinleştirici ortam.' },
-  { id: '6', name: 'Dandini Dandini Dastana', category: 'Ninni', icon: 'musical-notes', color: Colors.floPurple, description: 'Klasik Türk ninnisi ezgisiyle huzurlu uyku.' },
+  {
+    id: 'womb',
+    name: 'Anne karnı ritmi',
+    category: 'Rahim içi',
+    icon: 'heart-outline',
+    description: 'Yavaş kalp atışı ve yumuşak kan akışı frekansıyla güven veren sakinlik.',
+  },
+  {
+    id: 'pink',
+    name: 'Pembe gürültü',
+    category: 'Dengeli ses',
+    icon: 'radio-outline',
+    description: 'Keskin ev seslerini yumuşatan, uykuya geçişi kolaylaştıran sıcak uğultu.',
+  },
+  {
+    id: 'brown',
+    name: 'Derin rüzgâr',
+    category: 'Kahverengi gürültü',
+    icon: 'leaf-outline',
+    description: 'Alçak frekanslı sürekli ses perdesi; zihni susturmak için idealdir.',
+  },
+  {
+    id: 'rain',
+    name: 'Gece yağmuru',
+    category: 'Doğa',
+    icon: 'rainy-outline',
+    description: 'Cama vuran hafif ve düzenli yağmur damlalarının dingin ritmi.',
+  },
+  {
+    id: 'ocean',
+    name: 'Kıyı dalgaları',
+    category: 'Doğa',
+    icon: 'water-outline',
+    description: 'Nefes alıp vermeyi andıran ağır ve ritmik deniz dalgaları.',
+  },
+  {
+    id: 'lullaby',
+    name: 'Müzik kutusu ninnisi',
+    category: 'Ninni',
+    icon: 'musical-notes-outline',
+    description: 'Yumuşak pentatonik ezgiyle dinlendirici bir uyku başlangıcı.',
+  },
 ];
 
 export default function SleepSoundsScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
-
-  const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
+  const { colors } = useTheme();
+  const [activeSoundId, setActiveSoundId] = useState<AmbientSoundKey | null>(null);
   const [timerMinutes, setTimerMinutes] = useState<number>(30);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const toggleSound = (id: string) => {
-    if (activeSoundId === id && isPlaying) {
-      setIsPlaying(false);
-    } else {
-      setActiveSoundId(id);
-      setIsPlaying(true);
+  // Stop & unload audio cleanly when leaving screen
+  useEffect(() => {
+    return () => {
+      void ambientAudio.stop();
+    };
+  }, []);
+
+  // Real MM:SS countdown timer
+  useEffect(() => {
+    if (!isPlaying || remainingSeconds <= 0) return;
+    const interval = setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          void ambientAudio.stop();
+          setIsPlaying(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isPlaying, remainingSeconds]);
+
+  const startSound = async (key: AmbientSoundKey) => {
+    setIsLoading(true);
+    setActiveSoundId(key);
+    const ok = await ambientAudio.play(key);
+    setIsLoading(false);
+    setIsPlaying(ok);
+    if (ok && remainingSeconds <= 0) {
+      setRemainingSeconds(timerMinutes * 60);
     }
+  };
+
+  const toggleSound = async (key: AmbientSoundKey) => {
+    triggerHaptic('selection');
+    if (activeSoundId === key && isPlaying) {
+      await ambientAudio.pause();
+      setIsPlaying(false);
+    } else if (activeSoundId === key && !isPlaying) {
+      await startSound(key);
+    } else {
+      setRemainingSeconds(timerMinutes * 60);
+      await startSound(key);
+    }
+  };
+
+  const handleSelectTimer = (minutes: number) => {
+    triggerHaptic('selection');
+    setTimerMinutes(minutes);
+    setRemainingSeconds(minutes * 60);
+  };
+
+  const handleStop = async () => {
+    triggerHaptic('light');
+    await ambientAudio.stop();
+    setIsPlaying(false);
+    setRemainingSeconds(0);
+    setActiveSoundId(null);
+  };
+
+  const formatCountdown = (total: number) => {
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
   const activeSound = SOUNDS.find((s) => s.id === activeSoundId);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Beyaz Gürültü & Ninniler 🌙</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Kolik ve Rahat Uyku Sesleri</Text>
-        </View>
-      </View>
+    <EditorialScreen
+      kicker="Gece rutini"
+      title="Uyku sesleri ve ninniler"
+      subtitle="Cihazda üretilen kesintisiz rahatlatıcı ortam sesleri"
+    >
+      <IllustratedBanner
+        image={AppImages.artMindfulCalm}
+        kicker="Huzurlu gece"
+        title="Derin ve kesintisiz dinlenme"
+        subtitle="İnternetsiz çalışan doğal gürültü ve ninni koleksiyonu"
+        height={146}
+      />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Night Sleep Hero Banner */}
-        <View style={styles.heroBannerWrap}>
-          <Image source={AppImages.peacefulNightSleep} style={styles.heroBannerImg} resizeMode="cover" />
-          <View style={styles.heroBannerOverlay}>
-            <Ionicons name="moon" size={18} color="#FEF08A" />
-            <Text style={styles.heroBannerText}>Huzurlu Gece & Uyku Vahası</Text>
-          </View>
-        </View>
-        {/* Active Player Card */}
-        {activeSound && (
-          <View style={[styles.playerCard, { backgroundColor: isDark ? '#2D1F32' : '#F5F3FF', borderColor: activeSound.color + '40' }]}>
-            <View style={[styles.playerIconCircle, { backgroundColor: activeSound.color }]}>
-              <Ionicons name={activeSound.icon as any} size={32} color="#FFFFFF" />
+      {activeSound && (
+        <RevealView delay={25}>
+          <View
+            style={[
+              styles.playerCard,
+              { backgroundColor: colors.cardElevated, borderColor: colors.primary + '55' },
+            ]}
+          >
+            <View style={[styles.playerIconCircle, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name={activeSound.icon} size={28} color={colors.primary} />
             </View>
             <Text style={[styles.playerName, { color: colors.text }]}>{activeSound.name}</Text>
-            <Text style={[styles.playerSub, { color: colors.textSecondary }]}>{activeSound.category} • {isPlaying ? 'Çalıyor...' : 'Duraklatıldı'}</Text>
+            <Text style={[styles.playerSub, { color: colors.textSecondary }]}>
+              {isLoading
+                ? 'Ses hazırlanıyor...'
+                : isPlaying
+                  ? `Çalıyor · ${formatCountdown(remainingSeconds)}`
+                  : 'Duraklatıldı'}
+            </Text>
 
-            {/* Timer Options */}
+            <AudioWaveVisual playing={isPlaying} color={colors.primary} />
+
             <View style={styles.timerRow}>
-              {[15, 30, 45, 60].map((m) => (
-                <Pressable
-                  key={m}
-                  style={[
-                    styles.timerChip,
-                    { backgroundColor: timerMinutes === m ? activeSound.color : isDark ? '#3D2032' : '#FFFFFF' },
-                  ]}
-                  onPress={() => setTimerMinutes(m)}
-                >
-                  <Text style={[styles.timerChipText, { color: timerMinutes === m ? '#FFFFFF' : colors.text }]}>{m} dk</Text>
-                </Pressable>
-              ))}
+              {[15, 30, 45, 60].map((m) => {
+                const active = timerMinutes === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => handleSelectTimer(m)}
+                    style={[
+                      styles.timerChip,
+                      {
+                        backgroundColor: active ? colors.primary : colors.inputBg,
+                        borderColor: active ? colors.primaryDark : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.timerChipText,
+                        { color: active ? '#FFFFFF' : colors.textSecondary },
+                      ]}
+                    >
+                      {m} dk
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            <Pressable
-              style={[styles.playControlBtn, { backgroundColor: activeSound.color }]}
-              onPress={() => setIsPlaying(!isPlaying)}
-            >
-              <Ionicons name={isPlaying ? 'pause' : 'play'} size={24} color="#FFFFFF" />
-              <Text style={styles.playControlText}>{isPlaying ? 'Sesi Durdur' : 'Oynat'}</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {/* Sounds Grid */}
-        <Text style={[styles.gridTitle, { color: colors.text }]}>Tüm Rahatlatıcı Sesler</Text>
-        <View style={styles.grid}>
-          {SOUNDS.map((sound) => {
-            const isSel = activeSoundId === sound.id;
-            return (
+            <View style={styles.controlsRow}>
               <Pressable
-                key={sound.id}
+                style={[styles.playControlBtn, { backgroundColor: colors.primary }]}
+                onPress={() => toggleSound(activeSound.id)}
+              >
+                <Ionicons name={isPlaying ? 'pause' : 'play'} size={20} color="#FFFFFF" />
+                <Text style={styles.playControlText}>
+                  {isPlaying ? 'Duraklat' : 'Devam et'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.stopBtn,
+                  { backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                onPress={handleStop}
+              >
+                <Ionicons name="stop-outline" size={20} color={colors.text} />
+              </Pressable>
+            </View>
+          </View>
+        </RevealView>
+      )}
+
+      <Text style={[styles.gridTitle, { color: colors.text }]}>Ses kütüphanesi</Text>
+      <View style={styles.grid}>
+        {SOUNDS.map((sound, idx) => {
+          const isSel = activeSoundId === sound.id;
+          return (
+            <RevealView key={sound.id} delay={Math.min(40 + idx * 30, 220)}>
+              <Pressable
                 style={[
                   styles.soundCard,
                   {
                     backgroundColor: colors.card,
-                    borderColor: isSel ? sound.color : colors.border,
+                    borderColor: isSel ? colors.primary : colors.border,
+                    borderWidth: isSel ? 1.6 : 1,
                   },
                 ]}
                 onPress={() => toggleSound(sound.id)}
               >
-                <View style={[styles.soundIconBox, { backgroundColor: sound.color + '15' }]}>
-                  <Ionicons name={sound.icon as any} size={26} color={sound.color} />
+                <View style={styles.soundTop}>
+                  <View style={[styles.soundIconBox, { backgroundColor: colors.accentLight }]}>
+                    <Ionicons name={sound.icon} size={22} color={colors.primary} />
+                  </View>
+                  <View
+                    style={[
+                      styles.playPill,
+                      { backgroundColor: isSel && isPlaying ? colors.primary : colors.accentLight },
+                    ]}
+                  >
+                    <Ionicons
+                      name={isSel && isPlaying ? 'pause' : 'play'}
+                      size={13}
+                      color={isSel && isPlaying ? '#FFFFFF' : colors.primary}
+                    />
+                    <Text
+                      style={[
+                        styles.playPillText,
+                        { color: isSel && isPlaying ? '#FFFFFF' : colors.primary },
+                      ]}
+                    >
+                      {isSel && isPlaying ? 'Çalıyor' : 'Dinle'}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={[styles.soundTitle, { color: colors.text }]}>{sound.name}</Text>
-                <Text style={[styles.soundCategory, { color: sound.color }]}>{sound.category}</Text>
-                <Text style={[styles.soundDesc, { color: colors.textSecondary }]}>{sound.description}</Text>
 
-                <View style={[styles.playPill, { backgroundColor: isSel && isPlaying ? sound.color : sound.color + '15' }]}>
-                  <Ionicons
-                    name={isSel && isPlaying ? 'pause' : 'play'}
-                    size={14}
-                    color={isSel && isPlaying ? '#FFFFFF' : sound.color}
-                  />
-                  <Text style={[styles.playPillText, { color: isSel && isPlaying ? '#FFFFFF' : sound.color }]}>
-                    {isSel && isPlaying ? 'Çalıyor' : 'Dinle'}
-                  </Text>
-                </View>
+                <Text style={[styles.soundTitle, { color: colors.text }]}>{sound.name}</Text>
+                <Text style={[styles.soundCategory, { color: colors.floTeal }]}>{sound.category}</Text>
+                <Text style={[styles.soundDesc, { color: colors.textSecondary }]}>
+                  {sound.description}
+                </Text>
               </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
-    </View>
+            </RevealView>
+          );
+        })}
+      </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  heroBannerWrap: { width: '100%', height: 130, borderRadius: 20, overflow: 'hidden', marginVertical: 10, position: 'relative' },
-  heroBannerImg: { width: '100%', height: '100%' },
-  heroBannerOverlay: { position: 'absolute', bottom: 10, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  heroBannerText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  playerCard: { padding: 20, borderRadius: 24, borderWidth: 1, alignItems: 'center', marginVertical: 12 },
-  playerIconCircle: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  playerName: { fontSize: 20, fontWeight: '800' },
-  playerSub: { fontSize: 12.5, marginTop: 2, marginBottom: 14 },
-  timerRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  timerChip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12 },
-  timerChipText: { fontSize: 12, fontWeight: '700' },
-  playControlBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 16 },
-  playControlText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  gridTitle: { fontSize: 16, fontWeight: '800', marginTop: 12, marginBottom: 12 },
-  grid: { gap: 12 },
-  soundCard: { padding: 16, borderRadius: 20, borderWidth: 1.5 },
-  soundIconBox: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  soundTitle: { fontSize: 16, fontWeight: '800' },
-  soundCategory: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, marginTop: 2, marginBottom: 6 },
-  soundDesc: { fontSize: 12.5, lineHeight: 17, marginBottom: 12 },
-  playPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, alignSelf: 'flex-start' },
-  playPillText: { fontSize: 12, fontWeight: '800' },
+  playerCard: {
+    padding: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  playerIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  playerName: { fontFamily: Fonts.serifSemiBold, fontSize: 21 },
+  playerSub: { fontFamily: Fonts.sansMedium, fontSize: 13, marginTop: 3 },
+  timerRow: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 16 },
+  timerChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  timerChipText: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  playControlBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 26,
+    paddingVertical: 12,
+    borderRadius: 16,
+  },
+  playControlText: { fontFamily: Fonts.sansBold, color: '#FFFFFF', fontSize: 14 },
+  stopBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 19, marginBottom: 10 },
+  grid: { gap: 10 },
+  soundCard: { padding: 16, borderRadius: 20 },
+  soundTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  soundIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soundTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  soundCategory: { fontFamily: Fonts.sansBold, fontSize: 11, letterSpacing: 0.5, marginTop: 2, marginBottom: 5 },
+  soundDesc: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
+  playPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  playPillText: { fontFamily: Fonts.sansBold, fontSize: 12 },
 });

@@ -62,13 +62,14 @@ function UserAvatar({
   size: number;
   radius: number;
 }) {
+  const { colors } = useTheme();
   const resolved = resolveMediaUrl(uri);
   return (
-    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: Colors.lavender, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: colors.accentLight, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
       {resolved ? (
         <Image source={{ uri: resolved }} style={{ width: size, height: size }} />
       ) : (
-        <Text style={{ color: Colors.primary, fontWeight: '700', fontSize: size * 0.34 }}>{initial(name)}</Text>
+        <Text style={{ color: colors.primary, fontFamily: Fonts.sansBold, fontSize: size * 0.34 }}>{initial(name)}</Text>
       )}
     </View>
   );
@@ -85,6 +86,7 @@ function FollowButton({ user }: { user: CommunityUser }) {
   }, [user.isFollowing]);
 
   const onPress = () => {
+    triggerHaptic('selection');
     setOptimistic(!following);
     toggleFollow.mutate(user.id, { onError: () => setOptimistic(null) });
   };
@@ -97,11 +99,11 @@ function FollowButton({ user }: { user: CommunityUser }) {
         styles.followBtn,
         following
           ? { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1 }
-          : { backgroundColor: Colors.primary },
+          : { backgroundColor: colors.primary },
       ]}
     >
       <Text style={[styles.followBtnText, { color: following ? colors.textSecondary : '#fff' }]}>
-        {following ? 'Takiptesin' : 'Takip Et'}
+        {following ? 'Takiptesin' : 'Takip et'}
       </Text>
     </Pressable>
   );
@@ -118,8 +120,8 @@ function PersonRow({ user, onPress }: { user: CommunityUser; onPress: () => void
           <Text style={[styles.personBio, { color: colors.textSecondary }]} numberOfLines={1}>{user.biography}</Text>
         )}
         <Text style={[styles.personMeta, { color: colors.textMuted }]}>
-        {user.postsCount ?? 0} gönderi · {user.followersCount ?? 0} takipçi
-        {user.matchReason ? ` · ${user.matchReason}` : ''}
+          {user.postsCount ?? 0} gönderi · {user.followersCount ?? 0} takipçi
+          {user.matchReason ? ` · ${user.matchReason}` : ''}
         </Text>
       </View>
       <FollowButton user={user} />
@@ -138,14 +140,19 @@ function MyPostCard({ post, onPress }: { post: MyPostWithComments; onPress: () =
       <Pressable onPress={onPress}>
         <View style={styles.myPostTopRow}>
           {!!post.category && (
-            <View style={[styles.catBadge, { backgroundColor: Colors.community + '15' }]}>
-              <Text style={[styles.catBadgeText, { color: Colors.community }]}>{post.category}</Text>
+            <View style={[styles.catBadge, { backgroundColor: colors.accentLight }]}>
+              <Text style={[styles.catBadgeText, { color: colors.primary }]}>{post.category}</Text>
             </View>
           )}
           <Text style={[styles.postTime, { color: colors.textMuted }]}>{formatDate(post.createdAt)}</Text>
         </View>
         <Text style={[styles.postContent, { color: colors.text }]}>{post.content}</Text>
-        {post.isEdited && <Text style={[styles.editedHint, { color: colors.textMuted }]}>✏️ Düzenlendi</Text>}
+        {post.isEdited && (
+          <View style={styles.editedRow}>
+            <Ionicons name="create-outline" size={12} color={colors.textMuted} />
+            <Text style={[styles.editedHint, { color: colors.textMuted }]}>Düzenlendi</Text>
+          </View>
+        )}
         <View style={[styles.postActions, { borderTopColor: colors.border }]}>
           <View style={styles.actionBtn}>
             <Ionicons name="heart-outline" size={16} color={colors.textMuted} />
@@ -174,7 +181,7 @@ function MyPostCard({ post, onPress }: { post: MyPostWithComments; onPress: () =
           ))}
           {comments.length > 2 && (
             <Pressable onPress={() => setExpanded((v) => !v)} hitSlop={6}>
-              <Text style={[styles.expandText, { color: Colors.primary }]}>
+              <Text style={[styles.expandText, { color: colors.primary }]}>
                 {expanded ? 'Yorumları gizle' : `${comments.length} yorumun tümünü gör`}
               </Text>
             </Pressable>
@@ -271,7 +278,10 @@ export default function CommunityScreen() {
       </View>
       <Text style={[styles.postContent, { color: colors.text }]}>{item?.content ?? ''}</Text>
       {((item as any)?.isEdited || (item as any)?.is_edited) && (
-        <Text style={[styles.editedHint, { color: colors.textMuted }]}>✏️ Düzenlendi</Text>
+        <View style={styles.editedRow}>
+          <Ionicons name="create-outline" size={12} color={colors.textMuted} />
+          <Text style={[styles.editedHint, { color: colors.textMuted }]}>Düzenlendi</Text>
+        </View>
       )}
       <View style={[styles.postActions, { borderTopColor: colors.border }]}>
         <Pressable style={[styles.actionBtn, { backgroundColor: item?.isLiked ? colors.primary + '16' : 'transparent' }]} onPress={() => handleLike(item?.id)}>
@@ -305,7 +315,7 @@ export default function CommunityScreen() {
         </Pressable>
       </RevealView>
 
-      <RevealView delay={50} style={[styles.segmented, { backgroundColor: colors.card + 'CC', borderColor: colors.border, borderWidth: 1 }]}>
+      <RevealView delay={50} style={[styles.segmented, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
         {TABS.map((t) => (
           <Pressable
             key={t.key}
@@ -316,7 +326,13 @@ export default function CommunityScreen() {
             }}
           >
             <Text
-              style={[styles.segmentText, { color: tab === t.key ? '#fff' : colors.textSecondary }]}
+              style={[
+                styles.segmentText,
+                {
+                  color: tab === t.key ? '#fff' : colors.textSecondary,
+                  fontFamily: tab === t.key ? Fonts.sansBold : Fonts.sansMedium,
+                },
+              ]}
               numberOfLines={1}
             >
               {t.label}
@@ -328,7 +344,7 @@ export default function CommunityScreen() {
       {tab === 'feed' && (
         <View style={{ flex: 1 }}>
           <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
+            <Ionicons name="search-outline" size={18} color={colors.textMuted} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
               placeholder="Gönderilerde ara"
@@ -358,7 +374,7 @@ export default function CommunityScreen() {
                   style={[
                     styles.chip,
                     active
-                      ? { backgroundColor: colors.primary, borderColor: colors.primaryDark, borderBottomWidth: 2.5 }
+                      ? { backgroundColor: colors.primary, borderColor: colors.primaryDark, borderBottomWidth: 2 }
                       : { backgroundColor: colors.card, borderColor: colors.border },
                   ]}
                   onPress={() => {
@@ -379,13 +395,13 @@ export default function CommunityScreen() {
             keyExtractor={(item) => item?.id ?? Math.random().toString()}
             renderItem={renderPost}
             contentContainerStyle={styles.listContent}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
             ListEmptyComponent={
               isLoading ? (
-                <ActivityIndicator style={{ marginTop: 40 }} color={Colors.primary} />
+                <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
               ) : (
                 <View style={styles.emptyState}>
-                  <Ionicons name="chatbubbles-outline" size={48} color={colors.textMuted} />
+                  <Ionicons name="chatbubbles-outline" size={44} color={colors.textMuted} />
                   <Text style={[styles.emptyText, { color: colors.textMuted }]}>Henüz paylaşım yok</Text>
                 </View>
               )
@@ -397,7 +413,7 @@ export default function CommunityScreen() {
       {tab === 'people' && (
         <View style={{ flex: 1 }}>
           <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
+            <Ionicons name="search-outline" size={18} color={colors.textMuted} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
               placeholder="İsim veya benzer isim ara"
@@ -428,10 +444,10 @@ export default function CommunityScreen() {
             }
             ListEmptyComponent={
               usersLoading ? (
-                <ActivityIndicator style={{ marginTop: 40 }} color={Colors.primary} />
+                <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
               ) : (
                 <View style={styles.emptyState}>
-                  <Ionicons name="people-outline" size={48} color={colors.textMuted} />
+                  <Ionicons name="people-outline" size={44} color={colors.textMuted} />
                   <Text style={[styles.emptyText, { color: colors.textMuted }]}>
                     {searchQuery ? 'Eşleşen kişi yok' : 'Henüz önerilecek kişi yok'}
                   </Text>
@@ -449,13 +465,13 @@ export default function CommunityScreen() {
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <MyPostCard post={item} onPress={() => router.push(`/community/${item.id}`)} />}
           contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefreshMine} tintColor={Colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefreshMine} tintColor={colors.primary} />}
           ListEmptyComponent={
             myPostsLoading ? (
-              <ActivityIndicator style={{ marginTop: 40 }} color={Colors.primary} />
+              <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
             ) : (
               <View style={styles.emptyState}>
-                <Ionicons name="create-outline" size={48} color={colors.textMuted} />
+                <Ionicons name="create-outline" size={44} color={colors.textMuted} />
                 <Text style={[styles.emptyText, { color: colors.textMuted }]}>Henüz bir paylaşımın yok</Text>
               </View>
             )
@@ -472,7 +488,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3 },
   createBtn: {
     width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    shadowColor: Colors.primary, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4,
+    shadowColor: Colors.primary, shadowOpacity: 0.16, shadowRadius: 8, elevation: 3,
   },
 
   segmented: {
@@ -492,21 +508,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipText: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  chipText: { fontFamily: Fonts.sansSemiBold, fontSize: 13 },
   listContent: { paddingHorizontal: 18, paddingBottom: 116 },
   postCard: {
     borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 10, elevation: 2,
+    shadowColor: '#000', shadowOpacity: 0.025, shadowRadius: 8, elevation: 1,
   },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   authorTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  authorName: { fontSize: 14, fontWeight: '600' },
-  postTime: { fontSize: 11 },
+  authorName: { fontFamily: Fonts.sansBold, fontSize: 14 },
+  postTime: { fontFamily: Fonts.sansRegular, fontSize: 11 },
   catBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  catBadgeText: { fontSize: 11, fontWeight: '600' },
-  postContent: { fontSize: 14, lineHeight: 21, marginBottom: 12 },
-  editedHint: { fontSize: 11, fontWeight: '600', marginBottom: 8 },
+  catBadgeText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
+  postContent: { fontFamily: Fonts.sansRegular, fontSize: 14, lineHeight: 21, marginBottom: 12 },
+  editedRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  editedHint: { fontFamily: Fonts.sansMedium, fontSize: 11 },
   postActions: {
     flexDirection: 'row', gap: 12, paddingTop: 10, borderTopWidth: 1,
   },
@@ -514,35 +531,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12,
   },
-  actionText: { fontSize: 12, fontWeight: '600' },
+  actionText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
   emptyState: { alignItems: 'center', marginTop: 60, gap: 12 },
-  emptyText: { fontSize: 15 },
+  emptyText: { fontFamily: Fonts.sansMedium, fontSize: 14.5 },
 
   searchBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginBottom: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 18, marginBottom: 12,
     paddingHorizontal: 14, height: 46, borderRadius: 16, borderWidth: 1,
   },
-  searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
-  peopleHint: { fontSize: 12, fontWeight: '700', marginBottom: 10 },
+  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14, paddingVertical: 0 },
+  peopleHint: { fontFamily: Fonts.sansSemiBold, fontSize: 12, marginBottom: 10 },
 
   personRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14,
     borderRadius: 18, marginBottom: 10, borderWidth: 1,
   },
   personAvatar: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  personName: { fontSize: 14.5, fontWeight: '700' },
-  personBio: { fontSize: 12.5, marginTop: 2 },
-  personMeta: { fontSize: 11.5, marginTop: 3, fontWeight: '600' },
+  personName: { fontFamily: Fonts.sansBold, fontSize: 14.5 },
+  personBio: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
+  personMeta: { fontFamily: Fonts.sansMedium, fontSize: 11.5, marginTop: 3 },
   followBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14 },
-  followBtnText: { fontSize: 12.5, fontWeight: '700' },
+  followBtnText: { fontFamily: Fonts.sansBold, fontSize: 12.5 },
 
   myPostTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   commentThread: { marginTop: 12, marginLeft: 8, paddingLeft: 12, borderLeftWidth: 2, gap: 10 },
   commentRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   commentAvatar: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   commentHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  commentAuthor: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
-  commentTime: { fontSize: 10.5 },
-  commentContent: { fontSize: 13, lineHeight: 18, marginTop: 1 },
-  expandText: { fontSize: 12.5, fontWeight: '700', marginTop: 2 },
+  commentAuthor: { fontFamily: Fonts.sansBold, fontSize: 12.5, flexShrink: 1 },
+  commentTime: { fontFamily: Fonts.sansRegular, fontSize: 10.5 },
+  commentContent: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 18, marginTop: 1 },
+  expandText: { fontFamily: Fonts.sansBold, fontSize: 12.5, marginTop: 2 },
 });

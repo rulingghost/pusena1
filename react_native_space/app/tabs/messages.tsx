@@ -1,25 +1,30 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  TextInput,
-  Platform,
   ActivityIndicator,
   Alert,
-  Modal,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useKeyboardOverlap } from '@/src/hooks/useKeyboardOverlap';
 import { apiClient } from '@/src/api/client';
 import { customFetch } from '@/src/api/customFetch';
 import { useRouter } from 'expo-router';
 import { BrandLogo } from '@/src/components/BrandLogo';
+import { useAuth } from '@/src/contexts/AuthContext';
+import { isMaleUser } from '@/src/utils/gender';
+import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { RevealView, SmoothModalSheet, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
+import { buildHealthGuideReply } from '@/src/utils/healthGuideEngine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface ChatMessage {
@@ -32,41 +37,52 @@ interface ChatMessage {
 
 const AI_CONSENT_KEY = 'pusena_ai_consent_accepted';
 
+const STARTER_QUESTIONS_FEMALE = [
+  'Regl sancısına ne iyi gelir?',
+  'Yumurtlama gününü nasıl anlarım?',
+  'PMS döneminde uyku ve ruh hali',
+  'Bugün nasıl beslenmeliyim?',
+];
+
+const STARTER_QUESTIONS_MALE = [
+  'Regl döneminde partnerime nasıl destek olabilirim?',
+  'Stres için kısa nefes egzersizi',
+  'Daha iyi uyku için öneriler',
+  'İlişkide iletişim önerileri',
+];
+
 export default function MessagesScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const male = isMaleUser(user);
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const keyboardOverlap = useKeyboardOverlap();
 
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [insight, setInsight] = useState<any>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
 
-  // AI Consent state
   const [hasConsent, setHasConsent] = useState<boolean | null>(null);
-
-  // AI Report state
   const [reportingMsg, setReportingMsg] = useState<ChatMessage | null>(null);
-  const [reportReason, setReportReason] = useState<string>('Hatalı veya Yanıltıcı Tıbbi Bilgi');
+  const [reportReason, setReportReason] = useState<string>('Hatalı veya yanıltıcı sağlık bilgisi');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(AI_CONSENT_KEY).then(val => {
-      setHasConsent(val === 'true');
-    }).catch(() => setHasConsent(false));
+    AsyncStorage.getItem(AI_CONSENT_KEY)
+      .then((val) => setHasConsent(val === 'true'))
+      .catch(() => setHasConsent(false));
   }, []);
 
   const handleAcceptConsent = async () => {
+    triggerHaptic('success');
     try {
       await AsyncStorage.setItem(AI_CONSENT_KEY, 'true');
-      setHasConsent(true);
-    } catch {
-      setHasConsent(true);
-    }
+    } catch {}
+    setHasConsent(true);
   };
 
   const submitReport = async () => {
@@ -82,9 +98,9 @@ export default function MessagesScreen() {
         }),
       });
       setReportingMsg(null);
-      Alert.alert('Geri Bildirim Alındı', 'Bu yanıt moderasyon incelemesine iletildi. Teşekkür ederiz.');
+      Alert.alert('Geri bildirim alındı', 'Bu yanıt incelenmek üzere iletildi. Teşekkürler.');
     } catch {
-      Alert.alert('Hata', 'Şikayet iletilemedi. Lütfen internet bağlantınızı kontrol edin.');
+      Alert.alert('Hata', 'Bildirim iletilemedi. Bağlantını kontrol edip tekrar dene.');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -93,28 +109,63 @@ export default function MessagesScreen() {
   const fetchDailyInsight = async () => {
     try {
       setLoading(true);
-      setLoadError(null);
       const res = await apiClient.get<any>('/api/assistant/daily-insight');
       const data = res?.data || res;
-      if (data && data.phaseName) {
+      if (data && data.phaseName && !male) {
         setInsight(data);
         if (data.conversation && data.conversation.length > 0) {
           setMessages(data.conversation);
         } else {
-          setMessages([{
-            id: 'init-1',
-            sender: 'assistant',
-            text: data.phaseDescription || 'Merhaba! Bugün size nasıl yardımcı olabilirim?',
-            options: [],
-            timestamp: 'Bugün',
-          }]);
+          setMessages([
+            {
+              id: 'init-1',
+              sender: 'assistant',
+              text: data.phaseDescription || 'Merhaba, bugün sana nasıl yardımcı olabilirim?',
+              options: STARTER_QUESTIONS_FEMALE,
+              timestamp: 'Bugün',
+            },
+          ]);
         }
+      } else {
+        setInsight({
+          title: 'Pusena rehberi',
+          phaseName: male ? 'Partner desteği ve yaşam' : 'Genel sağlık rehberi',
+          headline: 'Bugün ne merak ediyorsun?',
+          phaseDescription: male
+            ? 'Partnerine destek, stres yönetimi, uyku ve iletişim hakkında sorularını yazabilirsin.'
+            : 'Döngü, belirtiler, uyku, beslenme ve gebelik hakkında sorularını yazabilirsin.',
+        });
+        setMessages([
+          {
+            id: 'init-local',
+            sender: 'assistant',
+            text: male
+              ? 'Merhaba, ben Pusena rehberi. Partnerine nasıl destek olabileceğin, stres yönetimi veya uyku düzeni hakkında sorabilirsin.'
+              : 'Merhaba, ben Pusena rehberi. Döngü, kramplar, beslenme, uyku veya belirtilerin hakkında sorabilirsin.',
+            options: male ? STARTER_QUESTIONS_MALE : STARTER_QUESTIONS_FEMALE,
+            timestamp: 'Bugün',
+          },
+        ]);
       }
-    } catch (e) {
-      console.warn('Failed to load assistant daily insight', e);
-      setLoadError('Asistan yüklenemedi. İnternet bağlantınızı ve backend sunucusunu kontrol edin.');
-      setInsight(null);
-      setMessages([]);
+    } catch {
+      setInsight({
+        title: 'Pusena rehberi',
+        phaseName: male ? 'Partner desteği' : 'Sağlık rehberi',
+        headline: 'Bugün ne merak ediyorsun?',
+        phaseDescription:
+          'Çevrimdışı sağlık rehberi hazır; sık sorulan konulara anında sade yanıtlar alabilirsin.',
+      });
+      setMessages([
+        {
+          id: 'init-offline',
+          sender: 'assistant',
+          text: male
+            ? 'Merhaba, ben Pusena rehberi. Şu an yerleşik rehber modundayım; partner desteği, uyku ve stres yönetimi konularında yazabilirsin.'
+            : 'Merhaba, ben Pusena rehberi. Şu an yerleşik rehber modundayım; döngü, kramplar, beslenme ve belirtilerin hakkında yazabilirsin.',
+          options: male ? STARTER_QUESTIONS_MALE : STARTER_QUESTIONS_FEMALE,
+          timestamp: 'Bugün',
+        },
+      ]);
     } finally {
       setLoading(false);
     }
@@ -122,617 +173,518 @@ export default function MessagesScreen() {
 
   useEffect(() => {
     fetchDailyInsight();
-  }, []);
+  }, [male]);
 
   const handleResetChat = () => {
+    triggerHaptic('selection');
     Alert.alert(
-      'Sohbeti Sıfırla 🔄',
-      'Mevcut sohbet geçmişi temizlenecek ve asistan güncel sağlık durumunuzla sıfırdan başlayacak. Devam etmek istiyor musunuz?',
+      'Sohbeti sıfırla',
+      'Mevcut sohbet temizlenecek ve güncel bilgilerle yeniden başlatılacak. Devam etmek istiyor musun?',
       [
         { text: 'Vazgeç', style: 'cancel' },
-        {
-          text: 'Sıfırla',
-          style: 'destructive',
-          onPress: () => {
-            fetchDailyInsight();
-          },
-        },
+        { text: 'Sıfırla', style: 'destructive', onPress: fetchDailyInsight },
       ],
     );
   };
 
+  const handleOptionPress = (opt: string) => {
+    triggerHaptic('selection');
+    const routeMap: Record<string, string> = {
+      'Semptom ekle': '/period/symptoms',
+      'Döngü takvimi': '/period',
+      'PMS rehberi': '/period/pms-guide',
+      'PCOS rehberi': '/period/pcos-guide',
+      'Akıntı rehberi': '/period/discharge-guide',
+      'Korunma rehberi': '/period/contraception-guide',
+      'Doğurganlık rehberi': '/period/fertility-guide',
+      'BBT grafiği': '/period/bbt-chart',
+      'Gebelik takibi': '/pregnancy',
+      'Tekme sayacı': '/pregnancy/kick-counter',
+      'Kasılma sayacı': '/pregnancy/contraction-timer',
+      'Besin güvenliği': '/pregnancy/food-safety',
+      'Uyku sesleri': '/pregnancy/sleep-sounds',
+      'Nefes ritmi aç': '/profile/breathing',
+      'Duygu günlüğü': '/profile/mood-journal',
+      'Döngüye göre hareket': '/profile/cycle-fitness',
+      'Kegel egzersizi': '/profile/kegel',
+      'İlaç & vitamin': '/profile/medications',
+      'Sağlık özeti': '/profile/health-report',
+      'Partner rehberi': '/story/partner-guide',
+      'Partnerime yaz': '/story/couple-chat',
+      'Özel günler': '/story/dates',
+      'Makalelere göz at': '/tabs/articles',
+    };
+    if (routeMap[opt]) {
+      router.push(routeMap[opt] as any);
+      return;
+    }
+    sendMessage(opt);
+  };
+
   const sendMessage = async (text: string) => {
-    if (!text.trim() || isSending) return;
+    const trimmed = text.trim();
+    if (!trimmed || isSending) return;
 
     if (hasConsent === false) {
       Alert.alert(
-        'Açık Rıza Gerekli',
-        'Yapay zekâ asistanı ile soru-cevap yapabilmek için lütfen yukarıdaki bilgilendirme kutusundaki "Anladım ve Kabul Ediyorum" onayını verin.',
+        'Bilgilendirme onayı',
+        'Sohbete başlamak için yukarıdaki gizlilik ve bilgilendirme notunu onaylayabilirsin.',
       );
       return;
     }
 
+    triggerHaptic('light');
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: text.trim(),
+      text: trimmed,
       timestamp: 'Şimdi',
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsSending(true);
 
-    setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
       const payload = {
-        question: text.trim(),
+        question: trimmed,
         history: messages.slice(-8).map((m) => ({ sender: m.sender, text: m.text })),
       };
       const res = await apiClient.post<any>('/api/assistant/chat', payload);
       const msg = res?.data || res;
-      if (msg && msg.text) {
-        setMessages(prev => [...prev, msg as ChatMessage]);
+      const replyText = String(msg?.text ?? '');
+      const isGenericOffline =
+        !replyText ||
+        replyText.includes('canlı asistan yanıtına ulaşamadım') ||
+        replyText.includes('genel bir not bırakıyorum');
+
+      if (isGenericOffline) {
+        const local = buildHealthGuideReply(trimmed, {
+          mode: insight?.mode,
+          phaseName: insight?.phaseName,
+          cycleDay: insight?.cycleDay,
+          male,
+        });
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `guide-${Date.now()}`,
+            sender: 'assistant',
+            text: local.text,
+            options: local.options,
+            timestamp: 'Şimdi',
+          },
+        ]);
+      } else {
+        setMessages((prev) => [...prev, msg as ChatMessage]);
       }
-    } catch (e) {
-      setMessages(prev => [
+    } catch {
+      const local = buildHealthGuideReply(trimmed, {
+        mode: insight?.mode,
+        phaseName: insight?.phaseName,
+        cycleDay: insight?.cycleDay,
+        male,
+      });
+      setMessages((prev) => [
         ...prev,
         {
-          id: `asst-${Date.now()}`,
+          id: `guide-${Date.now()}`,
           sender: 'assistant',
-          text: 'Şu anda yanıt üretemedim. Bağlantıyı kontrol edip tekrar deneyin — uydurma sağlık tavsiyesi vermiyorum.',
-          options: [],
+          text: local.text,
+          options: local.options,
           timestamp: 'Şimdi',
         },
       ]);
     } finally {
       setIsSending(false);
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
-  };
-
-  const handleOptionPress = (opt: string) => {
-    if (opt === 'Semptom kaydet' || opt === 'Semptom ekle') {
-      router.push('/period/symptoms');
-    } else if (opt === 'Makalelere göz at' || opt === 'Daha fazla bilgi') {
-      router.push('/tabs/articles');
-    } else if (opt === 'Partnerime yaz' || opt === 'Partnerimle paylaş') {
-      router.push('/story/couple-chat');
-    } else if (opt === 'Gebelik takibi') {
-      router.push('/pregnancy');
-    } else {
-      sendMessage(opt);
+      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 120);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LivingThemeBackdrop subtle />
+
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.headerRow}>
-          <Pressable
-            onPress={() => router.back()}
-            style={[styles.backBtn, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.text} />
-          </Pressable>
+      <RevealView delay={15} yOffset={8} style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <Pressable
+          onPress={() => {
+            triggerHaptic('selection');
+            router.back();
+          }}
+          style={[styles.backBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
+        </Pressable>
 
-          <View style={[styles.avatarRow, { flex: 1, marginLeft: 10 }]}>
-            <BrandLogo size={36} />
-            <View style={{ flex: 1, marginLeft: 8 }}>
-              <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-                {insight?.title || 'Pusena Asistanı'}
-              </Text>
-              <View style={styles.statusRow}>
-                <View style={styles.onlineDot} />
-                <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
-                  {insight?.phaseName || 'Sağlık Rehberi'}
-                </Text>
-              </View>
-            </View>
+        <View style={styles.avatarRow}>
+          <BrandLogo size={36} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+              {insight?.title || 'Pusena rehberi'}
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: colors.textMuted }]} numberOfLines={1}>
+              {insight?.phaseName || 'Sağlık ve yaşam rehberi'}
+            </Text>
           </View>
-
-          <Pressable
-            style={[styles.actionPill, { backgroundColor: isDark ? colors.card : '#F3F4F6', marginRight: 6 }]}
-            onPress={handleResetChat}
-            accessibilityLabel="Sohbeti Sıfırla"
-          >
-            <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
-            <Text style={[styles.actionPillText, { color: colors.textSecondary }]}>Yenile</Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.actionPill, { backgroundColor: isDark ? colors.card : '#F3F4F6' }]}
-            onPress={() => router.push('/period/symptoms')}
-          >
-            <Ionicons name="add" size={16} color={Colors.floPink} />
-            <Text style={[styles.actionPillText, { color: Colors.floPink }]}>Semptom</Text>
-          </Pressable>
         </View>
-      </View>
 
-      {/* Chat Messages */}
-      <ScrollView
-        ref={scrollViewRef}
-        contentContainerStyle={styles.chatScroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Phase Hero Card */}
-        {insight && (
-          <View
-            style={[
-              styles.phaseCard,
-              {
-                backgroundColor: isDark ? colors.card : '#FFFFFF',
-                borderColor: colors.border,
-              },
-            ]}
+        <Pressable
+          style={[styles.iconPill, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={handleResetChat}
+          accessibilityLabel="Sohbeti sıfırla"
+        >
+          <Ionicons name="refresh-outline" size={17} color={colors.textSecondary} />
+        </Pressable>
+
+        {!male && (
+          <Pressable
+            style={[styles.symptomPill, { backgroundColor: colors.accentLight, borderColor: colors.border }]}
+            onPress={() => {
+              triggerHaptic('light');
+              router.push('/period/symptoms');
+            }}
           >
-            <View style={styles.phaseCardHeader}>
-              <View style={[styles.phaseTag, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="calendar-outline" size={13} color={Colors.floPink} />
-                <Text style={styles.phaseTagText}>
-                  {insight.mode === 'pregnancy'
-                    ? `${insight.cycleDay}. Hafta`
-                    : `Döngü Günü ${insight.cycleDay}`}
-                </Text>
-              </View>
-              <Text style={[styles.phaseNameBadge, { color: Colors.floPink }]}>
+            <Ionicons name="add" size={16} color={colors.primary} />
+            <Text style={[styles.symptomPillText, { color: colors.primary }]}>Semptom</Text>
+          </Pressable>
+        )}
+      </RevealView>
+
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Chat Stream */}
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.chatScroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {insight && (
+            <RevealView
+              delay={40}
+              style={[styles.phaseCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <Text style={[styles.phaseKicker, { color: colors.primary }]}>
                 {insight.phaseName}
               </Text>
-            </View>
+              <Text style={[styles.phaseHeadline, { color: colors.text }]}>
+                {insight.headline || 'Bugün ne konuşalım?'}
+              </Text>
+              <Text style={[styles.phaseDesc, { color: colors.textSecondary }]}>
+                {insight.phaseDescription || insight.cardPrompt}
+              </Text>
+            </RevealView>
+          )}
 
-            <Text style={[styles.phaseHeadline, { color: colors.text }]}>
-              {insight.headline || 'Bugün Bedeninizde Neler Oluyor?'}
-            </Text>
-            <Text style={[styles.phaseDesc, { color: colors.textMuted }]}>
-              {insight.phaseDescription || insight.cardPrompt}
-            </Text>
-          </View>
-        )}
-
-        {/* AI Consent Card */}
-        {hasConsent === false && (
-          <View
-            style={[
-              styles.consentCard,
-              {
-                backgroundColor: isDark ? colors.card : '#FFF8F9',
-                borderColor: Colors.floPink + '40',
-              },
-            ]}
-          >
-            <View style={styles.consentHeader}>
-              <View style={[styles.consentIconCircle, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="sparkles" size={18} color={Colors.floPink} />
+          {hasConsent === false && (
+            <RevealView
+              delay={60}
+              style={[styles.consentCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}
+            >
+              <View style={styles.consentHeader}>
+                <View style={[styles.consentIconCircle, { backgroundColor: colors.accentLight }]}>
+                  <Ionicons name="shield-checkmark-outline" size={19} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.consentTitle, { color: colors.text }]}>Gizlilik ve bilgilendirme</Text>
+                  <Text style={[styles.consentSub, { color: colors.textMuted }]}>Sadece genel sağlık rehberliği</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.consentTitle, { color: colors.text }]}>Yapay Zekâ Asistanı Açık Rıza</Text>
-                <Text style={[styles.consentSub, { color: colors.textMuted }]}>Groq AI ile Güvenli Veri İşleme</Text>
-              </View>
-            </View>
-            <Text style={[styles.consentBody, { color: colors.textSecondary }]}>
-              Pusena Sağlık Asistanı genel bilgilendirme amacıyla Groq AI altyapısını kullanır.{'\n\n'}
-              🔒 <Text style={{ fontWeight: '700' }}>Kimlik Verisi Paylaşılmaz:</Text> Adınız, e-postanız gibi kişisel kimlik bilgileriniz asla AI servisine aktarılmaz.{'\n\n'}
-              🩺 <Text style={{ fontWeight: '700' }}>Tıbbi Sorumluluk Reddi:</Text> Yanıtlar bilgilendirme amaçlıdır; tıbbi tanı veya klinik tavsiye yerine geçmez.
-            </Text>
-            <Pressable style={[styles.consentBtn, { backgroundColor: Colors.floPink }]} onPress={handleAcceptConsent}>
-              <Text style={styles.consentBtnText}>Anladım ve Kabul Ediyorum ✨</Text>
-            </Pressable>
-          </View>
-        )}
+              <Text style={[styles.consentBody, { color: colors.textSecondary }]}>
+                Adın ve e-posta adresin dış servislerle paylaşılmaz. Yanıtlar genel bilgilendirme amaçlıdır ve tıbbi tanı yerine geçmez.
+              </Text>
+              <SpringButton title="Anladım, devam et" onPress={handleAcceptConsent} />
+            </RevealView>
+          )}
 
-        {loading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={Colors.floPink} />
-            <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-              Asistan hazırlanıyor...
-            </Text>
-          </View>
-        ) : loadError ? (
-          <View style={styles.loadingBox}>
-            <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-            <Text style={[styles.loadingText, { color: colors.textMuted, textAlign: 'center', paddingHorizontal: 24 }]}>
-              {loadError}
-            </Text>
-            <Pressable style={[styles.retryBtn, { backgroundColor: Colors.floPink }]} onPress={fetchDailyInsight}>
-              <Text style={{ color: '#FFF', fontWeight: '700' }}>Tekrar Dene</Text>
-            </Pressable>
-          </View>
-        ) : (
-          messages.map(msg => {
-            const isAsst = msg.sender === 'assistant';
-            return (
-              <View
-                key={msg.id}
-                style={[
-                  styles.messageWrapper,
-                  isAsst ? styles.assistantWrapper : styles.userWrapper,
-                ]}
-              >
-                {isAsst && (
-                  <View style={[styles.msgAvatar, { backgroundColor: Colors.floPinkLight }]}>
-                    <Ionicons name="flower-outline" size={14} color={Colors.floPink} />
-                  </View>
-                )}
-                <View style={{ maxWidth: '82%' }}>
+          {loading ? (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={[styles.loadingText, { color: colors.textMuted }]}>Rehber hazırlanıyor...</Text>
+            </View>
+          ) : (
+            messages.map((msg) => {
+              const isAsst = msg.sender === 'assistant';
+              return (
+                <View key={msg.id}>
                   <View
                     style={[
-                      styles.messageBubble,
-                      isAsst
-                        ? [
-                            styles.asstBubble,
-                            {
-                              backgroundColor: isDark ? colors.card : '#FFFFFF',
-                              borderColor: colors.border,
-                            },
-                          ]
-                        : [styles.userBubble, { backgroundColor: Colors.floPink }],
+                      styles.messageWrapper,
+                      isAsst ? styles.assistantWrapper : styles.userWrapper,
                     ]}
                   >
-                    <Text
+                    <View
                       style={[
-                        styles.messageText,
-                        { color: isAsst ? colors.text : '#FFFFFF' },
+                        styles.messageBubble,
+                        isAsst
+                          ? { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }
+                          : { backgroundColor: colors.primary },
                       ]}
                     >
-                      {msg.text}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.messageText,
+                          { color: isAsst ? colors.text : '#FFFFFF' },
+                        ]}
+                      >
+                        {msg.text}
+                      </Text>
+                    </View>
                   </View>
 
-                  {/* Flag / Report AI response */}
-                  {isAsst && (
+                  {isAsst && (msg.options?.length ?? 0) > 0 && (
+                    <View style={styles.optionsWrap}>
+                      {msg.options!.map((opt) => (
+                        <Pressable
+                          key={`${msg.id}-${opt}`}
+                          onPress={() => handleOptionPress(opt)}
+                          style={[
+                            styles.optionChip,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
+                        >
+                          <Text style={[styles.optionChipText, { color: colors.primary }]}>{opt}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+
+                  {isAsst && msg.id !== 'init-local' && msg.id !== 'init-offline' && msg.id !== 'init-1' && (
                     <Pressable
                       onPress={() => setReportingMsg(msg)}
                       style={styles.flagBtn}
                       hitSlop={8}
                     >
-                      <Ionicons name="flag-outline" size={11} color={colors.textMuted} />
-                      <Text style={[styles.flagBtnText, { color: colors.textMuted }]}>Yanıtı Bildir</Text>
+                      <Ionicons name="flag-outline" size={12} color={colors.textMuted} />
+                      <Text style={[styles.flagBtnText, { color: colors.textMuted }]}>Yanıtı bildir</Text>
                     </Pressable>
                   )}
                 </View>
+              );
+            })
+          )}
+
+          {isSending && (
+            <View style={[styles.messageWrapper, styles.assistantWrapper]}>
+              <View
+                style={[
+                  styles.messageBubble,
+                  { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
+                ]}
+              >
+                <ActivityIndicator size="small" color={colors.primary} />
               </View>
-            );
-          })
-        )}
-
-        {isSending && (
-          <View style={[styles.messageWrapper, styles.assistantWrapper]}>
-            <View style={[styles.msgAvatar, { backgroundColor: Colors.floPinkLight }]}>
-              <Ionicons name="flower-outline" size={14} color={Colors.floPink} />
             </View>
-            <View
-              style={[
-                styles.messageBubble,
-                styles.asstBubble,
-                { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border },
-              ]}
-            >
-              <ActivityIndicator size="small" color={Colors.floPink} />
-            </View>
-          </View>
-        )}
-        <View style={{ height: 40 }} />
-      </ScrollView>
+          )}
+          <View style={{ height: 24 }} />
+        </ScrollView>
 
-      {/* Input Bar */}
-      <View
-        style={[
-          styles.inputContainer,
-          {
-            backgroundColor: isDark ? colors.card : '#FFFFFF',
-            borderTopColor: colors.border,
-            paddingBottom: keyboardOverlap > 0 ? 12 : Math.max(insets.bottom, 12),
-            marginBottom: keyboardOverlap,
-          },
-        ]}
-      >
-        <TextInput
+        {/* Unobstructed Input Bar */}
+        <View
           style={[
-            styles.chatInput,
+            styles.inputContainer,
             {
-              backgroundColor: isDark ? '#2D2030' : '#F9F7F8',
-              color: colors.text,
-              borderColor: colors.border,
+              backgroundColor: colors.cardElevated,
+              borderTopColor: colors.border,
+              paddingBottom: keyboardOverlap > 0 ? 10 : Math.max(insets.bottom, 12),
+              marginBottom: keyboardOverlap,
             },
           ]}
-          placeholder="Asistana bir soru sorun..."
-          placeholderTextColor={colors.textMuted}
-          value={inputText}
-          onChangeText={setInputText}
-          onSubmitEditing={() => sendMessage(inputText)}
-          onFocus={() => setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 120)}
-          returnKeyType="send"
-        />
-        <Pressable
-          style={[
-            styles.sendBtn,
-            {
-              backgroundColor: inputText.trim() ? Colors.floPink : colors.border,
-            },
-          ]}
-          onPress={() => sendMessage(inputText)}
-          disabled={!inputText.trim() || isSending}
         >
-          <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
-        </Pressable>
-      </View>
+          <TextInput
+            style={[
+              styles.chatInput,
+              { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.border },
+            ]}
+            placeholder="Bir soru veya belirti yaz..."
+            placeholderTextColor={colors.textMuted}
+            value={inputText}
+            onChangeText={setInputText}
+            onSubmitEditing={() => sendMessage(inputText)}
+            onFocus={() => setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 140)}
+            returnKeyType="send"
+          />
+          <Pressable
+            style={[
+              styles.sendBtn,
+              { backgroundColor: inputText.trim() ? colors.primary : colors.border },
+            ]}
+            onPress={() => sendMessage(inputText)}
+            disabled={!inputText.trim() || isSending}
+          >
+            <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
 
-      {/* AI Report Modal */}
-      <Modal
-        visible={!!reportingMsg}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setReportingMsg(null)}
+      {/* Smooth Bottom Sheet Report Modal */}
+      <SmoothModalSheet
+        visible={Boolean(reportingMsg)}
+        onClose={() => setReportingMsg(null)}
+        title="Yanıtı bildir"
+        subtitle="Bu yanıtı neden bildirmek istiyorsun?"
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalIconBox, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="flag" size={18} color={Colors.floPink} />
-              </View>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Yapay Zekâ Yanıtını Bildir</Text>
-            </View>
-            <Text style={[styles.modalDesc, { color: colors.textMuted }]}>
-              Bu yanıt neden uygunsuz veya yanıltıcı? Lütfen gerekçeyi seçin:
-            </Text>
-            {[
-              'Hatalı veya Yanıltıcı Tıbbi Bilgi',
-              'Güvensiz Sağlık Önerisi',
-              'Uygunsuz Dil veya İfade',
-              'Alakasız / Anlamsız Yanıt',
-            ].map((r) => (
+        <View style={{ gap: 8 }}>
+          {[
+            'Hatalı veya yanıltıcı sağlık bilgisi',
+            'Güvensiz öneri',
+            'Uygunsuz dil veya ifade',
+            'Konuyla ilgisiz yanıt',
+          ].map((r) => {
+            const active = reportReason === r;
+            return (
               <Pressable
                 key={r}
+                onPress={() => setReportReason(r)}
                 style={[
-                  styles.reasonOption,
+                  styles.reasonRow,
                   {
-                    backgroundColor: reportReason === r ? Colors.floPink + '15' : isDark ? colors.background : '#F9FAFB',
-                    borderColor: reportReason === r ? Colors.floPink : colors.border,
+                    backgroundColor: active ? colors.accentLight : colors.card,
+                    borderColor: active ? colors.primary : colors.border,
                   },
                 ]}
-                onPress={() => setReportReason(r)}
               >
                 <Ionicons
-                  name={reportReason === r ? 'radio-button-on' : 'radio-button-off'}
+                  name={active ? 'radio-button-on' : 'radio-button-off'}
                   size={18}
-                  color={reportReason === r ? Colors.floPink : colors.textMuted}
+                  color={active ? colors.primary : colors.textMuted}
                 />
-                <Text
-                  style={[
-                    styles.reasonText,
-                    { color: colors.text, fontWeight: reportReason === r ? '700' : '500' },
-                  ]}
-                >
-                  {r}
-                </Text>
+                <Text style={[styles.reasonText, { color: colors.text }]}>{r}</Text>
               </Pressable>
-            ))}
-            <View style={styles.modalBtnRow}>
-              <Pressable
-                style={[styles.modalCancelBtn, { borderColor: colors.border }]}
-                onPress={() => setReportingMsg(null)}
-              >
-                <Text style={[styles.modalCancelText, { color: colors.textMuted }]}>İptal</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalSubmitBtn, { backgroundColor: Colors.floPink }]}
-                onPress={submitReport}
-                disabled={isSubmittingReport}
-              >
-                {isSubmittingReport ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Bildir</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
+            );
+          })}
+          <SpringButton
+            title={isSubmittingReport ? 'Gönderiliyor...' : 'Bildirimi gönder'}
+            onPress={submitReport}
+            loading={isSubmittingReport}
+            style={{ marginTop: 8 }}
+          />
         </View>
-      </Modal>
+      </SmoothModalSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.06)' },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  assistantAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 17, fontWeight: '800' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.floTeal },
-  headerSubtitle: { fontSize: 12 },
-  actionPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
-  actionPillText: { fontSize: 12, fontWeight: '700' },
-  chatScroll: { paddingHorizontal: 16, paddingTop: 16 },
-  phaseCard: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 20,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
-      android: { elevation: 2 },
-    }),
-  },
-  phaseCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  phaseTag: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
-  phaseTagText: { fontSize: 11, fontWeight: '700', color: Colors.floPink },
-  phaseNameBadge: { fontSize: 12, fontWeight: '800' },
-  phaseHeadline: { fontSize: 16, fontWeight: '800', lineHeight: 22, marginBottom: 4 },
-  phaseDesc: { fontSize: 13, lineHeight: 18 },
-  loadingBox: { paddingVertical: 40, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontSize: 13, marginTop: 8 },
-  retryBtn: { marginTop: 16, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
-  messageWrapper: { flexDirection: 'row', marginBottom: 16, alignItems: 'flex-end', gap: 8 },
-  assistantWrapper: { justifyContent: 'flex-start' },
-  userWrapper: { justifyContent: 'flex-end' },
-  msgAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  messageBubble: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20 },
-  asstBubble: { borderWidth: 1, borderBottomLeftRadius: 4 },
-  userBubble: { borderBottomRightRadius: 4 },
-  messageText: { fontSize: 14, lineHeight: 20 },
-  optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  optChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
-  optChipText: { fontSize: 12, fontWeight: '600', color: Colors.floPink },
-  inputContainer: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: 1,
+    paddingBottom: 10,
     gap: 8,
   },
-  chatInput: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    fontSize: 14,
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flagBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  flagBtnText: {
-    fontSize: 11,
-  },
-  consentCard: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 20,
-  },
-  consentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  consentIconCircle: {
+  avatarRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  headerTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  headerSubtitle: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
+  iconPill: {
     width: 36,
     height: 36,
     borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  consentTitle: {
+  symptomPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  symptomPillText: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  chatScroll: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18 },
+  phaseCard: { borderRadius: 20, borderWidth: 1, padding: 16, marginBottom: 14 },
+  phaseKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  phaseHeadline: { fontFamily: Fonts.serifSemiBold, fontSize: 19, marginBottom: 5 },
+  phaseDesc: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
+  consentCard: { borderRadius: 20, borderWidth: 1, padding: 16, marginBottom: 14, gap: 12 },
+  consentHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  consentIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  consentTitle: { fontFamily: Fonts.sansBold, fontSize: 14.5 },
+  consentSub: { fontFamily: Fonts.sansRegular, fontSize: 12 },
+  consentBody: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
+  loadingBox: { alignItems: 'center', paddingVertical: 32, gap: 10 },
+  loadingText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
+  messageWrapper: { flexDirection: 'row', marginBottom: 8 },
+  assistantWrapper: { justifyContent: 'flex-start' },
+  userWrapper: { justifyContent: 'flex-end' },
+  messageBubble: {
+    maxWidth: '86%',
+    borderRadius: 18,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+  },
+  messageText: { fontFamily: Fonts.sansRegular, fontSize: 14.5, lineHeight: 21 },
+  optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  optionChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  optionChipText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
+  flagBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 12, marginLeft: 4 },
+  flagBtnText: { fontFamily: Fonts.sansMedium, fontSize: 11.5 },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  chatInput: {
+    flex: 1,
+    minHeight: 46,
+    maxHeight: 110,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    fontFamily: Fonts.sansRegular,
     fontSize: 14.5,
-    fontWeight: '800',
   },
-  consentSub: {
-    fontSize: 11.5,
-  },
-  consentBody: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  consentBtn: {
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  consentBtnText: {
-    color: '#FFF',
-    fontWeight: '700',
-    fontSize: 13.5,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 20,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  modalIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  sendBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  modalDesc: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  reasonOption: {
+  reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  reasonText: {
-    fontSize: 13,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
+    padding: 13,
     borderRadius: 14,
     borderWidth: 1,
-    alignItems: 'center',
   },
-  modalCancelText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-  modalSubmitBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  modalSubmitText: {
-    color: '#FFF',
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
+  reasonText: { fontFamily: Fonts.sansMedium, fontSize: 14, flex: 1 },
 });

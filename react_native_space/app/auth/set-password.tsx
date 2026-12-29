@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { getPostAuthRoute } from '@/src/utils/routing';
+import { EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton } from '@/src/components/MotionKit';
 
 export default function SetPasswordScreen() {
   const { user, refreshUser, updateUser, logout } = useAuth();
@@ -50,7 +53,6 @@ export default function SetPasswordScreen() {
         body: JSON.stringify({ password }),
       });
 
-      // Update in local auth context state
       updateUser({ hasPassword: true });
       await refreshUser().catch(() => {});
 
@@ -65,184 +67,155 @@ export default function SetPasswordScreen() {
 
   const handleLogout = async () => {
     Alert.alert(
-      isEn ? 'Log out' : 'Çıkış Yap',
+      isEn ? 'Log out' : 'Çıkış yap',
       isEn ? 'Are you sure you want to log out and switch account?' : 'Farklı bir hesapla giriş yapmak için çıkış yapmak istiyor musunuz?',
       [
         { text: isEn ? 'Cancel' : 'Vazgeç', style: 'cancel' },
         {
-          text: isEn ? 'Log out' : 'Çıkış Yap',
+          text: isEn ? 'Log out' : 'Çıkış yap',
           style: 'destructive',
           onPress: async () => {
             await logout();
             router.replace('/auth/login');
           },
         },
-      ]
+      ],
     );
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <EditorialScreen
+      kicker={isEn ? 'Account security' : 'Hesap güvenliği'}
+      title={isEn ? 'Create your password' : 'Hesap şifrenizi belirleyin'}
+      hideBack
+      keyboardAware
     >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <BrandLogo size="md" style={{ marginBottom: 16 }} />
-          <View style={styles.badge}>
-            <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
-            <Text style={[styles.badgeText, { color: colors.primary }]}>
-              {isEn ? 'Account Security' : 'Hesap Güvenliği'}
-            </Text>
-          </View>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {isEn ? 'Create Your Password' : 'Hesap Şifrenizi Belirleyin'}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            {isEn
-              ? 'To safely sign in to Pusena from all devices and manage your account, please set a password with at least 6 characters.'
-              : 'Pusena hesabınıza dilediğiniz zaman tüm cihazlardan e-posta ve şifrenizle giriş yapabilmeniz için lütfen en az 6 karakterli bir şifre belirleyin.'}
-          </Text>
-        </View>
+      <RevealView delay={25} style={styles.logoWrap}>
+        <BrandLogo size="md" />
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {isEn
+            ? 'To safely sign in to Pusena from any device, set a password with at least 6 characters.'
+            : 'Pusena hesabınıza tüm cihazlardan güvenle giriş yapabilmek için en az 6 karakterli bir şifre belirleyin.'}
+        </Text>
+      </RevealView>
 
-        {error ? (
-          <View style={[styles.errorContainer, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}>
-            <Ionicons name="alert-circle" size={18} color="#DC2626" style={{ marginRight: 8 }} />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.form}>
-          <View>
-            <Text style={[styles.label, { color: colors.text }]}>
-              {isEn ? 'New Password' : 'Yeni Şifreniz'}
-            </Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-              <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder={isEn ? 'At least 6 characters' : 'En az 6 karakter'}
-                placeholderTextColor={colors.textMuted}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-              />
-              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-              </Pressable>
+      <RevealView delay={60}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {error ? (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle-outline" size={18} color="#B93B3B" />
+              <Text style={styles.errorText}>{error}</Text>
             </View>
-          </View>
+          ) : null}
 
-          <View>
-            <Text style={[styles.label, { color: colors.text }]}>
-              {isEn ? 'Confirm Password' : 'Şifrenizi Doğrulayın'}
-            </Text>
-            <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-              <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                placeholder={isEn ? 'Re-enter your password' : 'Şifrenizi tekrar girin'}
-                placeholderTextColor={colors.textMuted}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!showConfirmPassword}
-                autoCapitalize="none"
-              />
-              <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)} hitSlop={10}>
-                <Ionicons name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-              </Pressable>
-            </View>
-          </View>
-
-          <Pressable
-            style={[styles.button, { backgroundColor: colors.primary }]}
-            onPress={handleSetPassword}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#FFF" />
-            ) : (
-              <View style={styles.btnRow}>
-                <Text style={styles.buttonText}>
-                  {isEn ? 'Save Password & Continue' : 'Şifremi Kaydet ve Devam Et'}
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color="#FFF" style={{ marginLeft: 8 }} />
+          <View style={styles.form}>
+            <View>
+              <Text style={[styles.label, { color: colors.text }]}>
+                {isEn ? 'New password' : 'Yeni şifreniz'}
+              </Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="lock-closed-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder={isEn ? 'At least 6 characters' : 'En az 6 karakter'}
+                  placeholderTextColor={colors.textMuted}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.textMuted} />
+                </Pressable>
               </View>
-            )}
-          </Pressable>
+            </View>
 
-          <Pressable style={styles.logoutBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={16} color={colors.textMuted} style={{ marginRight: 6 }} />
-            <Text style={[styles.logoutText, { color: colors.textMuted }]}>
-              {isEn ? 'Log in with a different account' : 'Farklı bir hesapla giriş yap'}
-            </Text>
-          </Pressable>
+            <View>
+              <Text style={[styles.label, { color: colors.text }]}>
+                {isEn ? 'Confirm password' : 'Şifrenizi doğrulayın'}
+              </Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="lock-closed-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  placeholder={isEn ? 'Re-enter your password' : 'Şifrenizi tekrar girin'}
+                  placeholderTextColor={colors.textMuted}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry={!showConfirmPassword}
+                  autoCapitalize="none"
+                />
+                <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)} hitSlop={10}>
+                  <Ionicons name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={colors.textMuted} />
+                </Pressable>
+              </View>
+            </View>
+
+            <SpringButton
+              title={isEn ? 'Save password' : 'Şifremi kaydet ve devam et'}
+              icon="checkmark-circle-outline"
+              onPress={handleSetPassword}
+              loading={isLoading}
+              disabled={isLoading}
+            />
+
+            <Pressable style={styles.logoutBtn} onPress={handleLogout}>
+              <Ionicons name="log-out-outline" size={16} color={colors.textMuted} />
+              <Text style={[styles.logoutText, { color: colors.textMuted }]}>
+                {isEn ? 'Log in with a different account' : 'Farklı bir hesapla giriş yap'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </RevealView>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingVertical: 48 },
-  header: { alignItems: 'center', marginBottom: 28 },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#F3E8FF',
-    marginBottom: 12,
+  logoWrap: { alignItems: 'center', marginVertical: 14, gap: 14 },
+  subtitle: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: 'center',
+    paddingHorizontal: 10,
   },
-  badgeText: { fontSize: 13, fontWeight: '700' },
-  title: { fontSize: 24, fontWeight: '800', textAlign: 'center', marginBottom: 10 },
-  subtitle: { fontSize: 14, lineHeight: 21, textAlign: 'center', paddingHorizontal: 16 },
+  card: {
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+  },
   errorContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    gap: 8,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+    backgroundColor: 'rgba(185,59,59,0.1)',
   },
-  errorText: { color: '#B91C1C', fontSize: 14, flex: 1, fontWeight: '500' },
-  form: { gap: 16 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
+  errorText: { fontFamily: Fonts.sansMedium, color: '#B93B3B', fontSize: 13, flex: 1 },
+  form: { gap: 14 },
+  label: { fontFamily: Fonts.sansSemiBold, fontSize: 13, marginBottom: 6 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    height: 50,
   },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16 },
-  button: {
-    height: 52,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
-  },
-  btnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  inputIcon: { marginRight: 10 },
+  input: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14.5 },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    marginTop: 8,
+    gap: 6,
+    paddingVertical: 10,
+    marginTop: 4,
   },
-  logoutText: { fontSize: 14, fontWeight: '500' },
+  logoutText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
 });

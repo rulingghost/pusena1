@@ -1,93 +1,154 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  Alert,
-  Platform,
   ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSymptomsControllerGetTypes, useSymptomsControllerCreate } from '@/src/api/generated/api';
+import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import {
+  usePeriodControllerGet,
+  useSymptomsControllerCreate,
+  useSymptomsControllerGet,
+  useSymptomsControllerGetTypes,
+} from '@/src/api/generated/api';
 import { getSymptomInsights } from '@/src/utils/symptomInsights';
 import { localDateKey } from '@/src/utils/dateOnly';
-
+import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
+import { EditorialScreen } from '@/src/components/ScreenShell';
+import { AnimatedWaterGlass } from '@/src/components/AnimatedVisuals';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
-interface SymptomChipMeta {
-  icon: string;
-  bgColor?: string;
-  iconColor?: string;
+interface DailyMetrics {
+  waterLiters: number;
+  weightKg: string;
+  bbtTemp: string;
+  note: string;
 }
+
+const METRICS_FEATURE = 'daily_metrics_by_date';
 
 export default function SymptomsScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const male = isMaleUser(user);
 
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const dateStr = localDateKey(currentDate);
+
+  const { data: periodData } = usePeriodControllerGet({
+    query: { enabled: !male, retry: false },
+  });
   const { data: typesData, isLoading } = useSymptomsControllerGetTypes({
     query: { enabled: !male },
   });
+  const { data: existingSymptoms } = useSymptomsControllerGet(
+    { date: dateStr },
+    { query: { enabled: !male, retry: false } },
+  );
   const createMutation = useSymptomsControllerCreate();
 
   useEffect(() => {
     if (male) {
-      Alert.alert('Erişim Kısıtlandı', 'Belirti kaydı erkek kullanıcılar için geçerli değildir.');
+      Alert.alert('Erişim kısıtlandı', 'Belirti kaydı erkek kullanıcılar için geçerli değildir.');
       router.replace('/tabs/home');
     }
   }, [male, router]);
 
-  const [currentDate, setCurrentDate] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChips, setSelectedChips] = useState<Set<string>>(new Set());
   const [waterLiters, setWaterLiters] = useState<number>(0);
-  const [weightKg, setWeightKg] = useState<string>('60');
+  const [weightKg, setWeightKg] = useState<string>('60.0');
   const [bbtTemp, setBbtTemp] = useState<string>('36.5');
   const [dailyNote, setDailyNote] = useState<string>('');
 
-  // Icon mapping for symptom types (all start empty/outline by default)
-  const getChipMeta = (name: string, category: string): SymptomChipMeta => {
-    const n = name.toLowerCase();
-    if (n.includes('yapmadım') || n.includes('akıntı yok')) return { icon: 'close-circle-outline', iconColor: '#9CA3AF' };
-    if (n.includes('pozitif')) return { icon: 'checkmark-circle-outline', iconColor: Colors.floTeal };
-    if (n.includes('negatif')) return { icon: 'remove-circle-outline', iconColor: '#EF4444' };
-    if (n.includes('korunmalı')) return { icon: 'lock-closed-outline', iconColor: Colors.floPink };
-    if (n.includes('korunmasız')) return { icon: 'lock-open-outline', iconColor: '#F97316' };
-    if (n.includes('oral') || n.includes('dudak')) return { icon: 'heart-outline', iconColor: Colors.floPink };
-    if (n.includes('mastürbasyon') || n.includes('dokunma')) return { icon: 'hand-left-outline', iconColor: Colors.floPurple };
-    if (n.includes('oyuncak')) return { icon: 'sparkles-outline', iconColor: Colors.floPurple };
-    if (n.includes('orgazm')) return { icon: 'flame-outline', iconColor: '#E11D48' };
-    if (n.includes('yüksek cinsel') || n.includes('yüksek')) return { icon: 'heart-circle-outline', iconColor: Colors.floPink };
-    if (n.includes('sakin')) return { icon: 'happy-outline', iconColor: '#F59E0B' };
-    if (n.includes('mutlu')) return { icon: 'happy-outline', iconColor: '#10B981' };
-    if (n.includes('enerji')) return { icon: 'flash-outline', iconColor: '#F59E0B' };
-    if (n.includes('cıvıl')) return { icon: 'sunny-outline', iconColor: '#EC4899' };
-    if (n.includes('kramp') || n.includes('ağrı')) return { icon: 'ellipse-outline', iconColor: '#EF4444' };
-    if (n.includes('göğüs')) return { icon: 'ellipse-outline', iconColor: Colors.floPink };
-    if (n.includes('baş ağrısı')) return { icon: 'headset-outline', iconColor: '#8B5CF6' };
-    if (n.includes('kaygan') || n.includes('sulu') || n.includes('yumurta')) return { icon: 'water-outline', iconColor: '#3B82F6' };
-    if (n.includes('yoga') || n.includes('yürüyüş') || n.includes('koşu')) return { icon: 'fitness-outline', iconColor: '#10B981' };
-    if (n.includes('stres') || n.includes('endişe')) return { icon: 'sad-outline', iconColor: '#6B7280' };
-    if (n.includes('meditasyon') || n.includes('nefes')) return { icon: 'leaf-outline', iconColor: '#10B981' };
-    if (n.includes('kegel')) return { icon: 'body-outline', iconColor: Colors.floPurple };
-    if (n.includes('ilaç')) return { icon: 'medical-outline', iconColor: '#06B6D4' };
-    return { icon: 'ellipse-outline', iconColor: Colors.floPink };
+  // Compute REAL dynamic cycle day for the selected date
+  const cycleDayLabel = useMemo(() => {
+    const cur = (periodData as any)?.currentCycle;
+    const baseDay = Number(cur?.currentCycleDay ?? 0);
+    if (!baseDay || Number.isNaN(baseDay)) return 'Döngü günü';
+    const todayMid = new Date();
+    todayMid.setHours(0, 0, 0, 0);
+    const selMid = new Date(currentDate);
+    selMid.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((selMid.getTime() - todayMid.getTime()) / 86400000);
+    const cycleLen = Number(cur?.cycleLength ?? (periodData as any)?.averageCycleLength ?? 28);
+    const rawDay = baseDay + diffDays;
+    if (rawDay >= 1 && rawDay <= cycleLen) return `Döngü günü: ${rawDay}`;
+    return rawDay > cycleLen
+      ? `Döngü günü: ${((rawDay - 1) % cycleLen) + 1} (tahmini)`
+      : 'Önceki döngü';
+  }, [periodData, currentDate]);
+
+  // Hydrate server symptoms for the selected date
+  useEffect(() => {
+    const list = (existingSymptoms as any)?.symptoms;
+    if (Array.isArray(list)) {
+      setSelectedChips(new Set(list.map((s: any) => s?.type).filter(Boolean)));
+      const noteFound = list.find((s: any) => s?.notes)?.notes;
+      if (typeof noteFound === 'string') setDailyNote(noteFound);
+    } else {
+      setSelectedChips(new Set());
+    }
+  }, [existingSymptoms, dateStr]);
+
+  // Hydrate local water / weight / BBT metrics per user per date
+  useEffect(() => {
+    let active = true;
+    getWellnessData<Record<string, DailyMetrics>>(METRICS_FEATURE, user?.id, {}).then((map) => {
+      if (!active) return;
+      const entry = map?.[dateStr];
+      if (entry) {
+        setWaterLiters(Number(entry.waterLiters) || 0);
+        setWeightKg(entry.weightKg || '60.0');
+        setBbtTemp(entry.bbtTemp || '36.5');
+        if (entry.note && !dailyNote) setDailyNote(entry.note);
+      } else {
+        setWaterLiters(0);
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateStr, user?.id]);
+
+  const getChipMeta = (name: string) => {
+    const n = name.toLocaleLowerCase('tr-TR');
+    if (n.includes('yapmadım') || n.includes('akıntı yok')) return { icon: 'close-circle-outline' as const, color: colors.textMuted };
+    if (n.includes('pozitif')) return { icon: 'checkmark-circle-outline' as const, color: colors.floTeal };
+    if (n.includes('negatif')) return { icon: 'remove-circle-outline' as const, color: '#B94A48' };
+    if (n.includes('korunmalı')) return { icon: 'lock-closed-outline' as const, color: colors.primary };
+    if (n.includes('korunmasız')) return { icon: 'lock-open-outline' as const, color: '#C27438' };
+    if (n.includes('sakin') || n.includes('mutlu')) return { icon: 'happy-outline' as const, color: colors.floTeal };
+    if (n.includes('enerji') || n.includes('cıvıl')) return { icon: 'sunny-outline' as const, color: '#C4843D' };
+    if (n.includes('kramp') || n.includes('ağrı')) return { icon: 'alert-circle-outline' as const, color: colors.primaryDark };
+    if (n.includes('baş ağrısı')) return { icon: 'fitness-outline' as const, color: '#7D6A58' };
+    if (n.includes('kaygan') || n.includes('sulu') || n.includes('yumurta')) return { icon: 'water-outline' as const, color: '#4B8296' };
+    if (n.includes('yoga') || n.includes('yürüyüş') || n.includes('koşu')) return { icon: 'walk-outline' as const, color: colors.floTeal };
+    if (n.includes('stres') || n.includes('endişe')) return { icon: 'cloud-outline' as const, color: colors.textSecondary };
+    if (n.includes('meditasyon') || n.includes('nefes')) return { icon: 'leaf-outline' as const, color: colors.floTeal };
+    if (n.includes('ilaç')) return { icon: 'medkit-outline' as const, color: '#4B8296' };
+    return { icon: 'ellipse-outline' as const, color: colors.primary };
   };
 
   const toggleChip = (name: string) => {
-    setSelectedChips(prev => {
+    triggerHaptic('selection');
+    setSelectedChips((prev) => {
       const next = new Set(prev);
       if (next.has(name)) next.delete(name);
       else next.add(name);
@@ -96,14 +157,31 @@ export default function SymptomsScreen() {
   };
 
   const adjustDate = (days: number) => {
+    triggerHaptic('selection');
     const next = new Date(currentDate);
     next.setDate(next.getDate() + days);
     setCurrentDate(next);
   };
 
+  const persistMetrics = async () => {
+    const existingMap = await getWellnessData<Record<string, DailyMetrics>>(METRICS_FEATURE, user?.id, {});
+    const updatedMap = {
+      ...(existingMap || {}),
+      [dateStr]: { waterLiters, weightKg, bbtTemp, note: dailyNote },
+    };
+    await setWellnessData(METRICS_FEATURE, updatedMap, user?.id);
+
+    // Sync latest BBT reading into bbt_records so BBT Chart stays in sync
+    const parsedTemp = parseFloat(bbtTemp);
+    if (!Number.isNaN(parsedTemp) && parsedTemp >= 35 && parsedTemp <= 40) {
+      const bbtList = (await getWellnessData<Array<{ date: string; temp: number }>>('bbt_records', user?.id, [])) || [];
+      const filtered = bbtList.filter((r) => r.date !== dateStr);
+      await setWellnessData('bbt_records', [...filtered, { date: dateStr, temp: parsedTemp }].sort((a, b) => a.date.localeCompare(b.date)), user?.id);
+    }
+  };
+
   const handleSave = () => {
-    const dateStr = localDateKey(currentDate);
-    const symptoms = Array.from(selectedChips).map(type => ({
+    const symptoms = Array.from(selectedChips).map((type) => ({
       type,
       severity: 1,
       notes: dailyNote || undefined,
@@ -112,21 +190,21 @@ export default function SymptomsScreen() {
     createMutation.mutate(
       { data: { date: dateStr, symptoms } },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
+          await persistMetrics();
           queryClient.invalidateQueries({ queryKey: ['/api/symptoms'] });
           queryClient.invalidateQueries({ queryKey: ['/api/period/calendar'] });
           queryClient.invalidateQueries({ queryKey: ['/api/period/history'] });
-          Alert.alert('Başarılı ✨', 'Günlük kayıt ve semptomlarınız kaydedildi.');
+          triggerHaptic('success');
+          Alert.alert('Kaydedildi', 'Günlük ölçümleriniz ve belirtileriniz güncellendi.');
           router.back();
         },
-        onError: () => Alert.alert('Hata', 'Kayıt yapılırken bir hata oluştu.'),
-      }
+        onError: () => Alert.alert('Hata', 'Kayıt yapılırken bir sorun oluştu.'),
+      },
     );
   };
 
-  const isToday =
-    currentDate.toDateString() === new Date().toDateString();
-
+  const isToday = currentDate.toDateString() === new Date().toDateString();
   const formattedDate = isToday
     ? 'Bugün'
     : currentDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
@@ -135,43 +213,62 @@ export default function SymptomsScreen() {
   const insights = getSymptomInsights(Array.from(selectedChips));
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Top Bar */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.closeBtn}>
-          <Ionicons name="close" size={24} color={colors.text} />
-        </Pressable>
-
-        <View style={styles.dateNavigator}>
-          <Pressable hitSlop={10} onPress={() => adjustDate(-1)}>
-            <Ionicons name="chevron-back" size={20} color={colors.text} />
+    <EditorialScreen
+      kicker={cycleDayLabel}
+      title={formattedDate}
+      subtitle="Ruh hali, fiziksel belirtiler, su ve ısı kaydı"
+      keyboardAware
+      rightAction={
+        <View style={styles.navArrows}>
+          <Pressable
+            onPress={() => adjustDate(-1)}
+            style={[styles.arrowBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            hitSlop={6}
+          >
+            <Ionicons name="chevron-back" size={18} color={colors.text} />
           </Pressable>
-          <View style={{ alignItems: 'center' }}>
-            <Text style={[styles.dateTitle, { color: colors.text }]}>{formattedDate}</Text>
-            <Text style={[styles.cycleDaySub, { color: colors.textMuted }]}>
-              Döngü günü: 8
-            </Text>
-          </View>
-          <Pressable hitSlop={10} onPress={() => adjustDate(1)}>
-            <Ionicons name="chevron-forward" size={20} color={colors.text} />
+          <Pressable
+            onPress={() => adjustDate(1)}
+            style={[styles.arrowBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            hitSlop={6}
+          >
+            <Ionicons name="chevron-forward" size={18} color={colors.text} />
           </Pressable>
         </View>
-
-        <View style={{ width: 36 }} />
-      </View>
-
-      {/* Search Input */}
-      <View style={[styles.searchBox, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
+      }
+      footer={
+        <View
+          style={[
+            styles.saveFooter,
+            {
+              backgroundColor: colors.cardElevated,
+              borderTopColor: colors.border,
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
+          ]}
+        >
+          <SpringButton
+            title={createMutation.isPending ? 'Kaydediliyor...' : `Kaydet (${selectedChips.size} belirti)`}
+            icon="checkmark-circle-outline"
+            onPress={handleSave}
+            loading={createMutation.isPending}
+            disabled={createMutation.isPending}
+          />
+        </View>
+      }
+    >
+      {/* Search Box */}
+      <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
         <TextInput
           style={[styles.searchInput, { color: colors.text }]}
-          placeholder="Semptom, ruh hali veya aktivite ara..."
+          placeholder="Semptom, ruh hali veya aktivite ara"
           placeholderTextColor={colors.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
         {searchQuery.length > 0 && (
-          <Pressable onPress={() => setSearchQuery('')}>
+          <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
             <Ionicons name="close-circle" size={18} color={colors.textMuted} />
           </Pressable>
         )}
@@ -179,134 +276,152 @@ export default function SymptomsScreen() {
 
       {/* Selected Chips Quick Bar */}
       {selectedChips.size > 0 && (
-        <View style={styles.selectedBanner}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectedScroll}>
-            {Array.from(selectedChips).map(name => (
-              <Pressable
-                key={name}
-                style={[styles.selectedPill, { backgroundColor: Colors.floPink }]}
-                onPress={() => toggleChip(name)}
-              >
-                <Text style={styles.selectedPillText}>{name}</Text>
-                <Ionicons name="close" size={14} color="#FFFFFF" />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectedScroll}>
+          {Array.from(selectedChips).map((name) => (
+            <Pressable
+              key={name}
+              style={[styles.selectedPill, { backgroundColor: colors.primary }]}
+              onPress={() => toggleChip(name)}
+            >
+              <Text style={styles.selectedPillText}>{name}</Text>
+              <Ionicons name="close" size={13} color="#FFFFFF" />
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
 
+      {/* Contextual Insights */}
       {insights.length > 0 && (
-        <View style={{ paddingHorizontal: 20, marginBottom: 8, gap: 8 }}>
+        <View style={styles.insightStack}>
           {insights.map((ins, i) => (
-            <View key={i} style={[styles.insightCard, { backgroundColor: Colors.floTeal + '12', borderColor: Colors.floTeal + '25' }]}>
-              <Text style={[styles.insightCardTitle, { color: Colors.floTeal }]}>💡 {ins.title} — Neden oluyor?</Text>
-              <Text style={[styles.insightCardBody, { color: colors.textSecondary }]}>{ins.explanation}</Text>
-              {ins.tip ? <Text style={[styles.insightCardTip, { color: colors.textMuted }]}>Öneri: {ins.tip}</Text> : null}
+            <View
+              key={i}
+              style={[styles.insightCard, { backgroundColor: colors.floTealLight, borderColor: colors.floTeal + '40' }]}
+            >
+              <View style={styles.insightHead}>
+                <Ionicons name="leaf-outline" size={15} color={colors.floTeal} />
+                <Text style={[styles.insightTitle, { color: colors.floTeal }]}>{ins.title}</Text>
+              </View>
+              <Text style={[styles.insightBody, { color: colors.text }]}>{ins.explanation}</Text>
+              {ins.tip ? (
+                <Text style={[styles.insightTip, { color: colors.textSecondary }]}>Öneri: {ins.tip}</Text>
+              ) : null}
             </View>
           ))}
         </View>
       )}
 
-      {/* Categories & Chips Scroll */}
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Water, Weight & BBT Tracker Cards */}
-        <View style={[styles.metricsContainer, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
-          {/* Water Tracker */}
+      {/* Hydrated Metrics Card with Animated Water Glass */}
+      <RevealView delay={30}>
+        <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.metricRow}>
             <View style={styles.metricLeft}>
-              <View style={[styles.metricIconBox, { backgroundColor: '#E0F2FE' }]}>
-                <Ionicons name="water" size={20} color="#0284C7" />
-              </View>
+              <AnimatedWaterGlass liters={waterLiters} goal={2.25} size={46} />
               <View>
-                <Text style={[styles.metricTitle, { color: colors.text }]}>Su Tüketimi</Text>
+                <Text style={[styles.metricTitle, { color: colors.textSecondary }]}>Su tüketimi</Text>
                 <Text style={[styles.metricValue, { color: colors.text }]}>
                   {waterLiters.toFixed(2)} / 2.25 L
                 </Text>
               </View>
             </View>
-
             <View style={styles.stepperRow}>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                onPress={() => setWaterLiters(prev => Math.max(0, parseFloat((prev - 0.25).toFixed(2))))}
+                style={[styles.stepBtn, { backgroundColor: colors.inputBg }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setWaterLiters((prev) => Math.max(0, parseFloat((prev - 0.25).toFixed(2))));
+                }}
               >
                 <Ionicons name="remove" size={18} color={colors.text} />
               </Pressable>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: Colors.floPinkLight }]}
-                onPress={() => setWaterLiters(prev => parseFloat((prev + 0.25).toFixed(2)))}
+                style={[styles.stepBtn, { backgroundColor: colors.floTealLight }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setWaterLiters((prev) => parseFloat((prev + 0.25).toFixed(2)));
+                }}
               >
-                <Ionicons name="add" size={18} color={Colors.floPink} />
+                <Ionicons name="add" size={18} color={colors.floTeal} />
               </Pressable>
             </View>
           </View>
 
-          {/* Weight */}
-          <View style={[styles.metricRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' }]}>
+          <View style={[styles.metricRow, styles.metricDivider, { borderTopColor: colors.border }]}>
             <View style={styles.metricLeft}>
-              <View style={[styles.metricIconBox, { backgroundColor: Colors.floPurpleLight }]}>
-                <Ionicons name="speedometer-outline" size={20} color={Colors.floPurple} />
+              <View style={[styles.metricIconBox, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name="scale-outline" size={20} color={colors.primary} />
               </View>
               <View>
-                <Text style={[styles.metricTitle, { color: colors.text }]}>Ağırlık</Text>
+                <Text style={[styles.metricTitle, { color: colors.textSecondary }]}>Ağırlık</Text>
                 <Text style={[styles.metricValue, { color: colors.text }]}>{weightKg} kg</Text>
               </View>
             </View>
-
             <View style={styles.stepperRow}>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                onPress={() => setWeightKg(prev => (parseFloat(prev) - 0.5).toFixed(1))}
+                style={[styles.stepBtn, { backgroundColor: colors.inputBg }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setWeightKg((prev) => Math.max(30, parseFloat(prev) - 0.5).toFixed(1));
+                }}
               >
                 <Ionicons name="remove" size={18} color={colors.text} />
               </Pressable>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: Colors.floPurpleLight }]}
-                onPress={() => setWeightKg(prev => (parseFloat(prev) + 0.5).toFixed(1))}
+                style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setWeightKg((prev) => (parseFloat(prev) + 0.5).toFixed(1));
+                }}
               >
-                <Ionicons name="add" size={18} color={Colors.floPurple} />
+                <Ionicons name="add" size={18} color={colors.primary} />
               </Pressable>
             </View>
           </View>
 
-          {/* BBT Temp */}
-          <View style={[styles.metricRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' }]}>
+          <View style={[styles.metricRow, styles.metricDivider, { borderTopColor: colors.border }]}>
             <View style={styles.metricLeft}>
-              <View style={[styles.metricIconBox, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="thermometer-outline" size={20} color={Colors.floPink} />
+              <View style={[styles.metricIconBox, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name="thermometer-outline" size={20} color={colors.primaryDark} />
               </View>
               <View>
-                <Text style={[styles.metricTitle, { color: colors.text }]}>Bazal Vücut Sıcaklığı</Text>
+                <Text style={[styles.metricTitle, { color: colors.textSecondary }]}>Bazal vücut ısısı</Text>
                 <Text style={[styles.metricValue, { color: colors.text }]}>{bbtTemp} °C</Text>
               </View>
             </View>
-
             <View style={styles.stepperRow}>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#3D2032' : '#F3F4F6' }]}
-                onPress={() => setBbtTemp(prev => (parseFloat(prev) - 0.1).toFixed(1))}
+                style={[styles.stepBtn, { backgroundColor: colors.inputBg }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setBbtTemp((prev) => Math.max(35.0, parseFloat(prev) - 0.1).toFixed(1));
+                }}
               >
                 <Ionicons name="remove" size={18} color={colors.text} />
               </Pressable>
               <Pressable
-                style={[styles.stepBtn, { backgroundColor: Colors.floPinkLight }]}
-                onPress={() => setBbtTemp(prev => (parseFloat(prev) + 0.1).toFixed(1))}
+                style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setBbtTemp((prev) => Math.min(39.5, parseFloat(prev) + 0.1).toFixed(1));
+                }}
               >
-                <Ionicons name="add" size={18} color={Colors.floPink} />
+                <Ionicons name="add" size={18} color={colors.primaryDark} />
               </Pressable>
             </View>
           </View>
         </View>
+      </RevealView>
 
-        {/* Daily Note Card */}
-        <View style={[styles.notesCard, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border }]}>
+      {/* Daily Note */}
+      <RevealView delay={60}>
+        <View style={[styles.notesCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.notesHeader}>
-            <Ionicons name="document-text-outline" size={18} color={Colors.floPink} />
-            <Text style={[styles.notesTitle, { color: colors.text }]}>Günlük Notlar</Text>
+            <Ionicons name="document-text-outline" size={17} color={colors.primary} />
+            <Text style={[styles.notesTitle, { color: colors.text }]}>Günlük not</Text>
           </View>
           <TextInput
             style={[styles.noteInput, { color: colors.text }]}
-            placeholder="Bugün nasıl hissettiğinizi veya ek belirtileri yazın..."
+            placeholder="Bugün nasıl hissettiğinizi veya ek belirtileri yazın"
             placeholderTextColor={colors.textMuted}
             multiline
             numberOfLines={2}
@@ -314,59 +429,49 @@ export default function SymptomsScreen() {
             onChangeText={setDailyNote}
           />
         </View>
+      </RevealView>
 
-        {/* Category Sections with Chips */}
-        {isLoading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={Colors.floPink} />
-          </View>
-        ) : (
-          categories.map(cat => {
-            const filteredTypes = (cat.types || []).filter(t =>
-              searchQuery ? t.toLowerCase().includes(searchQuery.toLowerCase()) : true
-            );
-            if (filteredTypes.length === 0) return null;
+      {/* Symptom Categories */}
+      {isLoading ? (
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 32 }} />
+      ) : (
+        categories.map((cat, idx) => {
+          const filteredTypes = (cat.types || []).filter((t) =>
+            searchQuery ? t.toLocaleLowerCase('tr-TR').includes(searchQuery.toLocaleLowerCase('tr-TR')) : true,
+          );
+          if (filteredTypes.length === 0) return null;
 
-            return (
-              <View
-                key={cat.name}
-                style={[
-                  styles.categoryCard,
-                  { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: colors.border },
-                ]}
-              >
+          return (
+            <RevealView key={cat.name} delay={Math.min(70 + idx * 25, 220)}>
+              <View style={[styles.categoryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.categoryHeading, { color: colors.text }]}>{cat.name}</Text>
                 <View style={styles.chipsWrap}>
-                  {filteredTypes.map(type => {
+                  {filteredTypes.map((type) => {
                     const isSelected = selectedChips.has(type);
-                    const meta = getChipMeta(type, cat.name);
+                    const meta = getChipMeta(type);
                     return (
                       <Pressable
                         key={type}
                         style={[
                           styles.chipPill,
                           {
-                            backgroundColor: isSelected
-                              ? Colors.floPink
-                              : isDark
-                              ? '#2D2030'
-                              : '#F9F7F8',
-                            borderColor: isSelected ? Colors.floPink : 'transparent',
+                            backgroundColor: isSelected ? colors.primary : colors.inputBg,
+                            borderColor: isSelected ? colors.primaryDark : colors.border,
                           },
                         ]}
                         onPress={() => toggleChip(type)}
                       >
                         <Ionicons
-                          name={(isSelected ? 'checkmark-circle' : meta.icon) as any}
+                          name={isSelected ? 'checkmark-circle' : meta.icon}
                           size={16}
-                          color={isSelected ? '#FFFFFF' : meta.iconColor || Colors.floPink}
+                          color={isSelected ? '#FFFFFF' : meta.color}
                         />
                         <Text
                           style={[
                             styles.chipLabel,
                             {
                               color: isSelected ? '#FFFFFF' : colors.text,
-                              fontWeight: isSelected ? '700' : '500',
+                              fontFamily: isSelected ? Fonts.sansBold : Fonts.sansMedium,
                             },
                           ]}
                         >
@@ -377,145 +482,99 @@ export default function SymptomsScreen() {
                   })}
                 </View>
               </View>
-            );
-          })
-        )}
+            </RevealView>
+          );
+        })
+      )}
 
-        <View style={{ height: 120 }} />
-      </ScrollView>
-
-      {/* Floating Save Footer */}
-      <View
-        style={[
-          styles.saveFooter,
-          {
-            backgroundColor: colors.card,
-            borderTopColor: colors.border,
-            paddingBottom: Math.max(insets.bottom, 16),
-          },
-        ]}
-      >
-        <Pressable
-          style={[styles.saveButton, { backgroundColor: Colors.floPink }]}
-          onPress={handleSave}
-          disabled={createMutation.isPending}
-        >
-          <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-          <Text style={styles.saveButtonText}>
-            {createMutation.isPending ? 'Kaydediliyor...' : 'Kaydet'}
-          </Text>
-        </Pressable>
-      </View>
-    </View>
+      <View style={{ height: 96 }} />
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
+  navArrows: { flexDirection: 'row', gap: 6 },
+  arrowBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 10,
+    justifyContent: 'center',
   },
-  closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  dateNavigator: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  dateTitle: { fontSize: 17, fontWeight: '800' },
-  cycleDaySub: { fontSize: 12, marginTop: 1 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 20,
-    marginBottom: 12,
+    gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    height: 46,
     borderRadius: 16,
     borderWidth: 1,
-    gap: 8,
+    marginBottom: 10,
   },
-  searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  selectedBanner: { paddingHorizontal: 20, marginBottom: 12 },
-  selectedScroll: { gap: 8 },
+  searchInput: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 13.5, paddingVertical: 0 },
+  selectedScroll: { gap: 8, paddingBottom: 10 },
   selectedPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
   },
-  selectedPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  scrollContent: { paddingHorizontal: 20 },
-  metricsContainer: {
-    padding: 16,
-    borderRadius: 20,
+  selectedPillText: { fontFamily: Fonts.sansBold, color: '#FFFFFF', fontSize: 12 },
+  insightStack: { gap: 8, marginBottom: 12 },
+  insightCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
+  insightHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  insightTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  insightBody: { fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 18 },
+  insightTip: { fontFamily: Fonts.sansMedium, fontSize: 11.5, marginTop: 6 },
+  metricsCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 22,
     borderWidth: 1,
-    marginBottom: 16,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-      android: { elevation: 1 },
-    }),
+    marginBottom: 14,
   },
   metricRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
+  metricDivider: { borderTopWidth: 1 },
   metricLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  metricIconBox: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  metricTitle: { fontSize: 13, fontWeight: '600' },
-  metricValue: { fontSize: 15, fontWeight: '800', marginTop: 1 },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  notesCard: { padding: 14, borderRadius: 18, borderWidth: 1, marginBottom: 16 },
-  notesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  notesTitle: { fontSize: 14, fontWeight: '700' },
-  noteInput: { fontSize: 13, minHeight: 40, padding: 0 },
-  categoryCard: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 14,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-      android: { elevation: 1 },
-    }),
+  metricIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  categoryHeading: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
+  metricTitle: { fontFamily: Fonts.sansMedium, fontSize: 12 },
+  metricValue: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginTop: 1 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  notesCard: { padding: 15, borderRadius: 20, borderWidth: 1, marginBottom: 14 },
+  notesHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 8 },
+  notesTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 15.5 },
+  noteInput: { fontFamily: Fonts.sansRegular, fontSize: 13.5, minHeight: 44, padding: 0 },
+  categoryCard: { padding: 16, borderRadius: 20, borderWidth: 1, marginBottom: 12 },
+  categoryHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5, marginBottom: 10 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chipPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
   },
   chipLabel: { fontSize: 13 },
-  loadingBox: { paddingVertical: 40, alignItems: 'center', justifyContent: 'center' },
   saveFooter: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: 18,
+    paddingTop: 10,
     borderTopWidth: 1,
   },
-  saveButton: {
-    height: 52,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  saveButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  insightCard: { padding: 14, borderRadius: 14, borderWidth: 1 },
-  insightCardTitle: { fontSize: 13, fontWeight: '800', marginBottom: 6 },
-  insightCardBody: { fontSize: 12, lineHeight: 18 },
-  insightCardTip: { fontSize: 11, marginTop: 6, fontStyle: 'italic' },
 });

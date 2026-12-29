@@ -1,30 +1,22 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Platform,
-  Alert,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { periodControllerSetup } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { finishOnboarding } from '@/src/utils/onboarding';
 import { isMaleUser } from '@/src/utils/gender';
+import { EditorialScreen, IllustratedBanner } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function PeriodSetupScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user, refreshUser } = useAuth();
 
   React.useEffect(() => {
@@ -50,13 +42,11 @@ export default function PeriodSetupScreen() {
 
       await AsyncStorage.setItem('active_home_module', 'period');
 
-      if (user?.hasCompletedSetup) {
-        router.replace('/tabs/home');
-      } else {
+      if (!user?.hasCompletedSetup) {
         await finishOnboarding(refreshUser);
-        router.replace('/tabs/home');
       }
-    } catch (e) {
+      router.replace('/tabs/home');
+    } catch {
       Alert.alert('Hata', 'Regl bilgileri kaydedilemedi.');
     } finally {
       setIsLoading(false);
@@ -64,180 +54,145 @@ export default function PeriodSetupScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Pressable style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={20} color={colors.text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.stepHint, { color: Colors.floPink }]}>SON ADIM</Text>
-            <Text style={[styles.title, { color: colors.text }]}>Son regl tarihiniz</Text>
-            <Text style={[styles.fieldHint, { color: colors.textMuted, marginTop: 4 }]}>
-              Tahminler bu tarihe göre çıkar. Emin değilseniz yaklaşık bir gün seçin, sonra değiştirebilirsiniz.
-            </Text>
-          </View>
-        </View>
+    <EditorialScreen
+      kicker="Son adım"
+      title="Son regl tarihiniz"
+      subtitle="Tahminler bu tarihe göre hazırlanır. Emin değilseniz yaklaşık bir gün seçebilirsiniz."
+    >
+      <IllustratedBanner
+        image={AppImages.onboardCycle}
+        kicker="Kişisel takvim"
+        title="Döngünüzü kendi ritminizle takip edin"
+        subtitle="İstediğiniz zaman tarih ve süre bilgilerini güncelleyebilirsiniz"
+        height={150}
+      />
 
-        {/* Date Selector */}
-        <View style={styles.fieldSection}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Son Regl Başlangıç Tarihiniz *</Text>
-          <Pressable
-            style={[styles.dateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => setShowDatePicker(true)}
-          >
-            <Ionicons name="water-outline" size={22} color={Colors.floPink} />
-            <Text style={[styles.dateText, { color: colors.text }]}>
-              {lastPeriod.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
-            </Text>
-            <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
-          </Pressable>
-        </View>
-
-        {/* Steppers for cycle length & period length */}
-        <View style={styles.stepperRow}>
-          <View style={[styles.stepperBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Döngü Süresi</Text>
-            <Text style={[styles.stepperValue, { color: colors.text }]}>{cycleLength} Gün</Text>
-            <View style={styles.stepperBtns}>
-              <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#2D1828' : '#FFF0F6' }]}
-                onPress={() => setCycleLength(Math.max(20, cycleLength - 1))}
-              >
-                <Ionicons name="remove" size={18} color={Colors.floPink} />
-              </Pressable>
-              <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#2D1828' : '#FFF0F6' }]}
-                onPress={() => setCycleLength(Math.min(45, cycleLength + 1))}
-              >
-                <Ionicons name="add" size={18} color={Colors.floPink} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={[styles.stepperBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Kanama Süresi</Text>
-            <Text style={[styles.stepperValue, { color: colors.text }]}>{periodLength} Gün</Text>
-            <View style={styles.stepperBtns}>
-              <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#2D1828' : '#FFF0F6' }]}
-                onPress={() => setPeriodLength(Math.max(2, periodLength - 1))}
-              >
-                <Ionicons name="remove" size={18} color={Colors.floPink} />
-              </Pressable>
-              <Pressable
-                style={[styles.stepBtn, { backgroundColor: isDark ? '#2D1828' : '#FFF0F6' }]}
-                onPress={() => setPeriodLength(Math.min(10, periodLength + 1))}
-              >
-                <Ionicons name="add" size={18} color={Colors.floPink} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-
-        <DatePickerModal
-          visible={showDatePicker}
-          onClose={() => setShowDatePicker(false)}
-          onSelect={setLastPeriod}
-          selectedDate={lastPeriod}
-          maxDate={new Date()}
-          accentColor={Colors.floPink}
-        />
-
-        {/* Continue Button */}
+      <RevealView delay={40} style={styles.fieldSection}>
+        <Text style={[styles.fieldLabel, { color: colors.text }]}>Son regl başlangıç tarihi</Text>
         <Pressable
-          style={[styles.button, { backgroundColor: Colors.floPink }]}
-          onPress={handleContinue}
-          disabled={isLoading}
+          style={[styles.dateCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => {
+            triggerHaptic('selection');
+            setShowDatePicker(true);
+          }}
         >
-          {isLoading ? (
-            <ActivityIndicator color="#FFF" />
-          ) : (
-            <Text style={styles.buttonText}>Başla</Text>
-          )}
+          <View style={[styles.iconBox, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name="water-outline" size={20} color={colors.primary} />
+          </View>
+          <Text style={[styles.dateText, { color: colors.text }]}>
+            {lastPeriod.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+          </Text>
+          <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
         </Pressable>
+      </RevealView>
 
-        <View style={{ height: 30 }} />
-      </ScrollView>
-    </View>
+      <RevealView delay={80} style={styles.stepperRow}>
+        <View style={[styles.stepperBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Döngü süresi</Text>
+          <Text style={[styles.stepperValue, { color: colors.text }]}>{cycleLength} gün</Text>
+          <View style={styles.stepperBtns}>
+            <Pressable
+              style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setCycleLength(Math.max(20, cycleLength - 1));
+              }}
+            >
+              <Ionicons name="remove" size={18} color={colors.primary} />
+            </Pressable>
+            <Pressable
+              style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setCycleLength(Math.min(45, cycleLength + 1));
+              }}
+            >
+              <Ionicons name="add" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.stepperBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>Kanama süresi</Text>
+          <Text style={[styles.stepperValue, { color: colors.text }]}>{periodLength} gün</Text>
+          <View style={styles.stepperBtns}>
+            <Pressable
+              style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setPeriodLength(Math.max(2, periodLength - 1));
+              }}
+            >
+              <Ionicons name="remove" size={18} color={colors.primary} />
+            </Pressable>
+            <Pressable
+              style={[styles.stepBtn, { backgroundColor: colors.accentLight }]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setPeriodLength(Math.min(10, periodLength + 1));
+              }}
+            >
+              <Ionicons name="add" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+      </RevealView>
+
+      <DatePickerModal
+        visible={showDatePicker}
+        onClose={() => setShowDatePicker(false)}
+        onSelect={setLastPeriod}
+        selectedDate={lastPeriod}
+        maxDate={new Date()}
+        accentColor={colors.primary}
+      />
+
+      <SpringButton
+        title="Başla"
+        icon="checkmark-outline"
+        onPress={handleContinue}
+        loading={isLoading}
+        disabled={isLoading}
+      />
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  stepHint: { fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 2 },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  fieldSection: { marginBottom: 18 },
-  fieldLabel: { fontSize: 13.5, fontWeight: '700', marginBottom: 8 },
-  fieldHint: { fontSize: 12, lineHeight: 17 },
+  fieldSection: { marginBottom: 16 },
+  fieldLabel: { fontFamily: Fonts.sansBold, fontSize: 13.5, marginBottom: 8 },
   dateCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 13,
   },
-  dateText: { fontSize: 15, fontWeight: '700' },
-  stepperRow: { flexDirection: 'row', gap: 12, marginBottom: 18 },
+  iconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateText: { flex: 1, fontFamily: Fonts.sansSemiBold, fontSize: 15 },
+  stepperRow: { flexDirection: 'row', gap: 12, marginBottom: 22 },
   stepperBox: {
     flex: 1,
-    padding: 14,
-    borderRadius: 18,
+    padding: 16,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
   },
-  stepperLabel: { fontSize: 11, fontWeight: '700', marginBottom: 4 },
-  stepperValue: { fontSize: 18, fontWeight: '900', marginBottom: 10 },
-  stepperBtns: { flexDirection: 'row', gap: 8 },
+  stepperLabel: { fontFamily: Fonts.sansMedium, fontSize: 12, marginBottom: 4 },
+  stepperValue: { fontFamily: Fonts.serifSemiBold, fontSize: 22, marginBottom: 12 },
+  stepperBtns: { flexDirection: 'row', gap: 10 },
   stepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  goalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 16,
-  },
-  goalTitle: { fontSize: 13.5, fontWeight: '700' },
-  goalSub: { fontSize: 11, marginTop: 2 },
-  goalDesc: { fontSize: 12, marginTop: 8, lineHeight: 18 },
-  goalCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  button: {
-    height: 54,
+    width: 36,
+    height: 36,
     borderRadius: 18,
-    justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
-    ...Platform.select({
-      ios: { shadowColor: Colors.floPink, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-      android: { elevation: 4 },
-    }),
+    justifyContent: 'center',
   },
-  buttonText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
 });

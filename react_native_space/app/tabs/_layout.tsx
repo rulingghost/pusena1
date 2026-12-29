@@ -19,7 +19,7 @@ const TAB_META: Record<
     iconOutline: keyof typeof Ionicons.glyphMap;
   }
 > = {
-  home: { label: 'Bugün', icon: 'sparkles', iconOutline: 'sparkles-outline' },
+  home: { label: 'Bugün', icon: 'sunny', iconOutline: 'sunny-outline' },
   articles: { label: 'Rehber', icon: 'book', iconOutline: 'book-outline' },
   community: { label: 'Topluluk', icon: 'chatbubbles', iconOutline: 'chatbubbles-outline' },
   story: { label: 'Partner', icon: 'heart', iconOutline: 'heart-outline' },
@@ -48,20 +48,20 @@ function TabItemButton({
   useEffect(() => {
     Animated.parallel([
       Animated.spring(scale, {
-        toValue: focused ? 1.1 : 1,
+        toValue: focused ? 1.08 : 1,
         tension: 120,
-        friction: 8,
+        friction: 9,
         useNativeDriver: true,
       }),
       Animated.spring(lift, {
-        toValue: focused ? -2.5 : 0,
+        toValue: focused ? -2 : 0,
         tension: 110,
         friction: 9,
         useNativeDriver: true,
       }),
       Animated.timing(pillOpacity, {
         toValue: focused ? 1 : 0,
-        duration: 220,
+        duration: 210,
         useNativeDriver: true,
       }),
     ]).start();
@@ -87,9 +87,8 @@ function TabItemButton({
         style={[
           styles.activePill,
           {
-            backgroundColor: colors.primary + '1A',
+            backgroundColor: colors.primary + '16',
             opacity: pillOpacity,
-            transform: [{ scale: focused ? 1 : 0.85 }],
           },
         ]}
       />
@@ -119,6 +118,14 @@ function TabItemButton({
 function FloatingAnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+
+  // Hide the floating tab bar on hidden routes like `/tabs/messages` and `/tabs/tracking`
+  // so it never covers the chat input bar or action buttons.
+  const activeRoute = state.routes[state.index];
+  if (!activeRoute || !TAB_META[activeRoute.name]) {
+    return null;
+  }
+
   const visibleRoutes = state.routes.filter((r) => Boolean(TAB_META[r.name]));
 
   return (
@@ -225,18 +232,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    borderRadius: 28,
+    borderRadius: 24,
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingVertical: 7,
     ...Platform.select({
       ios: {
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.10,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 5 },
       },
       android: {
-        elevation: 10,
+        elevation: 8,
       },
     }),
   },
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
     bottom: 1,
     left: 4,
     right: 4,
-    borderRadius: 18,
+    borderRadius: 16,
   },
   tabLabel: {
     fontSize: 10.5,

@@ -1,22 +1,41 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert, Image, ActivityIndicator, Modal } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { AppImages } from '@/src/theme/images';
-import { useMemories, useCreateMemory, useDeleteMemory } from '@/src/api/bloomClient';
+import { useCreateMemory, useDeleteMemory, useMemories } from '@/src/api/bloomClient';
 import { getErrorMessage } from '@/src/api/customFetch';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
+import {
+  EditorialEmptyState,
+  EditorialScreen,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const MAX_IMAGES = 2;
-
-const CATEGORIES = ['Özel An', 'İlkler', 'Özel Günler', 'Bebek', 'Tatil', 'Sürpriz'];
-
-const EMOJIS = ['✨', '💍', '☕', '💓', '🌊', '🎂', '🎁', '👶', '🏖️', '🌸'];
+const CATEGORIES = ['Özel an', 'İlkler', 'Özel günler', 'Bebek', 'Tatil', 'Sürpriz'];
+const ICONS: Array<{ key: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { key: 'heart', icon: 'heart-outline' },
+  { key: 'camera', icon: 'camera-outline' },
+  { key: 'cafe', icon: 'cafe-outline' },
+  { key: 'airplane', icon: 'airplane-outline' },
+  { key: 'gift', icon: 'gift-outline' },
+  { key: 'sunny', icon: 'sunny-outline' },
+];
 
 function formatDate(iso: string) {
   const d = new Date(iso);
@@ -24,12 +43,15 @@ function formatDate(iso: string) {
   return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function MemoriesScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
+function resolveMemoryIcon(val?: string | null): keyof typeof Ionicons.glyphMap {
+  const hit = ICONS.find((x) => x.key === val);
+  if (hit) return hit.icon;
+  return 'bookmark-outline';
+}
 
-  const { data, isLoading, refetch } = useMemories();
+export default function MemoriesScreen() {
+  const { colors } = useTheme();
+  const { data, isLoading } = useMemories();
   const createMemory = useCreateMemory();
   const deleteMemory = useDeleteMemory();
 
@@ -38,7 +60,7 @@ export default function MemoriesScreen() {
   const [newDate, setNewDate] = useState(localDateKey());
   const [newNotes, setNewNotes] = useState('');
   const [newCategory, setNewCategory] = useState(CATEGORIES[0]);
-  const [newEmoji, setNewEmoji] = useState(EMOJIS[0]);
+  const [newIconKey, setNewIconKey] = useState(ICONS[0].key);
   const [images, setImages] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
@@ -54,7 +76,7 @@ export default function MemoriesScreen() {
       setPicking(true);
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('İzin Gerekli', 'Fotoğraf seçebilmek için galeri izni vermeniz gerekiyor.');
+        Alert.alert('İzin gerekli', 'Fotoğraf seçebilmek için galeri izni vermeniz gerekiyor.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -81,7 +103,7 @@ export default function MemoriesScreen() {
     setNewDate(localDateKey());
     setNewNotes('');
     setNewCategory(CATEGORIES[0]);
-    setNewEmoji(EMOJIS[0]);
+    setNewIconKey(ICONS[0].key);
     setImages([]);
   };
 
@@ -95,13 +117,14 @@ export default function MemoriesScreen() {
         title: newTitle.trim(),
         date: newDate,
         category: newCategory,
-        emoji: newEmoji,
+        emoji: newIconKey,
         notes: newNotes.trim() || null,
         imageUrls: images,
       },
       {
         onSuccess: () => {
-          Alert.alert('Anı Eklendi 📸', `"${newTitle.trim()}" anı defterinize kaydedildi.`);
+          triggerHaptic('success');
+          Alert.alert('Kaydedildi', `"${newTitle.trim()}" anı defterinize eklendi.`);
           resetForm();
           setShowAdd(false);
         },
@@ -125,40 +148,44 @@ export default function MemoriesScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+    <EditorialScreen
+      kicker="Zaman tüneli"
+      title="Anı defteri"
+      subtitle={memories.length > 0 ? `${memories.length} kayıtlı anı` : 'Birlikte biriktirdiğiniz anlar'}
+      keyboardAware
+      rightAction={
+        <Pressable
+          style={[styles.addTopBtn, { backgroundColor: colors.primary }]}
+          onPress={() => {
+            triggerHaptic('selection');
+            setShowAdd((v) => !v);
+          }}
+        >
+          <Ionicons name={showAdd ? 'close' : 'add'} size={20} color="#FFFFFF" />
         </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Anı Defterimiz 📸</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            {memories.length > 0 ? `${memories.length} anı biriktirdiniz` : 'Birlikte biriktirdiğiniz özel anlar'}
-          </Text>
-        </View>
-        <Pressable style={[styles.addTopBtn, { backgroundColor: Colors.relationship }]} onPress={() => setShowAdd(!showAdd)}>
-          <Ionicons name={showAdd ? 'close' : 'add'} size={22} color="#FFFFFF" />
-        </Pressable>
-      </View>
+      }
+    >
+      <IllustratedBanner
+        image={AppImages.onboardPartner}
+        kicker="Özel arşiv"
+        title="Fotoğraflar ve küçük notlar"
+        subtitle="İkinizin zaman tüneli güvenle saklanır"
+        height={138}
+      />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroScrapbookCard}>
-          <Image source={AppImages.loveLetterScrapbook} style={styles.heroScrapbookImg} resizeMode="cover" />
-        </View>
-
-        {showAdd && (
-          <View style={[styles.addCard, { backgroundColor: colors.card, borderColor: Colors.relationship }]}>
-            <Text style={[styles.addTitle, { color: colors.text }]}>Yeni Bir Anı Ölümsüzleştir</Text>
-
+      {showAdd && (
+        <RevealView delay={15}>
+          <View style={[styles.addCard, { backgroundColor: colors.card, borderColor: colors.primary + '55' }]}>
+            <Text style={[styles.addTitle, { color: colors.text }]}>Yeni anı ekle</Text>
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-              placeholder="Anı Başlığı (örn. İlk Tatilimiz)"
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg }]}
+              placeholder="Başlık (örn. İlk tatilimiz)"
               placeholderTextColor={colors.textMuted}
               value={newTitle}
               onChangeText={setNewTitle}
             />
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg }]}
               placeholder="Tarih (YYYY-AA-GG)"
               placeholderTextColor={colors.textMuted}
               value={newDate}
@@ -167,58 +194,71 @@ export default function MemoriesScreen() {
 
             <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Kategori</Text>
             <View style={styles.chipWrap}>
-              {CATEGORIES.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => setNewCategory(c)}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: newCategory === c ? Colors.relationship : colors.border,
-                      backgroundColor: newCategory === c ? Colors.relationship + '15' : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: newCategory === c ? Colors.relationship : colors.textSecondary }]}>{c}</Text>
-                </Pressable>
-              ))}
+              {CATEGORIES.map((c) => {
+                const active = newCategory === c;
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => setNewCategory(c)}
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? colors.accentLight : colors.inputBg,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: active ? colors.primary : colors.textSecondary }]}>
+                      {c}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Simge</Text>
             <View style={styles.chipWrap}>
-              {EMOJIS.map((e) => (
-                <Pressable
-                  key={e}
-                  onPress={() => setNewEmoji(e)}
-                  style={[
-                    styles.emojiChip,
-                    {
-                      borderColor: newEmoji === e ? Colors.relationship : colors.border,
-                      backgroundColor: newEmoji === e ? Colors.relationship + '15' : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 18 }}>{e}</Text>
-                </Pressable>
-              ))}
+              {ICONS.map((ic) => {
+                const active = newIconKey === ic.key;
+                return (
+                  <Pressable
+                    key={ic.key}
+                    onPress={() => setNewIconKey(ic.key)}
+                    style={[
+                      styles.iconChip,
+                      {
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? colors.accentLight : colors.inputBg,
+                      },
+                    ]}
+                  >
+                    <Ionicons name={ic.icon} size={18} color={active ? colors.primary : colors.textSecondary} />
+                  </Pressable>
+                );
+              })}
             </View>
 
             <TextInput
-              style={[styles.input, { height: 70, color: colors.text, borderColor: colors.border, textAlignVertical: 'top' }]}
-              placeholder="Bu anı sizin için neden çok özeldi?"
+              style={[
+                styles.input,
+                {
+                  minHeight: 74,
+                  color: colors.text,
+                  borderColor: colors.border,
+                  backgroundColor: colors.inputBg,
+                  textAlignVertical: 'top',
+                },
+              ]}
+              placeholder="O günle ilgili aklınızda kalan bir not"
               placeholderTextColor={colors.textMuted}
               multiline
               value={newNotes}
               onChangeText={setNewNotes}
             />
 
-            <View style={styles.photoHeaderRow}>
-              <Text style={[styles.fieldLabel, { color: colors.textMuted, marginTop: 0 }]}>
-                Fotoğraflar ({images.length}/{MAX_IMAGES})
-              </Text>
-              <Text style={[styles.photoHint, { color: colors.textMuted }]}>En fazla {MAX_IMAGES} fotoğraf</Text>
-            </View>
-
+            <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>
+              Fotoğraflar ({images.length}/{MAX_IMAGES})
+            </Text>
             <View style={styles.photoRow}>
               {images.map((uri, idx) => (
                 <View key={idx} style={styles.photoThumbWrap}>
@@ -236,90 +276,96 @@ export default function MemoriesScreen() {
               ))}
               {images.length < MAX_IMAGES && (
                 <Pressable
-                  style={[styles.photoAddBtn, { borderColor: colors.border }]}
+                  style={[styles.photoAddBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
                   onPress={pickImage}
                   disabled={picking}
                 >
                   {picking ? (
-                    <ActivityIndicator size="small" color={Colors.relationship} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
                     <>
-                      <Ionicons name="camera-outline" size={22} color={Colors.relationship} />
-                      <Text style={[styles.photoAddText, { color: Colors.relationship }]}>Ekle</Text>
+                      <Ionicons name="camera-outline" size={21} color={colors.primary} />
+                      <Text style={[styles.photoAddText, { color: colors.primary }]}>Ekle</Text>
                     </>
                   )}
                 </Pressable>
               )}
             </View>
 
-            <Pressable
-              style={[styles.saveBtn, { backgroundColor: Colors.relationship, opacity: createMemory.isPending ? 0.6 : 1 }]}
-              onPress={handleAddMemory}
-              disabled={createMemory.isPending}
-            >
-              {createMemory.isPending ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <>
-                  <Ionicons name="heart" size={18} color="#FFFFFF" />
-                  <Text style={styles.saveBtnText}>Anıyı Deftere Kaydet</Text>
-                </>
-              )}
-            </Pressable>
+            <View style={{ marginTop: 12 }}>
+              <SpringButton
+                title="Anıyı kaydet"
+                icon="checkmark-circle-outline"
+                onPress={handleAddMemory}
+                loading={createMemory.isPending}
+                disabled={createMemory.isPending}
+              />
+            </View>
           </View>
-        )}
+        </RevealView>
+      )}
 
-        {isLoading ? (
-          <ActivityIndicator style={{ marginTop: 40 }} color={Colors.relationship} />
-        ) : memories.length === 0 ? (
-          <Pressable style={styles.emptyState} onPress={() => setShowAdd(true)}>
-            <Ionicons name="images-outline" size={44} color={colors.textMuted} />
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>Henüz anı eklemediniz</Text>
-            <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-              İlk anınızı ekleyin — fotoğraflarıyla birlikte burada zaman tüneli olarak saklanacak.
-            </Text>
-          </Pressable>
-        ) : (
-          <View style={styles.timeline}>
-            {memories.map((mem, idx) => (
-              <View key={mem.id} style={styles.timelineItem}>
-                <View style={styles.tlLeft}>
-                  <View style={[styles.tlEmojiBox, { backgroundColor: Colors.relationship + '15' }]}>
-                    <Text style={{ fontSize: 20 }}>{mem.emoji}</Text>
-                  </View>
-                  {idx < memories.length - 1 && <View style={[styles.tlLine, { backgroundColor: Colors.relationship + '30' }]} />}
+      {isLoading ? (
+        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+      ) : memories.length === 0 ? (
+        <EditorialEmptyState
+          icon="images-outline"
+          title="Henüz anı eklenmedi"
+          message="İlk anınızı ekleyin; fotoğraflarıyla birlikte zaman tüneli olarak burada saklansın."
+          actionLabel="Anı ekle"
+          onAction={() => setShowAdd(true)}
+        />
+      ) : (
+        <View style={styles.timeline}>
+          {memories.map((mem, idx) => (
+            <View key={mem.id} style={styles.timelineItem}>
+              <View style={styles.tlLeft}>
+                <View style={[styles.tlIconBox, { backgroundColor: colors.accentLight }]}>
+                  <Ionicons name={resolveMemoryIcon(mem.emoji)} size={19} color={colors.primary} />
                 </View>
-
-                <View style={[styles.memCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.memCardTop}>
-                    <Text style={[styles.memDate, { color: Colors.relationship }]}>{formatDate(mem.date)}</Text>
-                    <View style={styles.memTopRight}>
-                      <View style={[styles.memCatPill, { backgroundColor: isDark ? '#3D2032' : '#FFF0F6' }]}>
-                        <Text style={[styles.memCatText, { color: Colors.floPink }]}>{mem.category}</Text>
-                      </View>
-                      <Pressable onPress={() => handleDelete(mem.id, mem.title)} hitSlop={8}>
-                        <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
-                      </Pressable>
-                    </View>
-                  </View>
-                  <Text style={[styles.memTitle, { color: colors.text }]}>{mem.title}</Text>
-                  {!!mem.notes && <Text style={[styles.memNotes, { color: colors.textSecondary }]}>{mem.notes}</Text>}
-
-                  {mem.imageUrls?.length > 0 && (
-                    <View style={styles.memPhotoRow}>
-                      {mem.imageUrls.map((uri, i) => (
-                        <Pressable key={i} style={styles.memPhotoWrap} onPress={() => setPreview(resolveMediaUrl(uri) ?? uri)}>
-                          <Image source={{ uri: resolveMediaUrl(uri) }} style={styles.memPhoto} resizeMode="cover" />
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-                </View>
+                {idx < memories.length - 1 && (
+                  <View style={[styles.tlLine, { backgroundColor: colors.border }]} />
+                )}
               </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+
+              <View style={[styles.memCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.memCardTop}>
+                  <Text style={[styles.memDate, { color: colors.primary }]}>{formatDate(mem.date)}</Text>
+                  <View style={styles.memTopRight}>
+                    <View style={[styles.memCatPill, { backgroundColor: colors.inputBg }]}>
+                      <Text style={[styles.memCatText, { color: colors.textSecondary }]}>{mem.category}</Text>
+                    </View>
+                    <Pressable onPress={() => handleDelete(mem.id, mem.title)} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
+                    </Pressable>
+                  </View>
+                </View>
+                <Text style={[styles.memTitle, { color: colors.text }]}>{mem.title}</Text>
+                {!!mem.notes && (
+                  <Text style={[styles.memNotes, { color: colors.textSecondary }]}>{mem.notes}</Text>
+                )}
+                {mem.imageUrls?.length > 0 && (
+                  <View style={styles.memPhotoRow}>
+                    {mem.imageUrls.map((uri, i) => (
+                      <Pressable
+                        key={i}
+                        style={styles.memPhotoWrap}
+                        onPress={() => setPreview(resolveMediaUrl(uri) ?? uri)}
+                      >
+                        <Image
+                          source={{ uri: resolveMediaUrl(uri) }}
+                          style={styles.memPhoto}
+                          resizeMode="cover"
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <Pressable style={styles.previewBackdrop} onPress={() => setPreview(null)}>
@@ -329,63 +375,70 @@ export default function MemoriesScreen() {
           </View>
         </Pressable>
       </Modal>
-    </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  addTopBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  heroScrapbookCard: { width: '100%', height: 140, borderRadius: 20, overflow: 'hidden', marginVertical: 10 },
-  heroScrapbookImg: { width: '100%', height: '100%' },
-  addCard: { padding: 18, borderRadius: 22, borderWidth: 1.5, marginVertical: 12 },
-  addTitle: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
-  input: { minHeight: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, marginBottom: 8 },
-  fieldLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', marginTop: 6, marginBottom: 6 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  chip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 12, borderWidth: 1 },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  emojiChip: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  photoHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 8 },
-  photoHint: { fontSize: 11 },
-  photoRow: { flexDirection: 'row', gap: 10, marginBottom: 6 },
+  addTopBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  addCard: { padding: 16, borderRadius: 22, borderWidth: 1.4, marginBottom: 16 },
+  addTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12 },
+  input: {
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+    marginBottom: 9,
+  },
+  fieldLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 12, marginTop: 6, marginBottom: 6 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 6 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1 },
+  chipText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
+  iconChip: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  photoRow: { flexDirection: 'row', gap: 10 },
   photoThumbWrap: { position: 'relative' },
-  photoThumb: { width: 86, height: 86, borderRadius: 14 },
+  photoThumb: { width: 84, height: 84, borderRadius: 14 },
   photoRemove: {
-    position: 'absolute', top: -5, right: -5, width: 22, height: 22, borderRadius: 11,
-    backgroundColor: Colors.danger, alignItems: 'center', justifyContent: 'center',
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#B94A48',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   photoAddBtn: {
-    width: 86, height: 86, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed',
-    alignItems: 'center', justifyContent: 'center', gap: 2,
+    width: 84,
+    height: 84,
+    borderRadius: 14,
+    borderWidth: 1.4,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
-  photoAddText: { fontSize: 11, fontWeight: '700' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 14, marginTop: 10 },
-  saveBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  timeline: { marginTop: 12 },
-  timelineItem: { flexDirection: 'row', gap: 12, marginBottom: 16 },
-  tlLeft: { alignItems: 'center', width: 44 },
-  tlEmojiBox: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  tlLine: { width: 2, flex: 1, marginVertical: 4 },
-  memCard: { flex: 1, padding: 16, borderRadius: 20, borderWidth: 1 },
-  memCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
+  photoAddText: { fontFamily: Fonts.sansBold, fontSize: 11.5 },
+  timeline: { marginTop: 6 },
+  timelineItem: { flexDirection: 'row', gap: 12, marginBottom: 14 },
+  tlLeft: { alignItems: 'center', width: 42 },
+  tlIconBox: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  tlLine: { width: 1.5, flex: 1, marginVertical: 4 },
+  memCard: { flex: 1, padding: 15, borderRadius: 20, borderWidth: 1 },
+  memCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, gap: 6 },
   memTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  memDate: { fontSize: 11.5, fontWeight: '800', flexShrink: 1 },
-  memCatPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  memCatText: { fontSize: 10, fontWeight: '800' },
-  memTitle: { fontSize: 16, fontWeight: '800', marginBottom: 4 },
-  memNotes: { fontSize: 13, lineHeight: 18 },
-  memPhotoRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  memPhotoWrap: { flex: 1, borderRadius: 14, overflow: 'hidden' },
-  memPhoto: { width: '100%', height: 110 },
-  emptyState: { alignItems: 'center', gap: 8, paddingVertical: 50, paddingHorizontal: 20 },
-  emptyTitle: { fontSize: 16, fontWeight: '800', marginTop: 6 },
-  emptyText: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  memDate: { fontFamily: Fonts.sansBold, fontSize: 11.5, flexShrink: 1 },
+  memCatPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7 },
+  memCatText: { fontFamily: Fonts.sansSemiBold, fontSize: 10.5 },
+  memTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17, marginBottom: 4 },
+  memNotes: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 19 },
+  memPhotoRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  memPhotoWrap: { flex: 1, borderRadius: 13, overflow: 'hidden' },
+  memPhoto: { width: '100%', height: 108 },
   previewBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
   previewImg: { width: '92%', height: '75%' },
   previewClose: { position: 'absolute', top: 56, right: 22 },

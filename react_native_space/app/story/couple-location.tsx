@@ -1,21 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Switch, Alert, Linking, Platform, ScrollView, ActivityIndicator, Modal } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { getErrorMessage } from '@/src/api/customFetch';
 import { useCoupleLocation, useUpsertCoupleLocation } from '@/src/api/bloomClient';
 import { HintNote } from '@/src/components/HintNote';
 import { setLocationSharingFlag } from '@/src/location/PartnerLocationSync';
 import {
+  publishPartnerLocationOnce,
   startPartnerLocationShare,
   stopPartnerLocationShare,
-  publishPartnerLocationOnce,
   type ShareMode,
 } from '@/src/location/backgroundShare';
+import { EditorialEmptyState, EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView, SmoothModalSheet, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 function ago(iso?: string | null) {
   if (!iso) return 'henüz yok';
@@ -43,17 +53,8 @@ function freshnessLabel(kind?: string) {
   return 'Kapalı';
 }
 
-function freshnessColor(kind?: string) {
-  if (kind === 'live') return Colors.success;
-  if (kind === 'recent') return Colors.floTeal;
-  if (kind === 'stale') return Colors.warning;
-  return '#94A3B8';
-}
-
 export default function CoupleLocationScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
+  const { colors } = useTheme();
   const { data, isLoading, error, refetch } = useCoupleLocation();
   const upsert = useUpsertCoupleLocation();
   const [busy, setBusy] = useState(false);
@@ -90,7 +91,6 @@ export default function CoupleLocationScreen() {
     }
   }, [data?.mine.latitude, data?.mine.longitude, partner?.latitude, partner?.longitude]);
 
-  // Ön plan modunda arka plan servisi yok; ekran açıkken periyodik yayın şart.
   useEffect(() => {
     if (!sharing) return;
     const t = setInterval(() => {
@@ -102,16 +102,9 @@ export default function CoupleLocationScreen() {
   }, [sharing, refetch]);
 
   const onToggleSwitch = (enabled: boolean) => {
-    if (!enabled) {
-      executePublish(false);
-    } else {
-      setShowDisclosure(true);
-    }
-  };
-
-  const handleConfirmDisclosure = async () => {
-    setShowDisclosure(false);
-    await executePublish(true);
+    triggerHaptic('selection');
+    if (!enabled) void executePublish(false);
+    else setShowDisclosure(true);
   };
 
   const executePublish = async (enabled: boolean) => {
@@ -129,11 +122,11 @@ export default function CoupleLocationScreen() {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
         Alert.alert(
-          'Konum İzni Verilmedi',
-          'Konum paylaşımı kapalı kaldı. Dilediğiniz zaman bu ekrandan tekrar açabilirsiniz. Pusena\'nın diğer tüm sağlık, döngü, gebelik ve topluluk özelliklerini sorunsuz ve kesintisiz kullanmaya devam edebilirsiniz.',
+          'Konum izni verilmedi',
+          'Konum paylaşımı kapalı kaldı. Diğer tüm özellikleri kesintisiz kullanmaya devam edebilirsiniz.',
           [
-            { text: 'Anladım', style: 'cancel' },
-            { text: 'Cihaz Ayarlarını Aç', onPress: () => Linking.openSettings() },
+            { text: 'Tamam', style: 'cancel' },
+            { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
           ],
         );
         return;
@@ -149,15 +142,12 @@ export default function CoupleLocationScreen() {
       await setLocationSharingFlag(true);
       refetch();
 
-      // Paylaşım zaten açıldı; arka plan servisi başlatılamazsa akış bozulmasın.
       const started = await startPartnerLocationShare().catch(() => 'foreground' as const);
       setMode(started);
       if (started === 'foreground') {
         Alert.alert(
-          'Ön Plan Modunda Açıldı',
-          Platform.OS === 'ios'
-            ? 'Konumunuz uygulama açıkken partnerinize iletiliyor. Uygulama kapalıyken de güncellenmesi için konum iznini "Her Zaman" yapabilirsiniz: Ayarlar > Pusena > Konum.'
-            : 'Konumunuz uygulama açıkken partnerinize iletiliyor. Uygulama kapalıyken de güncellenmesi için konum iznini "Her zaman izin ver" yapabilirsiniz.',
+          'Ön plan modunda açıldı',
+          'Konumunuz uygulama açıkken partnerinize iletilir. Kapalıyken de güncellemek için konum iznini "Her zaman" yapabilirsiniz.',
           [
             { text: 'Şimdilik yeter', style: 'cancel' },
             { text: 'Ayarları aç', onPress: () => Linking.openSettings() },
@@ -171,257 +161,249 @@ export default function CoupleLocationScreen() {
     }
   };
 
+  const freshnessTone = (kind?: string) => {
+    if (kind === 'live') return '#2E8555';
+    if (kind === 'recent') return colors.floTeal;
+    if (kind === 'stale') return '#A86A22';
+    return colors.textMuted;
+  };
+
   const openMaps = (lat?: number | null, lng?: number | null, label?: string) => {
     if (lat == null || lng == null) return;
     Linking.openURL(mapsUrl(lat, lng, label));
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Konum paylaşımı</Text>
-          <Text style={[styles.sub, { color: colors.textMuted }]}>Sadece eşleşmiş partner görür · varsayılan kapalı</Text>
-        </View>
-      </View>
+    <EditorialScreen
+      kicker="Gizli ve isteğe bağlı"
+      title="Konum paylaşımı"
+      subtitle="Yalnızca eşleşmiş partner görür · varsayılan kapalı"
+    >
+      {error ? (
+        <EditorialEmptyState
+          icon="link-outline"
+          title="Partner bağlantısı gerekli"
+          message="Konum paylaşımı yalnızca eşleşmiş çiftler için aktiftir."
+        />
+      ) : isLoading && !data ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
+      ) : (
+        <View style={{ gap: 12 }}>
+          <HintNote text="Açıkken konum arka planda da güncellenir. Kapattığınız anda paylaşım durur." />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
-        {error ? (
-          <Text style={[styles.empty, { color: colors.textMuted }]}>Önce partner kodu ile eşleşin.</Text>
-        ) : isLoading && !data ? (
-          <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
-        ) : (
-          <>
-            <HintNote text="Açıkken konum arka planda da gider. Kapatınca partneriniz görmez." />
-
-            {distanceKm != null && (
+          {distanceKm != null && (
+            <RevealView delay={25}>
               <View style={[styles.distanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={styles.distanceEmoji}>📍</Text>
+                <View style={[styles.pinCircle, { backgroundColor: colors.accentLight }]}>
+                  <Ionicons name="location-outline" size={24} color={colors.primary} />
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Aranızdaki yaklaşık mesafe</Text>
-                  <Text style={[styles.distanceValue, { color: colors.accent }]}>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>Aranızdaki mesafe</Text>
+                  <Text style={[styles.distanceValue, { color: colors.primary }]}>
                     {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm} km`}
                   </Text>
                 </View>
               </View>
-            )}
+            </RevealView>
+          )}
 
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Konumumu paylaş</Text>
-                  <Text style={[styles.cardSub, { color: colors.textMuted }]}>
-                    {sharing
-                      ? `${freshnessLabel(data?.mine.freshness)} · ${ago(data?.mine.updatedAt)}${myPlace ? ` · ${myPlace}` : ''}`
-                      : 'Kapalıyken partneriniz sizi göremez'}
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>Konumumu paylaş</Text>
+                <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
+                  {sharing
+                    ? `${freshnessLabel(data?.mine.freshness)} · ${ago(data?.mine.updatedAt)}${myPlace ? ` · ${myPlace}` : ''}`
+                    : 'Kapalıyken partneriniz sizi göremez'}
+                </Text>
+              </View>
+              <Switch
+                value={sharing}
+                disabled={busy || isLoading}
+                onValueChange={onToggleSwitch}
+                trackColor={{ true: colors.primary, false: colors.border }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            {sharing && (
+              <View style={{ marginTop: 12, gap: 8 }}>
+                {data?.mine.accuracy != null && (
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>
+                    Doğruluk ±{Math.round(data.mine.accuracy)} m
+                  </Text>
+                )}
+                <View style={[styles.statusPill, { backgroundColor: colors.primary }]}>
+                  <Ionicons name="radio-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.statusText}>
+                    {busy
+                      ? 'Açılıyor...'
+                      : mode === 'foreground'
+                        ? 'Uygulama açıkken güncellenir'
+                        : 'Arka planda güncellenir'}
                   </Text>
                 </View>
-                <Switch
-                  value={sharing}
-                  disabled={busy || isLoading}
-                  onValueChange={(v) => onToggleSwitch(v)}
-                  trackColor={{ true: colors.accent }}
-                />
-              </View>
-              {sharing && (
-                <>
-                  {data?.mine.accuracy != null && (
-                    <Text style={[styles.meta, { color: colors.textMuted }]}>
-                      Doğruluk ±{Math.round(data.mine.accuracy)} m
-                    </Text>
-                  )}
-                  <View style={[styles.refresh, { backgroundColor: colors.accent }]}>
-                    <Ionicons name="radio" size={16} color="#fff" />
-                    <Text style={styles.refreshText}>
-                      {busy
-                        ? 'Açılıyor…'
-                        : mode === 'foreground'
-                          ? 'Paylaşım açık · uygulama açıkken güncellenir'
-                          : 'Paylaşım açık · arka planda güncellenir'}
-                    </Text>
-                  </View>
+                <Pressable
+                  onPress={() => {
+                    setBusy(true);
+                    publishPartnerLocationOnce()
+                      .then(() => refetch())
+                      .catch((err) => Alert.alert('Güncellenemedi', getErrorMessage(err, 'Konum alınamadı.')))
+                      .finally(() => setBusy(false));
+                  }}
+                  disabled={busy}
+                  style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
+                >
+                  <Ionicons name="refresh-outline" size={16} color={colors.text} />
+                  <Text style={[styles.secondaryText, { color: colors.text }]}>Şimdi güncelle</Text>
+                </Pressable>
+                {data?.mine.latitude != null && (
                   <Pressable
-                    onPress={() => {
-                      setBusy(true);
-                      publishPartnerLocationOnce()
-                        .then(() => refetch())
-                        .catch((err) => Alert.alert('Güncellenemedi', getErrorMessage(err, 'Konum alınamadı.')))
-                        .finally(() => setBusy(false));
-                    }}
-                    disabled={busy}
-                    style={[styles.secondary, { borderColor: colors.border }]}
+                    onPress={() => openMaps(data.mine.latitude, data.mine.longitude, 'Ben')}
+                    style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
                   >
-                    <Ionicons name="refresh" size={16} color={colors.text} />
-                    <Text style={[styles.secondaryText, { color: colors.text }]}>Konumumu şimdi güncelle</Text>
+                    <Ionicons name="map-outline" size={16} color={colors.text} />
+                    <Text style={[styles.secondaryText, { color: colors.text }]}>Haritada aç</Text>
                   </Pressable>
-                  {data?.mine.latitude != null && (
-                    <Pressable
-                      onPress={() => openMaps(data.mine.latitude, data.mine.longitude, 'Ben')}
-                      style={[styles.secondary, { borderColor: colors.border }]}
-                    >
-                      <Ionicons name="map-outline" size={16} color={colors.text} />
-                      <Text style={[styles.secondaryText, { color: colors.text }]}>Kendi konumumu haritada aç</Text>
-                    </Pressable>
-                  )}
-                </>
-              )}
-            </View>
-
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.partnerHead}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{partner?.name || 'Partner'} konumu</Text>
-                <View style={[styles.dot, { backgroundColor: freshnessColor(partner?.freshness) }]} />
-                <Text style={[styles.fresh, { color: freshnessColor(partner?.freshness) }]}>
-                  {freshnessLabel(partner?.freshness)}
-                </Text>
+                )}
               </View>
-              {!partner?.sharingEnabled || partner.latitude == null || partner.longitude == null ? (
-                <Text style={[styles.cardSub, { color: colors.textMuted, marginTop: 8 }]}>
-                  Partner henüz konum paylaşmıyor. Paylaşımı açmasını isteyebilirsiniz.
-                </Text>
-              ) : (
-                <>
-                  {partnerPlace ? (
-                    <Text style={[styles.place, { color: colors.text }]}>{partnerPlace}</Text>
-                  ) : null}
-                  <Text style={[styles.coords, { color: colors.textSecondary }]}>
-                    {partner.latitude.toFixed(5)}, {partner.longitude.toFixed(5)}
-                  </Text>
-                  <Text style={[styles.cardSub, { color: colors.textMuted }]}>Güncellendi {ago(partner.updatedAt)}</Text>
-                  <Pressable
-                    onPress={() => openMaps(partner.latitude, partner.longitude, partner.name)}
-                    style={[styles.refresh, { backgroundColor: Colors.floTeal, marginTop: 12 }]}
-                  >
-                    <Ionicons name="navigate" size={16} color="#fff" />
-                    <Text style={styles.refreshText}>Yol tarifi / haritada aç</Text>
-                  </Pressable>
-                </>
-              )}
-            </View>
-          </>
-        )}
-      </ScrollView>
+            )}
+          </View>
 
-      <Modal visible={showDisclosure} transparent animationType="fade" onRequestClose={() => setShowDisclosure(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalIconWrap, { backgroundColor: Colors.floPinkLight }]}>
-                <Ionicons name="location" size={26} color={Colors.primary} />
-              </View>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Konum Paylaşımı Bilgilendirmesi</Text>
-              <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-                Şeffaf İzin ve Gizlilik Bildirimi
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.partnerHead}>
+              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>
+                {partner?.name || 'Partner'} konumu
+              </Text>
+              <View style={[styles.dot, { backgroundColor: freshnessTone(partner?.freshness) }]} />
+              <Text style={[styles.fresh, { color: freshnessTone(partner?.freshness) }]}>
+                {freshnessLabel(partner?.freshness)}
               </Text>
             </View>
-
-            <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
-              <View style={styles.disclosureItem}>
-                <Ionicons name="heart-outline" size={20} color={Colors.primary} style={styles.dIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.dTitle, { color: colors.text }]}>Yalnızca Eşleşmiş Partner</Text>
-                  <Text style={[styles.dDesc, { color: colors.textMuted }]}>
-                    Konum bilginiz sadece partner koduyla eşleştiğiniz kullanıcıya aranızdaki yaklaşık mesafeyi hesaplamak ve yol tarifi sunmak için gösterilir.
-                  </Text>
-                </View>
+            {!partner?.sharingEnabled || partner.latitude == null || partner.longitude == null ? (
+              <Text style={[styles.cardSub, { color: colors.textMuted, marginTop: 8 }]}>
+                Partneriniz henüz konum paylaşmıyor.
+              </Text>
+            ) : (
+              <View style={{ marginTop: 8, gap: 6 }}>
+                {partnerPlace ? (
+                  <Text style={[styles.place, { color: colors.text }]}>{partnerPlace}</Text>
+                ) : null}
+                <Text style={[styles.coords, { color: colors.textSecondary }]}>
+                  {partner.latitude.toFixed(5)}, {partner.longitude.toFixed(5)}
+                </Text>
+                <Text style={[styles.cardSub, { color: colors.textMuted }]}>
+                  Güncellendi {ago(partner.updatedAt)}
+                </Text>
+                <Pressable
+                  onPress={() => openMaps(partner.latitude, partner.longitude, partner.name)}
+                  style={[styles.statusPill, { backgroundColor: colors.floTeal, marginTop: 6 }]}
+                >
+                  <Ionicons name="navigate-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.statusText}>Haritada aç ve yol tarifi al</Text>
+                </Pressable>
               </View>
-
-              <View style={styles.disclosureItem}>
-                <Ionicons name="time-outline" size={20} color={Colors.floTeal} style={styles.dIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.dTitle, { color: colors.text }]}>Arka Planda Güncelleme</Text>
-                  <Text style={[styles.dDesc, { color: colors.textMuted }]}>
-                    Konum paylaşımı açıkken uygulama kapalı veya arka plandayken de eşleşmiş partnerinize güvenli konum aktarımı yapılabilir.
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.disclosureItem}>
-                <Ionicons name="shield-checkmark-outline" size={20} color={Colors.success} style={styles.dIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.dTitle, { color: colors.text }]}>Veri Güvenliği Garantisi</Text>
-                  <Text style={[styles.dDesc, { color: colors.textMuted }]}>
-                    Konum verileriniz hiçbir üçüncü şahısla, reklam ağıyla veya analitik şirketiyle ASLA paylaşılmaz ve satılmaz.
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.disclosureItem}>
-                <Ionicons name="sparkles-outline" size={20} color={colors.accent} style={styles.dIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.dTitle, { color: colors.text }]}>Tam Bağımsızlık ve İptal Hakkı</Text>
-                  <Text style={[styles.dDesc, { color: colors.textMuted }]}>
-                    Paylaşımı dilediğiniz an tek dokunuşla kapatabilirsiniz. İzin vermeseniz dahi Pusena'nın adet döngüsü, gebelik, semptom takibi, sağlık rehberleri ve sohbet dahil tüm diğer özellikleri sorunsuz çalışır.
-                  </Text>
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.primaryBtn, { backgroundColor: Colors.primary }]}
-                onPress={handleConfirmDisclosure}
-              >
-                <Text style={styles.primaryBtnText}>Kabul Et ve Konum İznini Aç</Text>
-              </Pressable>
-
-              <Pressable
-                style={[styles.cancelBtn, { borderColor: colors.border }]}
-                onPress={() => setShowDisclosure(false)}
-              >
-                <Text style={[styles.cancelBtnText, { color: colors.textMuted }]}>Şimdi Değil / Vazgeç</Text>
-              </Pressable>
-            </View>
+            )}
           </View>
         </View>
-      </Modal>
-    </View>
+      )}
+
+      <SmoothModalSheet
+        visible={showDisclosure}
+        onClose={() => setShowDisclosure(false)}
+        title="Konum paylaşımı"
+        subtitle="İzin ve gizlilik özeti"
+      >
+        <View style={{ gap: 12, marginBottom: 16 }}>
+          {[
+            {
+              icon: 'heart-outline' as const,
+              title: 'Yalnızca eşleşmiş partner',
+              desc: 'Konumunuz yalnızca partner koduyla bağlandığınız kişiye gösterilir.',
+            },
+            {
+              icon: 'time-outline' as const,
+              title: 'Arka planda güncelleme',
+              desc: 'Paylaşım açıkken uygulama kapalı olsa da konum güncellenebilir.',
+            },
+            {
+              icon: 'shield-checkmark-outline' as const,
+              title: 'Üçüncü taraflarla paylaşılmaz',
+              desc: 'Konum verileriniz reklam veya analiz şirketlerine iletilmez.',
+            },
+            {
+              icon: 'power-outline' as const,
+              title: 'İstediğiniz an kapatın',
+              desc: 'İzin vermeseniz bile Pusena’nın tüm diğer özellikleri çalışmaya devam eder.',
+            },
+          ].map((row) => (
+            <View key={row.title} style={styles.disclosureRow}>
+              <View style={[styles.disclosureIcon, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name={row.icon} size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.dTitle, { color: colors.text }]}>{row.title}</Text>
+                <Text style={[styles.dDesc, { color: colors.textSecondary }]}>{row.desc}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <SpringButton
+            title="Kabul et ve izni aç"
+            onPress={() => {
+              setShowDisclosure(false);
+              void executePublish(true);
+            }}
+          />
+          <Pressable
+            style={[styles.secondary, { borderColor: colors.border }]}
+            onPress={() => setShowDisclosure(false)}
+          >
+            <Text style={[styles.secondaryText, { color: colors.textMuted }]}>Şimdi değil</Text>
+          </Pressable>
+        </View>
+      </SmoothModalSheet>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  title: { fontSize: 20, fontWeight: '800' },
-  sub: { fontSize: 12, marginTop: 1 },
-  privacy: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, marginBottom: 12, alignItems: 'flex-start' },
-  privacyText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
-  distanceCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 12 },
-  distanceEmoji: { fontSize: 28 },
-  distanceValue: { fontSize: 22, fontWeight: '900', marginTop: 2 },
-  card: { borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14 },
+  distanceCard: { flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderRadius: 20, padding: 15 },
+  pinCircle: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  distanceValue: { fontFamily: Fonts.serifSemiBold, fontSize: 24, marginTop: 1 },
+  card: { borderWidth: 1, borderRadius: 20, padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardTitle: { fontSize: 16, fontWeight: '800' },
-  cardSub: { fontSize: 13, marginTop: 4, lineHeight: 18 },
-  meta: { fontSize: 12, marginTop: 10 },
-  coords: { fontSize: 15, fontWeight: '700', marginTop: 10 },
-  place: { fontSize: 15, fontWeight: '700', marginTop: 10 },
-  refresh: { marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 14 },
-  refreshText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  secondary: { marginTop: 8, height: 42, borderRadius: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  secondaryText: { fontWeight: '700', fontSize: 13 },
-  empty: { textAlign: 'center', marginTop: 40, fontSize: 14 },
-  partnerHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  cardSub: { fontFamily: Fonts.sansRegular, fontSize: 13, marginTop: 3, lineHeight: 18 },
+  meta: { fontFamily: Fonts.sansMedium, fontSize: 12 },
+  place: { fontFamily: Fonts.sansBold, fontSize: 15 },
+  coords: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 44,
+    borderRadius: 14,
+  },
+  statusText: { fontFamily: Fonts.sansBold, color: '#FFFFFF', fontSize: 13.5 },
+  secondary: {
+    height: 42,
+    borderRadius: 13,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  secondaryText: { fontFamily: Fonts.sansSemiBold, fontSize: 13.5 },
+  partnerHead: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  fresh: { fontSize: 12, fontWeight: '800' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalBox: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 24, borderWidth: 1, padding: 20 },
-  modalHeader: { alignItems: 'center', marginBottom: 16 },
-  modalIconWrap: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  modalTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  modalSubtitle: { fontSize: 12, marginTop: 4, textAlign: 'center' },
-  modalContent: { maxHeight: 300, marginBottom: 16 },
-  disclosureItem: { flexDirection: 'row', gap: 12, marginBottom: 14, alignItems: 'flex-start' },
-  dIcon: { marginTop: 2 },
-  dTitle: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
-  dDesc: { fontSize: 12, lineHeight: 16 },
-  modalActions: { gap: 10 },
-  primaryBtn: { height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  cancelBtn: { height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  cancelBtnText: { fontSize: 13, fontWeight: '700' },
+  fresh: { fontFamily: Fonts.sansBold, fontSize: 12 },
+  disclosureRow: { flexDirection: 'row', gap: 11, alignItems: 'flex-start' },
+  disclosureIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dTitle: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  dDesc: { fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 17, marginTop: 1 },
 });

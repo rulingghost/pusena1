@@ -1,8 +1,16 @@
 /**
  * Pusena Visual Assets Registry
  * Cohesive hand-painted watercolor & gouache botanical illustrations
+ * and full-screen scenic living theme backgrounds.
  */
 export const AppImages = {
+  // Full-screen 9:16 hand-painted scenic theme backgrounds
+  bgThemeSakura: require('@/assets/images/bg_theme_sakura.jpg'),
+  bgThemeMoonlight: require('@/assets/images/bg_theme_moonlight.jpg'),
+  bgThemeMeadow: require('@/assets/images/bg_theme_meadow.jpg'),
+  bgThemeSunlit: require('@/assets/images/bg_theme_sunlit.jpg'),
+  bgThemeCoastal: require('@/assets/images/bg_theme_coastal.jpg'),
+
   // Primary cohesive editorial illustrations
   onboardCycle: require('@/assets/images/onboard_cycle.jpg'),
   onboardPregnancy: require('@/assets/images/onboard_pregnancy.jpg'),

@@ -285,7 +285,7 @@ export default function OnboardingScreen() {
                 ? 'Continue'
                 : 'Devam Et'
           }
-          icon={isLastSlide ? 'sparkles' : 'arrow-forward'}
+          icon={isLastSlide ? 'checkmark-outline' : 'arrow-forward'}
           onPress={handleNext}
           haptic={isLastSlide ? 'success' : 'light'}
         />

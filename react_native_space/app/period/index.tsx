@@ -462,9 +462,9 @@ export default function PeriodScreen() {
           </View>
 
           <View style={[styles.statChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="sparkles-outline" size={16} color={Colors.floTeal} />
+            <Ionicons name="leaf-outline" size={16} color={colors.floTeal} />
             <Text style={[styles.statChipValue, { color: colors.text }]}>{formatDateTr(currentCycle?.ovulationDate as string)}</Text>
-            <Text style={[styles.statChipLabel, { color: colors.textMuted }]}>Tahmini Ovülasyon</Text>
+            <Text style={[styles.statChipLabel, { color: colors.textMuted }]}>Tahmini ovülasyon</Text>
           </View>
         </View>
 
@@ -475,7 +475,7 @@ export default function PeriodScreen() {
               <Ionicons name={phaseInfo.icon} size={18} color={phaseInfo.badgeColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.wellnessTitle, { color: colors.text }]}>Günün Döngü Rehberi</Text>
+              <Text style={[styles.wellnessTitle, { color: colors.text }]}>Günün döngü rehberi</Text>
               <Text style={[styles.wellnessSubtitle, { color: phaseInfo.badgeColor }]}>{phaseInfo.hormone}</Text>
             </View>
           </View>
@@ -514,13 +514,13 @@ export default function PeriodScreen() {
                     styles.calDay,
                     { backgroundColor: bg },
                     isToday && styles.calToday,
-                    isToday && !type && { borderColor: Colors.period, borderWidth: 2 },
+                    isToday && !type && { borderColor: colors.primary, borderWidth: 2 },
                   ]}>
                     <Text style={[
                       styles.calDayText,
-                      { color: hasBg ? '#fff' : type === 'predicted' ? Colors.period : colors.text },
-                      (hasBg || isToday) && { fontWeight: '700' },
-                      isToday && !hasBg && { color: Colors.period },
+                      { color: hasBg ? '#fff' : type === 'predicted' ? colors.primary : colors.text },
+                      (hasBg || isToday) && { fontFamily: Fonts.sansBold },
+                      isToday && !hasBg && { color: colors.primary },
                     ]}>{day}</Text>
                   </View>
                 </View>
@@ -529,10 +529,10 @@ export default function PeriodScreen() {
           </View>
           {/* Legend */}
           <View style={styles.legend}>
-            <LegendDot color={Colors.period} label="Regl" />
-            <LegendDot color={Colors.success} label="Doğurgan" />
+            <LegendDot color={colors.primary} label="Regl" />
+            <LegendDot color={colors.floTeal} label="Doğurgan" />
             <LegendDot color={Colors.pregnancy} label="Yumurtlama" />
-            <LegendDot color={Colors.period + '60'} label="Tahmini" />
+            <LegendDot color={colors.primary + '60'} label="Tahmini" />
           </View>
         </View>
 
@@ -542,10 +542,10 @@ export default function PeriodScreen() {
             style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/period/symptoms')}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: Colors.period + '15' }]}>
-              <Ionicons name="sparkles" size={20} color={Colors.period} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Semptom Ekle</Text>
+            <Text style={[styles.actionLabel, { color: colors.text }]}>Semptom ekle</Text>
             <Text style={[styles.actionSub, { color: colors.textMuted }]}>Ruh hali, ağrı, akıntı</Text>
           </Pressable>
 
@@ -553,28 +553,34 @@ export default function PeriodScreen() {
             style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/period/history')}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: Colors.primary + '15' }]}>
-              <Ionicons name="time" size={20} color={Colors.primary} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.floTealLight }]}>
+              <Ionicons name="time-outline" size={20} color={colors.floTeal} />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Döngü Geçmişi</Text>
+            <Text style={[styles.actionLabel, { color: colors.text }]}>Döngü geçmişi</Text>
             <Text style={[styles.actionSub, { color: colors.textMuted }]}>Geçmiş dönemler</Text>
           </Pressable>
         </View>
 
-        {/* Rehber & Araçlar */}
-        <Text style={[styles.sectionHeading, { color: colors.text }]}>Rehber & Araçlar</Text>
+        {/* Rehber ve araçlar — tüm 6 rehbere erişim */}
+        <Text style={[styles.sectionHeading, { color: colors.text }]}>Rehber ve araçlar</Text>
         <View style={styles.toolsGrid}>
           {[
-            { title: 'Doğurganlık', icon: 'flower', route: '/period/fertility-guide', color: Colors.floTeal },
-            { title: 'BBT grafiği', icon: 'thermometer', route: '/period/bbt-chart', color: Colors.floPurple },
-            { title: 'PMS notları', icon: 'flame', route: '/period/pms-guide', color: '#EF4444' },
+            { title: 'Doğurganlık', icon: 'flower-outline', route: '/period/fertility-guide', color: colors.floTeal },
+            { title: 'BBT grafiği', icon: 'thermometer-outline', route: '/period/bbt-chart', color: colors.primary },
+            { title: 'PMS rehberi', icon: 'sunny-outline', route: '/period/pms-guide', color: Colors.pregnancy },
+            { title: 'PCOS rehberi', icon: 'medkit-outline', route: '/period/pcos-guide', color: colors.primaryDark },
+            { title: 'Akıntı rehberi', icon: 'water-outline', route: '/period/discharge-guide', color: colors.floTeal },
+            { title: 'Korunma', icon: 'shield-checkmark-outline', route: '/period/contraception-guide', color: '#7D6A58' },
           ].map((t, idx) => (
             <Pressable
               key={idx}
               style={[styles.toolCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => router.push(t.route as any)}
+              onPress={() => {
+                triggerHaptic('selection');
+                router.push(t.route as any);
+              }}
             >
-              <View style={[styles.toolIcon, { backgroundColor: t.color + '15' }]}>
+              <View style={[styles.toolIcon, { backgroundColor: t.color + '18' }]}>
                 <Ionicons name={t.icon as any} size={18} color={t.color} />
               </View>
               <Text style={[styles.toolTitle, { color: colors.text }]} numberOfLines={2}>{t.title}</Text>

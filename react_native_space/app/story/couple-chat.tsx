@@ -1,21 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  TextInput,
+  ActivityIndicator,
   FlatList,
   Keyboard,
-  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useKeyboardOverlap } from '@/src/hooks/useKeyboardOverlap';
-import { useCoupleMessages, useSendCoupleMessage, type CoupleChatMessage } from '@/src/api/bloomClient';
+import {
+  useCoupleMessages,
+  useSendCoupleMessage,
+  type CoupleChatMessage,
+} from '@/src/api/bloomClient';
+import { EditorialEmptyState, EditorialScreen } from '@/src/components/ScreenShell';
+import { triggerHaptic } from '@/src/components/MotionKit';
 
 function timeLabel(iso: string) {
   const d = new Date(iso);
@@ -24,22 +29,15 @@ function timeLabel(iso: string) {
 
 function Receipt({ message }: { message: CoupleChatMessage }) {
   const tint = 'rgba(255,255,255,0.85)';
-  if (message.failed) {
-    return <Ionicons name="alert-circle" size={13} color="#FFE0E0" />;
-  }
-  if (message.pending) {
-    return <Ionicons name="time-outline" size={13} color={tint} />;
-  }
-  if (message.readAt) {
-    return <Ionicons name="checkmark-done" size={14} color="#BFF3FF" />;
-  }
+  if (message.failed) return <Ionicons name="alert-circle" size={13} color="#FFE0E0" />;
+  if (message.pending) return <Ionicons name="time-outline" size={13} color={tint} />;
+  if (message.readAt) return <Ionicons name="checkmark-done" size={14} color="#D8F3EA" />;
   return <Ionicons name="checkmark" size={14} color={tint} />;
 }
 
 export default function CoupleChatScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
+  const { colors } = useTheme();
   const keyboardOverlap = useKeyboardOverlap();
   const { data, isLoading, error } = useCoupleMessages();
   const send = useSendCoupleMessage();
@@ -64,6 +62,7 @@ export default function CoupleChatScreen() {
   const onSend = () => {
     const body = text.trim();
     if (!body) return;
+    triggerHaptic('light');
     setText('');
     send.mutate(body);
     scrollToEnd();
@@ -75,23 +74,55 @@ export default function CoupleChatScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>{data?.partnerName || 'Özel sohbet'}</Text>
-          <Text style={[styles.sub, { color: colors.textMuted }]}>
-            {lastMine?.readAt ? 'Mesajlarınız okundu' : 'Sadece ikiniz görürsünüz'}
-          </Text>
+    <EditorialScreen
+      kicker="İkinize özel"
+      title={data?.partnerName || 'Özel sohbet'}
+      subtitle={lastMine?.readAt ? 'Son mesajınız okundu' : 'Yalnızca ikiniz görebilirsiniz'}
+      scrollable={false}
+      footer={
+        <View
+          style={[
+            styles.composer,
+            {
+              paddingBottom: keyboardOverlap > 0 ? 10 : Math.max(insets.bottom, 10),
+              marginBottom: keyboardOverlap,
+              borderTopColor: colors.border,
+              backgroundColor: colors.cardElevated,
+            },
+          ]}
+        >
+          <TextInput
+            style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg }]}
+            placeholder="Bir şey yazın"
+            placeholderTextColor={colors.textMuted}
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={onSend}
+            onFocus={() => scrollToEnd()}
+            multiline
+            blurOnSubmit={false}
+            returnKeyType="send"
+          />
+          <Pressable
+            onPress={onSend}
+            disabled={!text.trim()}
+            style={[styles.send, { backgroundColor: text.trim() ? colors.primary : colors.border }]}
+          >
+            <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+          </Pressable>
         </View>
-      </View>
-
+      }
+    >
       {isLoading && !data ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={Colors.floPink} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
       ) : error && !data ? (
-        <Text style={[styles.empty, { color: colors.textMuted }]}>Sohbet yalnızca eşleşmiş çiftler için.</Text>
+        <View style={{ paddingHorizontal: 18 }}>
+          <EditorialEmptyState
+            icon="link-outline"
+            title="Henüz eşleşmediniz"
+            message="Özel sohbet yalnızca partner koduyla eşleşmiş çiftler için açıktır."
+          />
+        </View>
       ) : (
         <FlatList
           ref={listRef}
@@ -111,14 +142,26 @@ export default function CoupleChatScreen() {
                 style={[
                   styles.bubble,
                   item.fromMe
-                    ? { backgroundColor: Colors.floPink, opacity: item.pending ? 0.75 : 1 }
-                    : { backgroundColor: isDark ? colors.card : '#FFF', borderColor: colors.border, borderWidth: 1 },
+                    ? { backgroundColor: colors.primary, opacity: item.pending ? 0.75 : 1 }
+                    : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
                 ]}
               >
-                <Text style={{ color: item.fromMe ? '#fff' : colors.text, fontSize: 15, lineHeight: 21 }}>{item.body}</Text>
+                <Text
+                  style={[
+                    styles.msgText,
+                    { color: item.fromMe ? '#FFFFFF' : colors.text },
+                  ]}
+                >
+                  {item.body}
+                </Text>
                 <View style={styles.metaRow}>
-                  <Text style={{ color: item.fromMe ? 'rgba(255,255,255,0.75)' : colors.textMuted, fontSize: 10 }}>
-                    {item.failed ? 'Gitmedi · dokunup tekrar deneyin' : timeLabel(item.createdAt)}
+                  <Text
+                    style={[
+                      styles.metaText,
+                      { color: item.fromMe ? 'rgba(255,255,255,0.78)' : colors.textMuted },
+                    ]}
+                  >
+                    {item.failed ? 'İletilemedi · tekrar dene' : timeLabel(item.createdAt)}
                   </Text>
                   {item.fromMe && <Receipt message={item} />}
                 </View>
@@ -126,62 +169,45 @@ export default function CoupleChatScreen() {
             </Pressable>
           )}
           ListEmptyComponent={
-            <Text style={[styles.empty, { color: colors.textMuted }]}>
-              İlk mesajı siz yazın. İsteklerin altına da yanıt düşebilirsiniz.
-            </Text>
+            <EditorialEmptyState
+              icon="chatbubble-outline"
+              title="Sohbetiniz boş"
+              message="İlk notu siz bırakabilirsiniz. Küçük dokunuşlar da burada görünür."
+            />
           }
         />
       )}
-
-      <View
-        style={[
-          styles.composer,
-          {
-            paddingBottom: keyboardOverlap > 0 ? 10 : Math.max(insets.bottom, 10),
-            marginBottom: keyboardOverlap,
-            borderTopColor: colors.border,
-            backgroundColor: colors.card,
-          },
-        ]}
-      >
-        <TextInput
-          style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg }]}
-          placeholder="Mesaj yazın…"
-          placeholderTextColor={colors.textMuted}
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={onSend}
-          onFocus={() => scrollToEnd()}
-          multiline
-          blurOnSubmit={false}
-          returnKeyType="send"
-        />
-        <Pressable
-          onPress={onSend}
-          disabled={!text.trim()}
-          style={[styles.send, { backgroundColor: text.trim() ? Colors.floPink : colors.border }]}
-        >
-          <Ionicons name="arrow-up" size={18} color="#fff" />
-        </Pressable>
-      </View>
-    </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  title: { fontSize: 17, fontWeight: '800' },
-  sub: { fontSize: 12, marginTop: 1 },
-  list: { padding: 16, paddingBottom: 24 },
-  row: { marginBottom: 10, maxWidth: '84%' },
+  list: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 20 },
+  row: { marginBottom: 9, maxWidth: '84%' },
   rowMe: { alignSelf: 'flex-end' },
   rowThem: { alignSelf: 'flex-start' },
-  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },
+  msgText: { fontFamily: Fonts.sansRegular, fontSize: 14.5, lineHeight: 21 },
   metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 4 },
-  empty: { textAlign: 'center', marginTop: 48, paddingHorizontal: 28, fontSize: 14, lineHeight: 20 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1 },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontSize: 15 },
+  metaText: { fontFamily: Fonts.sansMedium, fontSize: 10.5 },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14.5,
+  },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

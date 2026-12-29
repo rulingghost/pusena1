@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Colors } from '@/src/theme/colors';
 import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
 
 type AlertButton = {
   text: string;
@@ -24,7 +24,7 @@ export function useAppAlert() {
 }
 
 export function AppAlertProvider({ children }: { children: React.ReactNode }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [state, setState] = useState<AlertState | null>(null);
 
   const show = useCallback<ShowFn>((title, message, buttons) => {
@@ -54,32 +54,37 @@ export function AppAlertProvider({ children }: { children: React.ReactNode }) {
       {children}
       <Modal visible={!!state} transparent animationType="fade" onRequestClose={() => close()}>
         <View style={styles.overlay}>
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.accent, { backgroundColor: Colors.primary }]} />
+          <View style={[styles.card, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
+            <View style={[styles.accent, { backgroundColor: colors.primary }]} />
             <Text style={[styles.title, { color: colors.text }]}>{state?.title}</Text>
-            {!!state?.message && (
+            {state?.message ? (
               <Text style={[styles.message, { color: colors.textSecondary }]}>{state.message}</Text>
-            )}
+            ) : null}
             <View style={styles.actions}>
               {state?.buttons.map((btn, idx) => {
                 const destructive = btn.style === 'destructive';
                 const cancel = btn.style === 'cancel';
-                const primary = !destructive && !cancel && (state.buttons.length === 1 || idx === state.buttons.length - 1);
+                const primary =
+                  !destructive && !cancel && (state.buttons.length === 1 || idx === state.buttons.length - 1);
                 return (
                   <Pressable
                     key={`${btn.text}-${idx}`}
                     onPress={() => close(btn)}
                     style={[
                       styles.btn,
-                      primary && { backgroundColor: Colors.primary },
-                      destructive && { backgroundColor: Colors.danger },
-                      cancel && { backgroundColor: isDark ? colors.inputBg : Colors.floPinkLight, borderWidth: 1, borderColor: colors.border },
+                      primary && { backgroundColor: colors.primary },
+                      destructive && { backgroundColor: colors.danger },
+                      cancel && {
+                        backgroundColor: colors.background,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.btnText,
-                        { color: primary || destructive ? '#fff' : colors.text },
+                        { color: primary || destructive ? '#FFFFFF' : colors.text },
                       ]}
                     >
                       {btn.text}
@@ -98,21 +103,49 @@ export function AppAlertProvider({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(28, 12, 24, 0.45)',
+    backgroundColor: 'rgba(22, 16, 18, 0.48)',
     justifyContent: 'center',
-    padding: 28,
+    padding: 26,
   },
   card: {
-    borderRadius: 22,
-    paddingHorizontal: 20,
+    borderRadius: 24,
+    paddingHorizontal: 22,
     paddingTop: 22,
-    paddingBottom: 16,
+    paddingBottom: 18,
     borderWidth: 1,
   },
-  accent: { height: 3, width: 42, borderRadius: 2, marginBottom: 14 },
-  title: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  message: { fontSize: 14, lineHeight: 21, marginTop: 8 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 18 },
-  btn: { minHeight: 42, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 14, fontWeight: '800' },
+  accent: {
+    height: 3,
+    width: 36,
+    borderRadius: 2,
+    marginBottom: 14,
+  },
+  title: {
+    fontSize: 19,
+    fontFamily: Fonts.serifSemiBold,
+  },
+  message: {
+    fontSize: 14,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 21,
+    marginTop: 8,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 18,
+  },
+  btn: {
+    minHeight: 42,
+    paddingHorizontal: 18,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnText: {
+    fontSize: 13.5,
+    fontFamily: Fonts.sansBold,
+  },
 });

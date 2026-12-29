@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
+import { EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView } from '@/src/components/MotionKit';
 
 interface DischargeType {
   id: string;
@@ -20,106 +20,101 @@ interface DischargeType {
 const DISCHARGE_DATA: DischargeType[] = [
   {
     id: '1',
-    colorName: 'Şeffaf & Akışkan / Yumurta Akı',
-    colorHex: '#E0F2FE',
-    badge: 'TAMAMEN NORMAL & DOĞAL',
+    colorName: 'Şeffaf ve akışkan (yumurta akı)',
+    colorHex: '#DCECF5',
+    badge: 'Normal',
     badgeType: 'normal',
-    description: 'Yumurtlama (ovülasyon) döneminde veya uyarılma anında görülen doğal servikal sıvıdır.',
-    cause: 'Yüksek östrojen seviyesi. Bedenin spermin rahme geçişini kolaylaştırma mekanizmasıdır.',
-    doctorAdvice: 'Hiçbir tedavi gerekmez, sağlıklı doğurganlığın göstergesidir.',
+    description: 'Yumurtlama döneminde veya uyarılma anında görülen doğal servikal sıvıdır.',
+    cause: 'Yüksek östrojen seviyesi; sağlıklı doğurganlık göstergesidir.',
+    doctorAdvice: 'Herhangi bir tedavi gerekmez.',
   },
   {
     id: '2',
-    colorName: 'Beyaz & Krem / Süt Kıvamı',
-    colorHex: '#F3F4F6',
-    badge: 'NORMAL DÖNGÜ AKINTISI',
+    colorName: 'Beyaz ve krem kıvamlı',
+    colorHex: '#F3F1ED',
+    badge: 'Normal',
     badgeType: 'normal',
-    description: 'Döngünün başında veya sonunda kokusuz ve kaşıntısız olan beyaz akıntıdır.',
-    cause: 'Vajinanın kendi kendini temizleme mekanizması ve laktobasil florası.',
-    doctorAdvice: 'Koku veya kaşıntı eşlik etmediği sürece tamamen sağlıklıdır.',
+    description: 'Döngünün başında veya sonunda kokusuz ve kaşıntısız beyaz akıntıdır.',
+    cause: 'Vajinanın kendi kendini temizleme mekanizması.',
+    doctorAdvice: 'Koku ya da kaşıntı eşlik etmiyorsa sağlıklı kabul edilir.',
   },
   {
     id: '3',
-    colorName: 'Beyaz & Peynir Kesiği (Pütürlü)',
-    colorHex: '#FFFFFF',
-    badge: 'MANTAR ENFEKSİYONU (KANDİDA)',
+    colorName: 'Beyaz ve pütürlü',
+    colorHex: '#FAF8F5',
+    badge: 'Kontrol önerilir',
     badgeType: 'caution',
-    description: 'Yoğun kaşıntı, yanma ve kızarıklıkla birlikte görülen parça parça beyaz akıntı.',
-    cause: 'Candida albicans mantarının vajinal flora dengesi bozulduğunda aşırı çoğalması.',
-    doctorAdvice: 'Hekim kontrolünde 1-3 günlük antifungal krem veya fitil tedavisi gerekir.',
+    description: 'Yoğun kaşıntı, yanma veya kızarıklık eşlik ediyorsa mantar enfeksiyonu düşündürür.',
+    cause: 'Vajinal flora dengesinin bozulması (Candida).',
+    doctorAdvice: 'Hekim değerlendirmesiyle uygun tedavi planlanmalıdır.',
   },
   {
     id: '4',
-    colorName: 'Sarı - Yeşil & Köpüklü',
-    colorHex: '#FEF08A',
-    badge: 'BAKTERİYEL / PARAZİTER ENFEKSİYON',
+    colorName: 'Sarı-yeşil ve köpüklü',
+    colorHex: '#EDE2A8',
+    badge: 'Hekime başvurun',
     badgeType: 'urgent',
-    description: 'Kötü balık kokulu, köpüklü ve idrarda yanma hissi yaratan akıntı.',
-    cause: 'Bakteriyel Vajinozis (Gardnerella) veya Trichomonas enfeksiyonu.',
-    doctorAdvice: 'Vakit kaybetmeden kadın doğum hekimine muayene olunmalı ve antibiyotik tedavisi alınmalıdır.',
+    description: 'Belirgin koku veya idrarda yanma ile birlikte görülen akıntı.',
+    cause: 'Bakteriyel veya paraziter enfeksiyon olasılığı.',
+    doctorAdvice: 'Kadın doğum uzmanına gecikmeden muayene olun.',
   },
   {
     id: '5',
-    colorName: 'Pembe & Açık Kırmızı',
-    colorHex: '#FECDD3',
-    badge: 'LEKELENME / YERLEŞME KANAMASI',
+    colorName: 'Pembe veya açık kırmızı',
+    colorHex: '#EFC9CD',
+    badge: 'Takip edin',
     badgeType: 'caution',
-    description: 'Çok az miktarda açık pembe akıntı.',
-    cause: 'Ovülasyon kanaması, hamilelikte yerleşme (implantasyon) veya rahim ağzı hassasiyeti.',
-    doctorAdvice: '2 günden uzun sürerse veya şiddetlenirse gebelik testi yapıp doktorunuza danışın.',
+    description: 'Çok az miktarda açık pembe lekelenme.',
+    cause: 'Yumurtlama kanaması, yerleşme kanaması veya hassasiyet.',
+    doctorAdvice: 'İki günden uzun sürerse veya artarsa hekiminize danışın.',
   },
   {
     id: '6',
-    colorName: 'Kahverengi & Koyu Lekelenme',
-    colorHex: '#D6D3D1',
-    badge: 'ESKİ KAN / REGL SONU',
+    colorName: 'Kahverengi lekelenme',
+    colorHex: '#D0C6BC',
+    badge: 'Normal olabilir',
     badgeType: 'normal',
-    description: 'Reglin hemen öncesinde veya son günlerinde oksitlenmiş kahverengi kalıntı kan.',
-    cause: 'Rahmin geciken eski kanı dışarı atması.',
-    doctorAdvice: 'Döngü günlerinde beklenen bir durumdur.',
+    description: 'Regl öncesinde ya da son günlerinde oksitlenmiş koyu renkli kalıntı.',
+    cause: 'Önceki kanamanın yavaş dışarı atılması.',
+    doctorAdvice: 'Döngü sınırları içindeyse çoğu zaman beklenen bir durumdur.',
   },
 ];
 
 export default function DischargeGuideScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
+  const { colors } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Vajinal Akıntı & Renk Skalası 🔬</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Renklerine Göre Anlamlar & Sağlık Rehberi</Text>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Intro */}
-        <View style={[styles.introCard, { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight, borderColor: Colors.floTeal + '30' }]}>
-          <Ionicons name="shield-checkmark" size={22} color={Colors.floTeal} />
+    <EditorialScreen
+      kicker="Beden okuma"
+      title="Akıntı rehberi"
+      subtitle="Renk ve kıvam değişimlerinin genel anlamları"
+    >
+      <RevealView delay={25}>
+        <View style={[styles.introCard, { backgroundColor: colors.floTealLight, borderColor: colors.floTeal + '40' }]}>
+          <Ionicons name="shield-checkmark-outline" size={20} color={colors.floTeal} />
           <Text style={[styles.introText, { color: colors.text }]}>
-            Vajinal akıntı dişi üreme sisteminin doğal bir temizleme kalkanıdır. Renk, koku ve kıvam değişimleri genel hormon ve enfeksiyon durumunu gösterir.
+            Vajinal akıntı doğal bir koruma mekanizmasıdır. Renk, koku ve kıvamdaki ani değişimler değerlendirmeye değer ipuçları verir.
           </Text>
         </View>
+      </RevealView>
 
-        {/* Color List */}
-        <View style={styles.list}>
-          {DISCHARGE_DATA.map((item) => {
-            const isNormal = item.badgeType === 'normal';
-            const isCaution = item.badgeType === 'caution';
-            const badgeBg = isNormal ? '#DCFCE7' : isCaution ? '#FEF3C7' : '#FEE2E2';
-            const badgeColor = isNormal ? '#16A34A' : isCaution ? '#D97706' : '#DC2626';
+      <View style={styles.list}>
+        {DISCHARGE_DATA.map((item, idx) => {
+          const isNormal = item.badgeType === 'normal';
+          const isCaution = item.badgeType === 'caution';
+          const badgeBg = isNormal
+            ? 'rgba(46,133,85,0.12)'
+            : isCaution
+              ? 'rgba(196,132,61,0.14)'
+              : 'rgba(185,74,72,0.13)';
+          const badgeColor = isNormal ? '#2E8555' : isCaution ? '#A86A22' : '#B94A48';
 
-            return (
-              <View key={item.id} style={[styles.colorCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          return (
+            <RevealView key={item.id} delay={Math.min(idx * 25, 180)}>
+              <View style={[styles.colorCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.topRow}>
                   <View style={[styles.colorBubble, { backgroundColor: item.colorHex, borderColor: colors.border }]} />
-                  <View style={{ flex: 1, marginLeft: 10 }}>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.colorName, { color: colors.text }]}>{item.colorName}</Text>
                     <View style={[styles.badge, { backgroundColor: badgeBg }]}>
                       <Text style={[styles.badgeText, { color: badgeColor }]}>{item.badge}</Text>
@@ -129,44 +124,44 @@ export default function DischargeGuideScreen() {
 
                 <Text style={[styles.descText, { color: colors.textSecondary }]}>{item.description}</Text>
 
-                <View style={styles.metaRow}>
-                  <Text style={[styles.metaTitle, { color: colors.text }]}>🩺 Olası Neden: </Text>
-                  <Text style={[styles.metaBody, { color: colors.textSecondary }]}>{item.cause}</Text>
-                </View>
+                <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+                  <Text style={[styles.metaTitle, { color: colors.text }]}>Olası neden: </Text>
+                  {item.cause}
+                </Text>
 
-                <View style={[styles.adviceBox, { backgroundColor: isDark ? '#2D2030' : '#F9F7F8' }]}>
-                  <Ionicons name="information-circle" size={16} color={Colors.floTeal} />
+                <View style={[styles.adviceBox, { backgroundColor: colors.inputBg }]}>
+                  <Ionicons name="information-circle-outline" size={16} color={colors.floTeal} />
                   <Text style={[styles.adviceText, { color: colors.textSecondary }]}>{item.doctorAdvice}</Text>
                 </View>
               </View>
-            );
-          })}
-        </View>
-      </ScrollView>
-    </View>
+            </RevealView>
+          );
+        })}
+      </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  introCard: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, marginVertical: 12 },
-  introText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
-  list: { gap: 12 },
+  introCard: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  introText: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
+  list: { gap: 10 },
   colorCard: { padding: 16, borderRadius: 20, borderWidth: 1 },
-  topRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  colorBubble: { width: 36, height: 36, borderRadius: 18, borderWidth: 2 },
-  colorName: { fontSize: 15, fontWeight: '800' },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start', marginTop: 4 },
-  badgeText: { fontSize: 9.5, fontWeight: '900' },
-  descText: { fontSize: 13, lineHeight: 18, marginBottom: 8 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
-  metaTitle: { fontSize: 12.5, fontWeight: '800' },
-  metaBody: { fontSize: 12.5 },
-  adviceBox: { flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, alignItems: 'center' },
-  adviceText: { flex: 1, fontSize: 12, lineHeight: 16 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  colorBubble: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5 },
+  colorName: { fontFamily: Fonts.serifSemiBold, fontSize: 16.5 },
+  badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start', marginTop: 4 },
+  badgeText: { fontFamily: Fonts.sansBold, fontSize: 11 },
+  descText: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  metaText: { fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 18, marginBottom: 10 },
+  metaTitle: { fontFamily: Fonts.sansBold },
+  adviceBox: { flexDirection: 'row', gap: 8, padding: 11, borderRadius: 12, alignItems: 'center' },
+  adviceText: { flex: 1, fontFamily: Fonts.sansMedium, fontSize: 12.5, lineHeight: 17 },
 });

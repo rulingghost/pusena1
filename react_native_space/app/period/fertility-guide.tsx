@@ -1,42 +1,44 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { useFertilityOverview } from '@/src/api/bloomClient';
 import { MedicalDisclaimer } from '@/src/components/MedicalDisclaimer';
+import {
+  EditorialEmptyState,
+  EditorialPillTabs,
+  EditorialScreen,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const DAYS_TR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
-const NEUTRAL_GREY = '#6B7280';
-
 type TabKey = 'calc' | 'window' | 'tips';
 
 function formatTrDate(value: string | null | undefined, withWeekday = true): string {
-  if (!value) return '-';
+  if (!value) return '—';
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '-';
+  if (Number.isNaN(d.getTime())) return '—';
   const base = `${d.getDate()} ${MONTHS_TR[d.getMonth()] ?? ''}`;
   return withWeekday ? `${base} ${DAYS_TR[d.getDay()] ?? ''}`.trim() : base;
 }
 
-/** Maps the API's Turkish impact wording to a badge colour. */
-function impactColor(impact: string | null | undefined): string {
+function impactTone(impact: string | null | undefined, fallback: string): string {
   const key = (impact ?? '').toLocaleLowerCase('tr-TR').trim();
-  if (key.includes('hafif') && key.includes('olumsuz')) return Colors.warning;
-  if (key.includes('olumsuz')) return Colors.danger;
-  if (key.includes('olumlu')) return Colors.floGreen;
-  return NEUTRAL_GREY;
+  if (key.includes('hafif') && key.includes('olumsuz')) return '#C4843D';
+  if (key.includes('olumsuz')) return '#B94A48';
+  if (key.includes('olumlu')) return '#3E7E63';
+  return fallback;
 }
 
 export default function FertilityGuideScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
-
   const [activeTab, setActiveTab] = useState<TabKey>('calc');
   const { data, isLoading } = useFertilityOverview();
 
@@ -44,388 +46,291 @@ export default function FertilityGuideScreen() {
   const factors = data?.factors ?? [];
   const tips = data?.tips ?? [];
 
-  // Bars are scaled against the best day in the window so the shape stays readable.
   const maxChance = useMemo(
     () => fertileWindow.reduce((acc, item) => Math.max(acc, item.chance ?? 0), 0) || 1,
     [fertileWindow],
   );
 
-  const header = (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn}>
-        <Ionicons name="arrow-back" size={24} color={colors.text} />
-      </Pressable>
-      <View style={{ flex: 1, marginLeft: 8 }}>
-        <Text style={[styles.title, { color: colors.text }]}>Gebe Kalma & Doğurganlık Rehberi 🌸</Text>
-        <Text style={[styles.subtitle, { color: colors.textMuted }]}>Kendi döngü kayıtlarınıza göre hesaplandı</Text>
-      </View>
-    </View>
-  );
-
   if (isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={Colors.floTeal} />
-          <Text style={[styles.centerText, { color: colors.textMuted }]}>Doğurganlık verileriniz hazırlanıyor...</Text>
-        </View>
-      </View>
+      <EditorialScreen kicker="Döngü analizi" title="Doğurganlık rehberi">
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 48 }} />
+      </EditorialScreen>
     );
   }
 
   if (!data || data.hasData === false) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={styles.centerBox}>
-          <Text style={{ fontSize: 52 }}>🌺</Text>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Henüz yeterli veri yok</Text>
-          <Text style={[styles.centerText, { color: colors.textSecondary }]}>
-            {data?.message ?? 'Doğurganlık tahmini yapabilmemiz için önce regl döngünüzü kaydetmeniz gerekiyor.'}
-          </Text>
-          <Pressable
-            style={[styles.primaryBtn, { backgroundColor: Colors.period }]}
-            onPress={() => router.push('/setup/period')}
-          >
-            <Ionicons name="calendar-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.primaryBtnText}>Regl Takibini Ayarla</Text>
-          </Pressable>
-        </View>
-      </View>
+      <EditorialScreen kicker="Döngü analizi" title="Doğurganlık rehberi">
+        <IllustratedBanner
+          image={AppImages.artFertilityBloom}
+          kicker="Kişisel hesap"
+          title="Doğurganlık pencerenizi keşfedin"
+          subtitle="Kayıtlarınız oluştukça bu alan size özel tahminlerle dolar"
+          height={150}
+        />
+        <EditorialEmptyState
+          icon="flower-outline"
+          title="Henüz yeterli veri yok"
+          message={
+            data?.message ??
+            'Doğurganlık tahmini çıkarabilmek için önce son regl tarihinizi kaydetmeniz gerekir.'
+          }
+          actionLabel="Regl takibini ayarla"
+          onAction={() => router.push('/setup/period')}
+        />
+      </EditorialScreen>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {header}
+    <EditorialScreen
+      kicker="Kişisel döngü analizi"
+      title="Doğurganlık rehberi"
+      subtitle="Kendi döngü uzunluğunuz ve kayıtlarınıza göre hesaplandı"
+    >
+      <IllustratedBanner
+        image={AppImages.artFertilityBloom}
+        kicker="Bu döngü"
+        title={data.monthlyChance != null ? `Tahmini şans: %${Math.round(data.monthlyChance)}` : 'Doğurganlık özeti'}
+        subtitle={data.phase?.label ?? 'Döngü kayıtlarınıza göre güncel durum'}
+        height={146}
+      />
 
-      {/* Tabs */}
-      <View style={styles.tabRow}>
-        {([
-          { key: 'calc', label: 'Şans Hesaplayıcı' },
-          { key: 'window', label: 'Doğurganlık Pencerem' },
-          { key: 'tips', label: 'Size Özel Öneriler' },
-        ] as Array<{ key: TabKey; label: string }>).map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              style={[
-                styles.tabChip,
-                { backgroundColor: isActive ? Colors.floTeal : isDark ? colors.card : '#F3F4F6' },
-              ]}
-              onPress={() => setActiveTab(tab.key)}
-            >
-              <Text style={[styles.tabText, { color: isActive ? '#FFFFFF' : colors.text }]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <EditorialPillTabs
+        items={[
+          { key: 'calc', label: 'Hesap' },
+          { key: 'window', label: 'Pencerem' },
+          { key: 'tips', label: 'Öneriler' },
+        ]}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+      />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {activeTab === 'calc' && (
-          <View style={{ gap: 14 }}>
-            {/* Monthly chance hero */}
-            <View
-              style={[
-                styles.heroCard,
-                { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight, borderColor: Colors.floTeal + '30' },
-              ]}
-            >
-              <View
-                style={[
-                  styles.chanceCircle,
-                  { borderColor: Colors.floTeal, backgroundColor: isDark ? '#162424' : '#FFFFFF' },
-                ]}
-              >
-                <Text style={[styles.chancePercent, { color: Colors.floTeal }]}>
+      {activeTab === 'calc' && (
+        <View style={{ gap: 12 }}>
+          <RevealView delay={30}>
+            <View style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.chanceRing, { borderColor: colors.floTeal, backgroundColor: colors.floTealLight }]}>
+                <Text style={[styles.chancePercent, { color: colors.floTeal }]}>
                   {data.monthlyChance != null ? `%${Math.round(data.monthlyChance)}` : '—'}
                 </Text>
               </View>
-              <Text style={[styles.heroSub, { color: colors.text }]}>Bu döngüdeki gebe kalma şansınız</Text>
+              <Text style={[styles.heroSub, { color: colors.text }]}>
+                Bu döngüdeki gebe kalma şansı
+              </Text>
               <Text style={[styles.heroDesc, { color: colors.textSecondary }]}>
-                Bu oran genel bir ortalama değil. Sizin kendi regl kayıtlarınız, döngü uzunluğunuz ve düzenliliğiniz,
-                yaşınız ve profilinize girdiğiniz sağlık bilgileriniz birlikte değerlendirilerek hesaplandı.
+                Bu oran genel bir ortalama yerine regl düzenliliğiniz, döngü süreniz ve profil bilgileriniz birlikte değerlendirilerek üretilir.
               </Text>
 
               {(data.cycleLength != null || data.cycleCount != null || data.cycleVariation != null) && (
                 <View style={styles.metaRow}>
                   {data.cycleLength != null && (
-                    <Text style={[styles.metaChip, { color: Colors.floTeal, borderColor: Colors.floTeal + '40' }]}>
+                    <Text style={[styles.metaChip, { color: colors.floTeal, backgroundColor: colors.floTealLight }]}>
                       Döngü {data.cycleLength} gün
                     </Text>
                   )}
                   {data.cycleVariation != null && (
-                    <Text style={[styles.metaChip, { color: Colors.floTeal, borderColor: Colors.floTeal + '40' }]}>
+                    <Text style={[styles.metaChip, { color: colors.floTeal, backgroundColor: colors.floTealLight }]}>
                       ±{data.cycleVariation} gün sapma
                     </Text>
                   )}
                   {data.cycleCount != null && (
-                    <Text style={[styles.metaChip, { color: Colors.floTeal, borderColor: Colors.floTeal + '40' }]}>
-                      {data.cycleCount} döngü kaydı
+                    <Text style={[styles.metaChip, { color: colors.floTeal, backgroundColor: colors.floTealLight }]}>
+                      {data.cycleCount} kayıt
                     </Text>
                   )}
                 </View>
               )}
             </View>
+          </RevealView>
 
-            {/* Factors */}
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Bu Oranı Etkileyen Faktörler</Text>
-              <Text style={[styles.cardSubText, { color: colors.textSecondary }]}>
-                Aşağıdaki her başlık, sizin verilerinizden okunan ve şansınızı yukarı ya da aşağı çeken bir etkendir.
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Oranı etkileyen başlıklar</Text>
+            {factors.length === 0 ? (
+              <Text style={[styles.bodyText, { color: colors.textMuted }]}>
+                Döngü kayıtlarınız arttıkça bu alanda kişisel etkenler listelenir.
               </Text>
-
-              {factors.length === 0 ? (
-                <Text style={[styles.mucusDesc, { color: colors.textMuted }]}>
-                  Faktör analizi için henüz yeterli bilgi yok. Profilinizi ve döngü kayıtlarınızı tamamladıkça burası
-                  dolacak.
-                </Text>
-              ) : (
-                <View style={styles.mucusList}>
-                  {factors.map((factor, idx) => {
-                    const badge = impactColor(factor.impact);
-                    return (
-                      <View key={`${factor.label}-${idx}`} style={[styles.mucusItem, { borderColor: colors.border }]}>
-                        <View style={styles.mucusTop}>
-                          <Text style={[styles.mucusPhase, { color: colors.text, flex: 1 }]}>{factor.label}</Text>
-                          <View style={[styles.mucusTag, { backgroundColor: badge + '20' }]}>
-                            <Text style={[styles.mucusTagText, { color: badge }]}>
-                              {(factor.impact ?? 'bilinmiyor').toLocaleUpperCase('tr-TR')}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={[styles.mucusDesc, { color: colors.textSecondary }]}>{factor.detail}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'window' && (
-          <View style={{ gap: 14 }}>
-            {/* Phase summary */}
-            <View
-              style={[
-                styles.card,
-                { backgroundColor: isDark ? '#2D2030' : '#F9F7F8', borderColor: Colors.floPurple + '30' },
-              ]}
-            >
-              {data.currentCycleDay != null && (
-                <Text style={[styles.summaryDay, { color: Colors.floPurple }]}>
-                  Döngünüzün {data.currentCycleDay}. günündesiniz
-                </Text>
-              )}
-              {data.phase && (
-                <>
-                  <Text style={[styles.summaryPhase, { color: colors.text }]}>{data.phase.label}</Text>
-                  <Text style={[styles.summaryDesc, { color: colors.textSecondary }]}>{data.phase.description}</Text>
-                </>
-              )}
-              <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.summaryMetaRow}>
-                <Ionicons name="egg-outline" size={16} color={Colors.floPink} />
-                <Text style={[styles.summaryMetaText, { color: colors.textSecondary }]}>
-                  Tahmini sonraki yumurtlama: {formatTrDate(data.nextOvulationDate)}
-                </Text>
-              </View>
-              {data.ovulationDay != null && (
-                <View style={styles.summaryMetaRow}>
-                  <Ionicons name="calendar-outline" size={16} color={Colors.floPink} />
-                  <Text style={[styles.summaryMetaText, { color: colors.textSecondary }]}>
-                    Yumurtlama genellikle döngünüzün {data.ovulationDay}. gününde
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Fertile window rows */}
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Doğurganlık Pencerem</Text>
-              <Text style={[styles.cardSubText, { color: colors.textSecondary }]}>
-                Gebe kalma şansınızın en yüksek olduğu günler, kendi döngü uzunluğunuza göre sıralandı.
-              </Text>
-
-              {fertileWindow.length === 0 ? (
-                <Text style={[styles.mucusDesc, { color: colors.textMuted }]}>
-                  Doğurganlık pencereniz için henüz yeterli döngü kaydı bulunmuyor.
-                </Text>
-              ) : (
-                <View style={styles.windowRow}>
-                  {fertileWindow.map((item, idx) => (
-                    <View
-                      key={`${item.date}-${idx}`}
-                      style={[
-                        styles.winItem,
-                        {
-                          backgroundColor: item.isToday
-                            ? Colors.floTeal + (isDark ? '25' : '18')
-                            : isDark
-                              ? '#2D2030'
-                              : '#F9F7F8',
-                          borderColor: item.isToday ? Colors.floTeal : 'transparent',
-                        },
-                      ]}
-                    >
-                      <View style={styles.winHeader}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.winDate, { color: colors.text }]}>
-                            {formatTrDate(item.date)}
-                            {item.isToday ? ' • Bugün' : ''}
-                          </Text>
-                          <Text style={[styles.winLabel, { color: colors.textSecondary }]}>{item.label}</Text>
-                        </View>
-                        <Text style={[styles.winChance, { color: item.isToday ? Colors.floTeal : colors.text }]}>
-                          %{Math.round(item.chance ?? 0)}
-                        </Text>
-                      </View>
-                      <View style={[styles.barTrack, { backgroundColor: isDark ? '#3D2D42' : '#EAE2EC' }]}>
-                        <View
-                          style={[
-                            styles.barFill,
-                            {
-                              width: `${Math.max(4, Math.round(((item.chance ?? 0) / maxChance) * 100))}%`,
-                              backgroundColor: item.isToday ? Colors.floTeal : Colors.floPink,
-                            },
-                          ]}
-                        />
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* BBT Shortcut */}
-            <Pressable
-              style={[styles.bbtLinkBtn, { backgroundColor: Colors.floPurple }]}
-              onPress={() => router.push('/period/bbt-chart')}
-            >
-              <Ionicons name="thermometer-outline" size={22} color="#FFFFFF" />
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.bbtLinkTitle}>Bazal Vücut Sıcaklığı (BBT) Grafiği</Text>
-                <Text style={styles.bbtLinkSub}>Yumurtlama gününü sıcaklık artışıyla doğrula</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        )}
-
-        {activeTab === 'tips' && (
-          <View style={{ gap: 12 }}>
-            {tips.length === 0 ? (
-              <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Öneri bulunamadı</Text>
-                <Text style={[styles.cardSubText, { color: colors.textSecondary }]}>
-                  Size özel öneriler oluşturabilmemiz için döngü kayıtlarınızı ve sağlık bilgilerinizi güncel tutun.
-                </Text>
-              </View>
             ) : (
-              tips.map((tip, idx) => (
-                <View
-                  key={`${tip.title}-${idx}`}
-                  style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-                >
+              <View style={{ gap: 10 }}>
+                {factors.map((factor, idx) => {
+                  const tone = impactTone(factor.impact, colors.textMuted);
+                  return (
+                    <View key={`${factor.label}-${idx}`} style={[styles.factorItem, { borderColor: colors.border }]}>
+                      <View style={styles.factorTop}>
+                        <Text style={[styles.factorLabel, { color: colors.text }]}>{factor.label}</Text>
+                        <View style={[styles.tag, { backgroundColor: tone + '1A' }]}>
+                          <Text style={[styles.tagText, { color: tone }]}>
+                            {factor.impact ?? 'Nötr'}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.bodyText, { color: colors.textSecondary }]}>{factor.detail}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+
+      {activeTab === 'window' && (
+        <View style={{ gap: 12 }}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {data.currentCycleDay != null && (
+              <Text style={[styles.summaryDay, { color: colors.primary }]}>
+                Döngünün {data.currentCycleDay}. günü
+              </Text>
+            )}
+            {data.phase && (
+              <>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{data.phase.label}</Text>
+                <Text style={[styles.bodyText, { color: colors.textSecondary }]}>{data.phase.description}</Text>
+              </>
+            )}
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <View style={styles.metaLine}>
+              <Ionicons name="leaf-outline" size={16} color={colors.floTeal} />
+              <Text style={[styles.bodyText, { color: colors.textSecondary }]}>
+                Tahmini yumurtlama: {formatTrDate(data.nextOvulationDate)}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Doğurgan günler</Text>
+            {fertileWindow.length === 0 ? (
+              <Text style={[styles.bodyText, { color: colors.textMuted }]}>
+                Henüz yeterli döngü kaydı bulunmuyor.
+              </Text>
+            ) : (
+              <View style={{ gap: 9 }}>
+                {fertileWindow.map((item, idx) => (
+                  <View
+                    key={`${item.date}-${idx}`}
+                    style={[
+                      styles.winItem,
+                      {
+                        backgroundColor: item.isToday ? colors.floTealLight : colors.inputBg,
+                        borderColor: item.isToday ? colors.floTeal : 'transparent',
+                      },
+                    ]}
+                  >
+                    <View style={styles.winHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.winDate, { color: colors.text }]}>
+                          {formatTrDate(item.date)}
+                          {item.isToday ? ' · Bugün' : ''}
+                        </Text>
+                        <Text style={[styles.winLabel, { color: colors.textSecondary }]}>{item.label}</Text>
+                      </View>
+                      <Text style={[styles.winChance, { color: item.isToday ? colors.floTeal : colors.text }]}>
+                        %{Math.round(item.chance ?? 0)}
+                      </Text>
+                    </View>
+                    <View style={[styles.barTrack, { backgroundColor: colors.border }]}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${Math.max(4, Math.round(((item.chance ?? 0) / maxChance) * 100))}%` as any,
+                            backgroundColor: item.isToday ? colors.floTeal : colors.primary,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+
+          <SpringButton
+            title="BBT sıcaklık grafiğine git"
+            icon="thermometer-outline"
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/period/bbt-chart');
+            }}
+          />
+        </View>
+      )}
+
+      {activeTab === 'tips' && (
+        <View style={{ gap: 10 }}>
+          {tips.length === 0 ? (
+            <EditorialEmptyState
+              icon="bulb-outline"
+              title="Öneri hazırlanıyor"
+              message="Döngü kayıtlarınızı güncel tuttukça burada kişisel öneriler görünecektir."
+            />
+          ) : (
+            tips.map((tip, idx) => (
+              <RevealView key={`${tip.title}-${idx}`} delay={Math.min(idx * 30, 180)}>
+                <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <View style={styles.tipHeaderRow}>
-                    <View style={[styles.tipNumCircle, { backgroundColor: Colors.floPink }]}>
-                      <Text style={styles.tipNumText}>{idx + 1}</Text>
+                    <View style={[styles.tipNumCircle, { backgroundColor: colors.accentLight }]}>
+                      <Text style={[styles.tipNumText, { color: colors.primary }]}>{idx + 1}</Text>
                     </View>
                     <Text style={[styles.tipItemTitle, { color: colors.text }]}>{tip.title}</Text>
                   </View>
-                  <Text style={[styles.tipItemDesc, { color: colors.textSecondary }]}>{tip.body}</Text>
+                  <Text style={[styles.bodyText, { color: colors.textSecondary }]}>{tip.body}</Text>
                 </View>
-              ))
-            )}
-          </View>
-        )}
+              </RevealView>
+            ))
+          )}
+        </View>
+      )}
 
-        <MedicalDisclaimer variant="fertility" style={{ marginTop: 16 }} />
-      </ScrollView>
-    </View>
+      <MedicalDisclaimer variant="fertility" style={{ marginTop: 16 }} />
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 17, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
-  centerText: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  emptyTitle: { fontSize: 17, fontWeight: '800', textAlign: 'center' },
-  primaryBtn: {
-    flexDirection: 'row',
+  heroCard: { padding: 20, borderRadius: 22, borderWidth: 1, alignItems: 'center' },
+  chanceRing: {
+    width: 118,
+    height: 118,
+    borderRadius: 59,
+    borderWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: 16,
-    marginTop: 8,
+    marginBottom: 12,
   },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  tabRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 6, marginBottom: 12, flexWrap: 'wrap' },
-  tabChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
-  tabText: { fontSize: 12, fontWeight: '700' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  heroCard: { padding: 20, borderRadius: 24, borderWidth: 1, alignItems: 'center' },
-  chanceCircle: {
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    borderWidth: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  chancePercent: { fontSize: 38, fontWeight: '900', letterSpacing: -1 },
-  heroSub: { fontSize: 16, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
-  heroDesc: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 14 },
+  chancePercent: { fontFamily: Fonts.serifSemiBold, fontSize: 34 },
+  heroSub: { fontFamily: Fonts.serifSemiBold, fontSize: 18, textAlign: 'center', marginBottom: 6 },
+  heroDesc: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 12 },
   metaChip: {
-    fontSize: 11,
-    fontWeight: '700',
-    borderWidth: 1,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
     overflow: 'hidden',
   },
   card: { padding: 16, borderRadius: 20, borderWidth: 1 },
-  cardTitle: { fontSize: 16, fontWeight: '800', marginBottom: 6 },
-  cardSubText: { fontSize: 13, lineHeight: 18, marginBottom: 14 },
-  summaryDay: { fontSize: 15, fontWeight: '900', marginBottom: 6 },
-  summaryPhase: { fontSize: 17, fontWeight: '800', marginBottom: 4 },
-  summaryDesc: { fontSize: 13, lineHeight: 19 },
-  summaryDivider: { height: 1, marginVertical: 12 },
-  summaryMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  summaryMetaText: { fontSize: 12.5, flex: 1 },
-  windowRow: { gap: 10, marginTop: 2 },
-  winItem: { padding: 12, borderRadius: 14, borderWidth: 1.5, gap: 8 },
+  cardTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17.5, marginBottom: 8 },
+  bodyText: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
+  factorItem: { padding: 12, borderRadius: 14, borderWidth: 1, gap: 4 },
+  factorTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  factorLabel: { flex: 1, fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  tagText: { fontFamily: Fonts.sansBold, fontSize: 10.5 },
+  summaryDay: { fontFamily: Fonts.sansBold, fontSize: 12.5, marginBottom: 4 },
+  divider: { height: 1, marginVertical: 12 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  winItem: { padding: 12, borderRadius: 14, borderWidth: 1.2, gap: 8 },
   winHeader: { flexDirection: 'row', alignItems: 'center' },
-  winDate: { fontSize: 13.5, fontWeight: '800' },
-  winLabel: { fontSize: 11.5, marginTop: 1 },
-  winChance: { fontSize: 16, fontWeight: '900', marginLeft: 8 },
-  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4 },
-  bbtLinkBtn: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 18 },
-  bbtLinkTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  bbtLinkSub: { color: '#FFFFFF', fontSize: 12, opacity: 0.9, marginTop: 1 },
-  mucusList: { gap: 10 },
-  mucusItem: { padding: 12, borderRadius: 14, borderWidth: 1 },
-  mucusTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 },
-  mucusPhase: { fontSize: 14, fontWeight: '700' },
-  mucusTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  mucusTagText: { fontSize: 10, fontWeight: '800' },
-  mucusDesc: { fontSize: 12.5, lineHeight: 18 },
+  winDate: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  winLabel: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
+  winChance: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
+  barTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 3 },
   tipHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
   tipNumCircle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tipNumText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  tipItemTitle: { fontSize: 15, fontWeight: '800', flex: 1 },
-  tipItemDesc: { fontSize: 13, lineHeight: 19 },
+  tipNumText: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  tipItemTitle: { flex: 1, fontFamily: Fonts.sansBold, fontSize: 14.5 },
 });

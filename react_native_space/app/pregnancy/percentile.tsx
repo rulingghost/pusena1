@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { useAuth } from '@/src/contexts/AuthContext';
+import { isMaleUser } from '@/src/utils/gender';
 import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
 import { computeGrowth, type Sex } from '@/src/data/whoGrowth';
 import { ageInDays, loadBabyProfile, saveBabyProfile, type BabyProfile } from '@/src/data/babyProfile';
 import { localDateKey } from '@/src/utils/dateOnly';
+import { EditorialEmptyState, EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const FEATURE_KEY = 'baby_growth_records';
 
@@ -28,15 +30,10 @@ interface GrowthRecord {
 }
 
 export default function PercentileScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const router = useRouter();
-
-  if (user?.gender === 'MALE') {
-    router.replace('/tabs/home');
-    return null;
-  }
+  const male = isMaleUser(user);
 
   const [profile, setProfile] = useState<BabyProfile>({ birthDate: null, sex: 'unknown' });
   const [records, setRecords] = useState<GrowthRecord[]>([]);
@@ -45,6 +42,10 @@ export default function PercentileScreen() {
   const [inWeight, setInWeight] = useState('');
   const [inHeight, setInHeight] = useState('');
   const [inHead, setInHead] = useState('');
+
+  useEffect(() => {
+    if (male) router.replace('/tabs/home');
+  }, [male, router]);
 
   useEffect(() => {
     let active = true;
@@ -76,15 +77,15 @@ export default function PercentileScreen() {
     const h = parseFloat(inHeight.replace(',', '.'));
     const hd = parseFloat(inHead.replace(',', '.'));
     if (!profile.birthDate || profile.sex === 'unknown') {
-      Alert.alert('Eksik profil', 'Önce doğum tarihi ve cinsiyet girin. DSÖ eğrileri kız/erkek için ayrıdır; uydurma persentil göstermiyoruz.');
+      Alert.alert('Eksik profil', 'Önce doğum tarihi ve cinsiyet seçin.');
       return;
     }
     if (ageMonths == null || ageMonths > 24) {
       Alert.alert('Yaş aralığı', 'Bu tablo 0–24 ay DSÖ standartları içindir.');
       return;
     }
-    if (isNaN(w) || w < 1 || w > 25 || isNaN(h) || h < 40 || h > 100) {
-      Alert.alert('Geçersiz ölçüm', 'Kilo (kg) ve boy (cm) gerçekçi aralıkta olmalı.');
+    if (Number.isNaN(w) || w < 1 || w > 25 || Number.isNaN(h) || h < 40 || h > 100) {
+      Alert.alert('Geçersiz ölçüm', 'Kilo ve boy değerlerini kontrol edin.');
       return;
     }
     const result = computeGrowth({
@@ -92,7 +93,7 @@ export default function PercentileScreen() {
       ageMonths,
       weightKg: w,
       heightCm: h,
-      headCm: isNaN(hd) ? undefined : hd,
+      headCm: Number.isNaN(hd) ? undefined : hd,
     });
     const rec: GrowthRecord = {
       id: `${Date.now()}`,
@@ -100,7 +101,7 @@ export default function PercentileScreen() {
       ageMonths,
       weightKg: w,
       heightCm: h,
-      headCm: isNaN(hd) ? 0 : hd,
+      headCm: Number.isNaN(hd) ? 0 : hd,
       weightPercentile: result.weightPercentile,
       lengthPercentile: result.lengthPercentile,
       headPercentile: result.headPercentile,
@@ -110,33 +111,42 @@ export default function PercentileScreen() {
     setInWeight('');
     setInHeight('');
     setInHead('');
+    triggerHaptic('success');
     Alert.alert('Kaydedildi', result.note);
   };
 
   const latest = records[0];
-  const latestResult = latest && profile.sex !== 'unknown'
-    ? computeGrowth({ sex: profile.sex as Sex, ageMonths: latest.ageMonths, weightKg: latest.weightKg, heightCm: latest.heightCm, headCm: latest.headCm || undefined })
-    : null;
+  const latestResult =
+    latest && profile.sex !== 'unknown'
+      ? computeGrowth({
+          sex: profile.sex as Sex,
+          ageMonths: latest.ageMonths,
+          weightKg: latest.weightKg,
+          heightCm: latest.heightCm,
+          headCm: latest.headCm || undefined,
+        })
+      : null;
+
+  if (male) return null;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Bebek Büyüme & Persentil</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>DSÖ 2006 — sadece girdiğiniz ölçümler</Text>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <EditorialScreen
+      kicker="DSÖ 2006 eğrileri"
+      title="Büyüme ve persentil"
+      subtitle="Yalnızca girdiğiniz gerçek ölçümlere göre hesaplanır"
+    >
+      <RevealView delay={25}>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Bebek profili</Text>
-          <Pressable style={[styles.rowBtn, { borderColor: colors.border }]} onPress={() => setShowBirthPicker(true)}>
-            <Text style={{ color: colors.textMuted }}>Doğum tarihi</Text>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>
-              {profile.birthDate ? `${new Date(profile.birthDate + 'T00:00:00').toLocaleDateString('tr-TR')} (${ageMonths ?? '—'} ay)` : 'Seçin'}
+          <Pressable
+            style={[styles.rowBtn, { borderBottomColor: colors.border }]}
+            onPress={() => setShowBirthPicker(true)}
+          >
+            <Text style={[styles.rowLbl, { color: colors.textSecondary }]}>Doğum tarihi</Text>
+            <Text style={[styles.rowVal, { color: colors.text }]}>
+              {profile.birthDate
+                ? `${new Date(profile.birthDate + 'T00:00:00').toLocaleDateString('tr-TR')} (${ageMonths ?? '—'} ay)`
+                : 'Seçin'}
             </Text>
           </Pressable>
           <View style={styles.sexRow}>
@@ -145,85 +155,119 @@ export default function PercentileScreen() {
               return (
                 <Pressable
                   key={s}
-                  style={[styles.sexChip, { backgroundColor: sel ? Colors.floTeal : isDark ? '#2D2030' : '#F3F4F6' }]}
+                  style={[
+                    styles.sexChip,
+                    {
+                      backgroundColor: sel ? colors.floTeal : colors.inputBg,
+                      borderColor: sel ? colors.floTeal : colors.border,
+                    },
+                  ]}
                   onPress={async () => {
+                    triggerHaptic('selection');
                     const next = { ...profile, sex: s };
                     setProfile(next);
                     await saveBabyProfile(next, user?.id);
                   }}
                 >
-                  <Text style={{ color: sel ? '#fff' : colors.text, fontWeight: '700' }}>{s === 'girl' ? 'Kız' : 'Erkek'}</Text>
+                  <Text style={[styles.sexText, { color: sel ? '#FFFFFF' : colors.text }]}>
+                    {s === 'girl' ? 'Kız' : 'Erkek'}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
+      </RevealView>
 
-        {latest && latestResult ? (
-          <View style={[styles.summaryCard, { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight, borderColor: Colors.floTeal + '30' }]}>
-            <Text style={[styles.sumLabel, { color: Colors.floTeal }]}>SON ÖLÇÜM · {latest.ageMonths} ay</Text>
+      {latest && latestResult ? (
+        <RevealView delay={50}>
+          <View style={[styles.summaryCard, { backgroundColor: colors.floTealLight, borderColor: colors.floTeal + '40' }]}>
+            <Text style={[styles.sumLabel, { color: colors.floTeal }]}>Son ölçüm · {latest.ageMonths} ay</Text>
             <Text style={[styles.sumWeight, { color: colors.text }]}>{latest.weightKg} kg</Text>
             <Text style={[styles.note, { color: colors.textSecondary }]}>{latestResult.note}</Text>
             <View style={styles.statsRow}>
-              <View style={[styles.statBox, { backgroundColor: isDark ? '#2D2030' : '#FFFFFF' }]}>
-                <Text style={[styles.statVal, { color: Colors.floTeal }]}>
+              <View style={[styles.statBox, { backgroundColor: colors.card }]}>
+                <Text style={[styles.statVal, { color: colors.floTeal }]}>
                   {latest.weightPercentile != null ? `${latest.weightPercentile}.p` : '—'}
                 </Text>
-                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Kilo persentil</Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Kilo</Text>
               </View>
-              <View style={[styles.statBox, { backgroundColor: isDark ? '#2D2030' : '#FFFFFF' }]}>
-                <Text style={[styles.statVal, { color: Colors.floTeal }]}>
+              <View style={[styles.statBox, { backgroundColor: colors.card }]}>
+                <Text style={[styles.statVal, { color: colors.floTeal }]}>
                   {latest.lengthPercentile != null ? `${latest.lengthPercentile}.p` : '—'}
                 </Text>
-                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Boy persentil</Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Boy</Text>
               </View>
-              <View style={[styles.statBox, { backgroundColor: isDark ? '#2D2030' : '#FFFFFF' }]}>
-                <Text style={[styles.statVal, { color: Colors.floPink }]}>
+              <View style={[styles.statBox, { backgroundColor: colors.card }]}>
+                <Text style={[styles.statVal, { color: colors.primary }]}>
                   {latest.headPercentile != null ? `${latest.headPercentile}.p` : '—'}
                 </Text>
-                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Baş persentil</Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>Baş çevresi</Text>
               </View>
             </View>
           </View>
-        ) : (
-          <Text style={[styles.empty, { color: colors.textMuted }]}>
-            Örnek eğri yok. Doğum tarihi, cinsiyet ve kendi tartı/boyunuz olmadan persentil üretilmez.
-          </Text>
-        )}
+        </RevealView>
+      ) : (
+        <EditorialEmptyState
+          icon="stats-chart-outline"
+          title="Ölçüm bekleniyor"
+          message="Doğum tarihi, cinsiyet ve ilk ölçüm girildiğinde DSÖ persentil bandı burada hesaplanır."
+        />
+      )}
 
-        <View style={[styles.addCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.addTitle, { color: colors.text }]}>Bugünün ölçümü</Text>
-          <View style={styles.inputsRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Kilo (kg)</Text>
-              <TextInput style={[styles.inp, { color: colors.text, borderColor: colors.border }]} keyboardType="decimal-pad" value={inWeight} onChangeText={setInWeight} placeholder="3.6" placeholderTextColor={colors.textMuted} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Boy (cm)</Text>
-              <TextInput style={[styles.inp, { color: colors.text, borderColor: colors.border }]} keyboardType="decimal-pad" value={inHeight} onChangeText={setInHeight} placeholder="52" placeholderTextColor={colors.textMuted} />
-            </View>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Bugünün ölçümü</Text>
+        <View style={styles.inputsRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Kilo (kg)</Text>
+            <TextInput
+              style={[styles.inp, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg }]}
+              keyboardType="decimal-pad"
+              value={inWeight}
+              onChangeText={setInWeight}
+              placeholder="3.6"
+              placeholderTextColor={colors.textMuted}
+            />
           </View>
-          <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Baş çevresi (cm, isteğe bağlı)</Text>
-          <TextInput style={[styles.inp, { color: colors.text, borderColor: colors.border }]} keyboardType="decimal-pad" value={inHead} onChangeText={setInHead} placeholder="35.5" placeholderTextColor={colors.textMuted} />
-          <Pressable style={[styles.addBtn, { backgroundColor: Colors.floTeal }]} onPress={handleAdd}>
-            <Text style={styles.addBtnText}>Persentili hesapla ve kaydet</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Boy (cm)</Text>
+            <TextInput
+              style={[styles.inp, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg }]}
+              keyboardType="decimal-pad"
+              value={inHeight}
+              onChangeText={setInHeight}
+              placeholder="52"
+              placeholderTextColor={colors.textMuted}
+            />
+          </View>
+        </View>
+        <Text style={[styles.inpLabel, { color: colors.textMuted }]}>Baş çevresi (cm, isteğe bağlı)</Text>
+        <TextInput
+          style={[styles.inp, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg, marginBottom: 14 }]}
+          keyboardType="decimal-pad"
+          value={inHead}
+          onChangeText={setInHead}
+          placeholder="35.5"
+          placeholderTextColor={colors.textMuted}
+        />
+        <SpringButton title="Persentili hesapla ve kaydet" icon="calculator-outline" onPress={handleAdd} />
+      </View>
+
+      {records.map((r) => (
+        <View key={r.id} style={[styles.tableRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowWeight, { color: colors.text }]}>
+              {r.weightKg} kg · {r.heightCm} cm · {r.ageMonths} ay
+            </Text>
+            <Text style={[styles.rowHead, { color: colors.textMuted }]}>
+              {new Date(r.date).toLocaleDateString('tr-TR')} · kilo {r.weightPercentile ?? '—'}.p · boy {r.lengthPercentile ?? '—'}.p
+            </Text>
+          </View>
+          <Pressable onPress={() => setRecords((prev) => prev.filter((x) => x.id !== r.id))} hitSlop={8}>
+            <Ionicons name="trash-outline" size={18} color="#B94A48" />
           </Pressable>
         </View>
-
-        {records.map((r) => (
-          <View key={r.id} style={[styles.tableRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowWeight, { color: colors.text }]}>{r.weightKg} kg · {r.heightCm} cm · {r.ageMonths} ay</Text>
-              <Text style={[styles.rowHead, { color: colors.textMuted }]}>
-                {new Date(r.date).toLocaleDateString('tr-TR')} · kilo {r.weightPercentile ?? '—'}.p · boy {r.lengthPercentile ?? '—'}.p
-              </Text>
-            </View>
-            <Pressable onPress={() => setRecords((prev) => prev.filter((x) => x.id !== r.id))} hitSlop={8}>
-              <Ionicons name="trash-outline" size={18} color={Colors.danger} />
-            </Pressable>
-          </View>
-        ))}
-      </ScrollView>
+      ))}
 
       <DatePickerModal
         visible={showBirthPicker}
@@ -236,41 +280,48 @@ export default function PercentileScreen() {
         }}
         selectedDate={profile.birthDate ? new Date(profile.birthDate + 'T00:00:00') : new Date()}
         maxDate={new Date()}
-        accentColor={Colors.floTeal}
+        accentColor={colors.floTeal}
       />
-    </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  card: { padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 12 },
-  cardTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
+  card: { padding: 16, borderRadius: 20, borderWidth: 1, marginBottom: 14 },
+  cardTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17, marginBottom: 10 },
   rowBtn: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1 },
-  sexRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  sexChip: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
-  summaryCard: { padding: 18, borderRadius: 22, borderWidth: 1, marginBottom: 12 },
-  sumLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  sumWeight: { fontSize: 32, fontWeight: '900', marginTop: 2 },
-  note: { fontSize: 12.5, lineHeight: 18, marginVertical: 8 },
+  rowLbl: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
+  rowVal: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  sexRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  sexChip: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, alignItems: 'center' },
+  sexText: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  summaryCard: { padding: 18, borderRadius: 22, borderWidth: 1, marginBottom: 14 },
+  sumLabel: { fontFamily: Fonts.sansBold, fontSize: 11.5, letterSpacing: 0.5 },
+  sumWeight: { fontFamily: Fonts.serifSemiBold, fontSize: 32, marginTop: 2 },
+  note: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19, marginVertical: 8 },
   statsRow: { flexDirection: 'row', gap: 8 },
-  statBox: { flex: 1, padding: 10, borderRadius: 12, alignItems: 'center' },
-  statVal: { fontSize: 15, fontWeight: '800', marginBottom: 2 },
-  statLbl: { fontSize: 10, textAlign: 'center' },
-  empty: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
-  addCard: { padding: 16, borderRadius: 18, borderWidth: 1, marginBottom: 16 },
-  addTitle: { fontSize: 15, fontWeight: '800', marginBottom: 12 },
+  statBox: { flex: 1, padding: 11, borderRadius: 13, alignItems: 'center' },
+  statVal: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 2 },
+  statLbl: { fontFamily: Fonts.sansRegular, fontSize: 11 },
   inputsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
-  inpLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-  inp: { height: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, fontSize: 14, fontWeight: '700', marginBottom: 8 },
-  addBtn: { paddingVertical: 12, borderRadius: 14, alignItems: 'center' },
-  addBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  tableRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, marginBottom: 8, gap: 8 },
-  rowWeight: { fontSize: 14, fontWeight: '800' },
-  rowHead: { fontSize: 12, marginTop: 2 },
+  inpLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 12, marginBottom: 5 },
+  inp: {
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14.5,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 8,
+    gap: 8,
+  },
+  rowWeight: { fontFamily: Fonts.sansBold, fontSize: 14 },
+  rowHead: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 2 },
 });

@@ -1,11 +1,25 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, Pressable, Modal, StyleSheet, ScrollView } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/contexts/ThemeContext';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
+import { triggerHaptic } from '@/src/components/MotionKit';
 
 const DAYS_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS_TR = [
+  'Ocak',
+  'Şubat',
+  'Mart',
+  'Nisan',
+  'Mayıs',
+  'Haziran',
+  'Temmuz',
+  'Ağustos',
+  'Eylül',
+  'Ekim',
+  'Kasım',
+  'Aralık',
+];
 
 const toValidDate = (val: unknown): Date => {
   if (!val) return new Date();
@@ -40,9 +54,12 @@ export function DatePickerModal({
   accentColor,
 }: DatePickerModalProps) {
   const { colors } = useAppTheme();
-  const accent = accentColor ?? Colors.primary;
+  const accent = accentColor ?? colors.primary;
 
-  const targetDate = useMemo(() => toValidDate(selectedDate ?? currentDate ?? value), [selectedDate, currentDate, value]);
+  const targetDate = useMemo(
+    () => toValidDate(selectedDate ?? currentDate ?? value),
+    [selectedDate, currentDate, value],
+  );
   const max = useMemo(() => (maxDate ? toValidDate(maxDate) : undefined), [maxDate]);
   const min = useMemo(() => (minDate ? toValidDate(minDate) : undefined), [minDate]);
 
@@ -59,10 +76,9 @@ export function DatePickerModal({
   const year = isNaN(viewDate.getFullYear()) ? new Date().getFullYear() : viewDate.getFullYear();
   const month = isNaN(viewDate.getMonth()) ? new Date().getMonth() : viewDate.getMonth();
 
-  // Year range for picker
   const currentYear = new Date().getFullYear();
-  const minYear = min ? min.getFullYear() : (currentYear - 60);
-  const maxYear = max ? max.getFullYear() : (currentYear + 10);
+  const minYear = min ? min.getFullYear() : currentYear - 60;
+  const maxYear = max ? max.getFullYear() : currentYear + 10;
 
   const years = useMemo(() => {
     const arr: number[] = [];
@@ -105,9 +121,8 @@ export function DatePickerModal({
     setViewDate(d);
   };
 
-  const isSelected = (day: number) => {
-    return targetDate.getDate() === day && targetDate.getMonth() === month && targetDate.getFullYear() === year;
-  };
+  const isSelected = (day: number) =>
+    targetDate.getDate() === day && targetDate.getMonth() === month && targetDate.getFullYear() === year;
 
   const isDisabled = (day: number) => {
     const d = new Date(year, month, day);
@@ -123,6 +138,7 @@ export function DatePickerModal({
 
   const handleSelect = (day: number) => {
     if (isDisabled(day)) return;
+    triggerHaptic('light');
     const d = new Date(year, month, day, 12, 0, 0);
     onSelect(d);
     onClose();
@@ -150,49 +166,57 @@ export function DatePickerModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={[styles.modal, { backgroundColor: colors.card }]} onPress={() => {}}>
+        <Pressable
+          style={[styles.modal, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}
+          onPress={() => {}}
+        >
           {viewMode === 'calendar' ? (
             <>
-              {/* Header - Yıl ve Ay Değiştirme Butonları */}
               <View style={styles.calHeader}>
                 <View style={styles.navGroup}>
-                  <Pressable onPress={prevYear} style={styles.navBtn} hitSlop={6} accessibilityLabel="Önceki Yıl">
-                    <Ionicons name="play-back" size={16} color={accent} />
+                  <Pressable onPress={prevYear} style={styles.navBtn} hitSlop={6} accessibilityLabel="Önceki yıl">
+                    <Ionicons name="play-back" size={15} color={accent} />
                   </Pressable>
-                  <Pressable onPress={prevMonth} style={styles.navBtn} hitSlop={6} accessibilityLabel="Önceki Ay">
+                  <Pressable onPress={prevMonth} style={styles.navBtn} hitSlop={6} accessibilityLabel="Önceki ay">
                     <Ionicons name="chevron-back" size={20} color={accent} />
                   </Pressable>
                 </View>
 
                 <View style={styles.centerSelectors}>
-                  <Pressable onPress={() => setViewMode('month')} style={[styles.monthYearBtn, { backgroundColor: colors.inputBg }]}>
+                  <Pressable
+                    onPress={() => setViewMode('month')}
+                    style={[styles.monthYearBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                  >
                     <Text style={[styles.calMonthText, { color: colors.text }]}>{displayMonth}</Text>
                     <Ionicons name="chevron-down" size={14} color={accent} style={{ marginLeft: 3 }} />
                   </Pressable>
-                  <Pressable onPress={() => setViewMode('year')} style={[styles.monthYearBtn, { backgroundColor: colors.inputBg }]}>
-                    <Text style={[styles.calYearText, { color: accent, fontWeight: '700' }]}>{displayYear}</Text>
+                  <Pressable
+                    onPress={() => setViewMode('year')}
+                    style={[styles.monthYearBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+                  >
+                    <Text style={[styles.calYearText, { color: accent }]}>{displayYear}</Text>
                     <Ionicons name="chevron-down" size={14} color={accent} style={{ marginLeft: 3 }} />
                   </Pressable>
                 </View>
 
                 <View style={styles.navGroup}>
-                  <Pressable onPress={nextMonth} style={styles.navBtn} hitSlop={6} accessibilityLabel="Sonraki Ay">
+                  <Pressable onPress={nextMonth} style={styles.navBtn} hitSlop={6} accessibilityLabel="Sonraki ay">
                     <Ionicons name="chevron-forward" size={20} color={accent} />
                   </Pressable>
-                  <Pressable onPress={nextYear} style={styles.navBtn} hitSlop={6} accessibilityLabel="Sonraki Yıl">
-                    <Ionicons name="play-forward" size={16} color={accent} />
+                  <Pressable onPress={nextYear} style={styles.navBtn} hitSlop={6} accessibilityLabel="Sonraki yıl">
+                    <Ionicons name="play-forward" size={15} color={accent} />
                   </Pressable>
                 </View>
               </View>
 
-              {/* Day headers */}
               <View style={styles.dayHeaders}>
                 {DAYS_TR.map((d) => (
-                  <Text key={d} style={[styles.dayHeader, { color: colors.textMuted }]}>{d}</Text>
+                  <Text key={d} style={[styles.dayHeader, { color: colors.textMuted }]}>
+                    {d}
+                  </Text>
                 ))}
               </View>
 
-              {/* Calendar grid */}
               <View style={styles.grid}>
                 {calendarDays.map((day, idx) => (
                   <View key={idx} style={styles.dayCell}>
@@ -206,29 +230,35 @@ export function DatePickerModal({
                         onPress={() => handleSelect(day)}
                         disabled={isDisabled(day)}
                       >
-                        <Text style={[
-                          styles.dayText,
-                          { color: colors.text },
-                          isSelected(day) && { color: '#fff', fontWeight: '700' },
-                          isDisabled(day) && { color: colors.textMuted, opacity: 0.3 },
-                          isToday(day) && !isSelected(day) && { color: accent, fontWeight: '700' },
-                        ]}>{day}</Text>
+                        <Text
+                          style={[
+                            styles.dayText,
+                            { color: colors.text },
+                            isSelected(day) && { color: '#FFFFFF', fontFamily: Fonts.sansBold },
+                            isDisabled(day) && { color: colors.textMuted, opacity: 0.3 },
+                            isToday(day) && !isSelected(day) && { color: accent, fontFamily: Fonts.sansBold },
+                          ]}
+                        >
+                          {day}
+                        </Text>
                       </Pressable>
                     ) : null}
                   </View>
                 ))}
               </View>
 
-              {/* Footer */}
               <View style={styles.footer}>
-                <Pressable style={[styles.todayBtn, { borderColor: accent }]} onPress={() => {
-                  const today = new Date();
-                  setViewDate(today);
-                  if (!max || today <= max) {
-                    onSelect(today);
-                    onClose();
-                  }
-                }}>
+                <Pressable
+                  style={[styles.todayBtn, { borderColor: accent }]}
+                  onPress={() => {
+                    const today = new Date();
+                    setViewDate(today);
+                    if (!max || today <= max) {
+                      onSelect(today);
+                      onClose();
+                    }
+                  }}
+                >
                   <Text style={[styles.todayText, { color: accent }]}>Bugün</Text>
                 </Pressable>
                 <Pressable style={[styles.closeBtn, { backgroundColor: accent }]} onPress={onClose}>
@@ -237,14 +267,13 @@ export function DatePickerModal({
               </View>
             </>
           ) : viewMode === 'year' ? (
-            /* Year Picker Grid */
             <>
               <View style={styles.pickerHeader}>
                 <Pressable onPress={() => setViewMode('calendar')} style={styles.navBtn}>
                   <Ionicons name="arrow-back" size={22} color={accent} />
                 </Pressable>
-                <Text style={[styles.pickerTitle, { color: colors.text }]}>Yıl Seçin</Text>
-                <View style={{ width: 36 }} />
+                <Text style={[styles.pickerTitle, { color: colors.text }]}>Yıl seçin</Text>
+                <View style={{ width: 34 }} />
               </View>
 
               <ScrollView style={styles.yearGridScroll} contentContainerStyle={styles.yearGrid}>
@@ -253,29 +282,32 @@ export function DatePickerModal({
                     key={y}
                     style={[
                       styles.yearCell,
-                      { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      { backgroundColor: colors.background, borderColor: colors.border },
                       year === y && { backgroundColor: accent, borderColor: accent },
                     ]}
                     onPress={() => handleYearSelect(y)}
                   >
-                    <Text style={[
-                      styles.yearCellText,
-                      { color: colors.text },
-                      year === y && { color: '#fff', fontWeight: '700' },
-                    ]}>{y}</Text>
+                    <Text
+                      style={[
+                        styles.yearCellText,
+                        { color: colors.text },
+                        year === y && { color: '#FFFFFF', fontFamily: Fonts.sansBold },
+                      ]}
+                    >
+                      {y}
+                    </Text>
                   </Pressable>
                 ))}
               </ScrollView>
             </>
           ) : (
-            /* Month Picker Grid */
             <>
               <View style={styles.pickerHeader}>
                 <Pressable onPress={() => setViewMode('calendar')} style={styles.navBtn}>
                   <Ionicons name="arrow-back" size={22} color={accent} />
                 </Pressable>
-                <Text style={[styles.pickerTitle, { color: colors.text }]}>{displayYear} Yılı - Ay Seçin</Text>
-                <View style={{ width: 36 }} />
+                <Text style={[styles.pickerTitle, { color: colors.text }]}>{displayYear} · ay seçin</Text>
+                <View style={{ width: 34 }} />
               </View>
 
               <View style={styles.monthGrid}>
@@ -284,18 +316,22 @@ export function DatePickerModal({
                     key={m}
                     style={[
                       styles.monthChip,
-                      { backgroundColor: colors.inputBg },
-                      month === idx && { backgroundColor: accent },
+                      { backgroundColor: colors.background, borderColor: colors.border },
+                      month === idx && { backgroundColor: accent, borderColor: accent },
                       isMonthDisabled(idx) && { opacity: 0.3 },
                     ]}
                     onPress={() => handleMonthSelect(idx)}
                     disabled={isMonthDisabled(idx)}
                   >
-                    <Text style={[
-                      styles.monthChipText,
-                      { color: colors.text },
-                      month === idx && { color: '#fff', fontWeight: '700' },
-                    ]}>{m}</Text>
+                    <Text
+                      style={[
+                        styles.monthChipText,
+                        { color: colors.text },
+                        month === idx && { color: '#FFFFFF', fontFamily: Fonts.sansBold },
+                      ]}
+                    >
+                      {m}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -308,33 +344,160 @@ export function DatePickerModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modal: { borderRadius: 24, padding: 20, width: '100%', maxWidth: 360, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 20, elevation: 12 },
-  calHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  navGroup: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  navBtn: { padding: 6, borderRadius: 8 },
-  centerSelectors: { flexDirection: 'row', gap: 6 },
-  monthYearBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  calMonthText: { fontSize: 15, fontWeight: '600' },
-  calYearText: { fontSize: 15 },
-  dayHeaders: { flexDirection: 'row', marginBottom: 8 },
-  dayHeader: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: { width: '14.28%', aspectRatio: 1, padding: 2 },
-  dayBtn: { flex: 1, borderRadius: 100, justifyContent: 'center', alignItems: 'center' },
-  dayText: { fontSize: 14 },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, gap: 12 },
-  todayBtn: { flex: 1, borderWidth: 1.5, borderRadius: 12, height: 44, justifyContent: 'center', alignItems: 'center' },
-  todayText: { fontSize: 14, fontWeight: '700' },
-  closeBtn: { flex: 1, borderRadius: 12, height: 44, justifyContent: 'center', alignItems: 'center' },
-  closeBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  pickerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  pickerTitle: { fontSize: 18, fontWeight: '700' },
-  yearGridScroll: { maxHeight: 260 },
-  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
-  yearCell: { width: '22.5%', paddingVertical: 12, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  yearCellText: { fontSize: 15, fontWeight: '600' },
-  monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
-  monthChip: { width: '30.5%', paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
-  monthChipText: { fontSize: 14, fontWeight: '600' },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(22, 16, 18, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modal: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 20,
+    width: '100%',
+    maxWidth: 360,
+  },
+  calHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  navGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  navBtn: {
+    padding: 6,
+    borderRadius: 8,
+  },
+  centerSelectors: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  monthYearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  calMonthText: {
+    fontSize: 14,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  calYearText: {
+    fontSize: 14,
+    fontFamily: Fonts.sansBold,
+  },
+  dayHeaders: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  dayHeader: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 11.5,
+    fontFamily: Fonts.sansSemiBold,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: '14.28%',
+    aspectRatio: 1,
+    padding: 2,
+  },
+  dayBtn: {
+    flex: 1,
+    borderRadius: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  dayText: {
+    fontSize: 13.5,
+    fontFamily: Fonts.sansMedium,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    gap: 10,
+  },
+  todayBtn: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderRadius: 13,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  todayText: {
+    fontSize: 14,
+    fontFamily: Fonts.sansBold,
+  },
+  closeBtn: {
+    flex: 1,
+    borderRadius: 13,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  closeBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontFamily: Fonts.sansBold,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  pickerTitle: {
+    fontSize: 18,
+    fontFamily: Fonts.serifSemiBold,
+  },
+  yearGridScroll: {
+    maxHeight: 260,
+  },
+  yearGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingBottom: 10,
+  },
+  yearCell: {
+    width: '22.5%',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  yearCellText: {
+    fontSize: 14.5,
+    fontFamily: Fonts.sansMedium,
+  },
+  monthGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingBottom: 10,
+  },
+  monthChip: {
+    width: '30.5%',
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  monthChipText: {
+    fontSize: 13.5,
+    fontFamily: Fonts.sansMedium,
+  },
 });

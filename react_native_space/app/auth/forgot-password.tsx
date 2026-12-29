@@ -1,25 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
+import { Fonts } from '@/src/theme/typography';
 import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { BrandLogo } from '@/src/components/BrandLogo';
+import { EditorialScreen } from '@/src/components/ScreenShell';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function ForgotPasswordScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [step, setStep] = useState<'request' | 'verify'>('request');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -39,7 +30,6 @@ export default function ForgotPasswordScreen() {
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
-  // 1. Adım: E-postaya 6 Haneli Kod Gönder
   const handleSendCode = async () => {
     setError('');
     const trimmedEmail = email.trim();
@@ -60,6 +50,7 @@ export default function ForgotPasswordScreen() {
         body: JSON.stringify({ email: trimmedEmail }),
       });
 
+      triggerHaptic('success');
       setResendCooldown(60);
       setStep('verify');
     } catch (e) {
@@ -69,7 +60,6 @@ export default function ForgotPasswordScreen() {
     }
   };
 
-  // 2. Adım: Kodu Doğrula ve Yeni Şifreyi Kaydet
   const handleResetPassword = async () => {
     setError('');
     const trimmedCode = code.trim();
@@ -104,58 +94,50 @@ export default function ForgotPasswordScreen() {
         }),
       });
 
+      triggerHaptic('success');
       Alert.alert(
-        'Şifreniz Güncellendi ✨',
-        'Hesap şifreniz başarıyla sıfırlandı. Yeni şifrenizle giriş yapabilirsiniz.',
-        [{ text: 'Giriş Yap', onPress: () => router.replace('/auth/login') }],
+        'Şifreniz güncellendi',
+        'Hesap şifreniz yenilendi. Yeni şifrenizle giriş yapabilirsiniz.',
+        [{ text: 'Giriş yap', onPress: () => router.replace('/auth/login') }],
       );
     } catch (e) {
-      setError(getErrorMessage(e, 'Şifre sıfırlanamadı. Lütfen kodu veya e-posta adresinizi kontrol edin.'));
+      setError(getErrorMessage(e, 'Şifre sıfırlanamadı. Kodu veya e-posta adresinizi kontrol edin.'));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <EditorialScreen
+      kicker="Hesap erişimi"
+      title={step === 'request' ? 'Şifremi unuttum' : 'Yeni şifre belirleyin'}
+      onBack={() => (step === 'verify' ? setStep('request') : router.back())}
+      keyboardAware
     >
-      <Pressable
-        style={styles.back}
-        onPress={() => (step === 'verify' ? setStep('request') : router.back())}
-        accessibilityRole="button"
-        accessibilityLabel="Geri"
-      >
-        <Ionicons name="arrow-back" size={24} color={colors.text} />
-      </Pressable>
+      <RevealView delay={30} style={styles.logoWrap}>
+        <BrandLogo size="md" />
+      </RevealView>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <BrandLogo size="md" style={{ alignSelf: 'center', marginBottom: 20 }} />
-
+      <RevealView delay={60}>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {step === 'request' ? 'Şifremi Unuttum' : 'Yeni Şifre Belirleyin'}
-          </Text>
-
           <Text style={[styles.desc, { color: colors.textSecondary }]}>
             {step === 'request'
-              ? 'Pusena hesabınıza kayıtlı e-posta adresinizi girin. Size şifrenizi yenilemeniz için 6 haneli güvenli bir doğrulama kodu göndereceğiz.'
-              : `${email} adresine gönderilen 6 haneli kodu ve yeni şifrenizi girerek hesabınızı güvenceye alın.`}
+              ? 'Pusena hesabınıza kayıtlı e-posta adresinizi girin. Size şifrenizi yenilemeniz için 6 haneli doğrulama kodu göndereceğiz.'
+              : `${email} adresine gönderilen 6 haneli kodu ve yeni şifrenizi girin.`}
           </Text>
 
           {error ? (
             <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={18} color={Colors.danger} />
+              <Ionicons name="alert-circle-outline" size={18} color="#B93B3B" />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
 
           {step === 'request' ? (
             <View style={styles.form}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta Adresi</Text>
+              <Text style={[styles.label, { color: colors.text }]}>E-posta adresi</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="mail-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+                <Ionicons name="mail-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="ornek@gmail.com"
@@ -171,33 +153,26 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
 
-              <Pressable
-                style={[styles.button, { backgroundColor: Colors.primary }]}
+              <SpringButton
+                title="Doğrulama kodu gönder"
+                icon="paper-plane-outline"
                 onPress={handleSendCode}
+                loading={isLoading}
                 disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <Ionicons name="paper-plane-outline" size={18} color="#FFF" style={{ marginRight: 8 }} />
-                    <Text style={styles.buttonText}>Doğrulama Kodu Gönder</Text>
-                  </>
-                )}
-              </Pressable>
+              />
 
-              <View style={[styles.infoBox, { backgroundColor: isDark ? '#2D1622' : '#FFF0F5' }]}>
-                <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} style={{ marginRight: 8 }} />
+              <View style={[styles.infoBox, { backgroundColor: colors.accentLight }]}>
+                <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
                 <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-                  Kod e-posta kutunuza anında iletilir. Lütfen gereksiz / spam klasörünüzü de kontrol etmeyi unutmayın.
+                  Kod e-posta kutunuza iletilir. Göremiyorsanız spam klasörünü kontrol edin.
                 </Text>
               </View>
             </View>
           ) : (
             <View style={styles.form}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>6 Haneli Doğrulama Kodu</Text>
+              <Text style={[styles.label, { color: colors.text }]}>6 haneli doğrulama kodu</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="key-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+                <Ionicons name="key-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, styles.codeInput, { color: colors.text }]}
                   placeholder="123456"
@@ -212,9 +187,9 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
 
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Yeni Şifre</Text>
+              <Text style={[styles.label, { color: colors.text }]}>Yeni şifre</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+                <Ionicons name="lock-closed-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="En az 6 karakter"
@@ -231,9 +206,9 @@ export default function ForgotPasswordScreen() {
                 </Pressable>
               </View>
 
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Yeni Şifre (Tekrar)</Text>
+              <Text style={[styles.label, { color: colors.text }]}>Yeni şifre (tekrar)</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+                <Ionicons name="lock-closed-outline" size={19} color={colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="Şifrenizi tekrar yazın"
@@ -250,30 +225,23 @@ export default function ForgotPasswordScreen() {
                 </Pressable>
               </View>
 
-              <Pressable
-                style={[styles.button, { backgroundColor: Colors.primary }]}
+              <SpringButton
+                title="Şifreyi güncelle"
+                icon="checkmark-circle-outline"
                 onPress={handleResetPassword}
+                loading={isLoading}
                 disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
-                    <Text style={styles.buttonText}>Şifreyi Güncelle ve Giriş Yap</Text>
-                  </>
-                )}
-              </Pressable>
+              />
 
               <Pressable
                 style={[styles.resendBtn, { opacity: resendCooldown > 0 ? 0.6 : 1 }]}
                 onPress={resendCooldown > 0 ? undefined : handleSendCode}
                 disabled={resendCooldown > 0 || isLoading}
               >
-                <Text style={[styles.resendText, { color: Colors.primary }]}>
+                <Text style={[styles.resendText, { color: colors.primary }]}>
                   {resendCooldown > 0
-                    ? `Kodu tekrar gönder (${resendCooldown}s)`
-                    : 'Kod gelmedi mi? Tekrar Gönder'}
+                    ? `Kodu tekrar gönder (${resendCooldown} sn)`
+                    : 'Kod gelmedi mi? Tekrar gönder'}
                 </Text>
               </Pressable>
 
@@ -285,73 +253,60 @@ export default function ForgotPasswordScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </RevealView>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { padding: 20, paddingTop: 90, paddingBottom: 40, justifyContent: 'center' },
-  back: { position: 'absolute', top: 52, left: 20, zIndex: 10, padding: 8 },
+  logoWrap: { alignItems: 'center', marginTop: 8, marginBottom: 18 },
   card: {
     borderRadius: 24,
-    padding: 24,
+    padding: 20,
     borderWidth: 1,
-    shadowColor: '#C96BAE',
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4,
   },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 10, textAlign: 'center' },
-  desc: { fontSize: 13.5, lineHeight: 20, marginBottom: 20, textAlign: 'center' },
+  desc: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginBottom: 18,
+    textAlign: 'center',
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     padding: 12,
     borderRadius: 12,
-    marginBottom: 16,
-    backgroundColor: '#FEE2E2',
+    marginBottom: 14,
+    backgroundColor: 'rgba(185,59,59,0.1)',
   },
-  errorText: { color: Colors.danger, fontSize: 13, flex: 1 },
+  errorText: { fontFamily: Fonts.sansMedium, color: '#B93B3B', fontSize: 13, flex: 1 },
   form: { gap: 10 },
-  label: { fontSize: 13, fontWeight: '600', marginLeft: 4, marginBottom: 2 },
+  label: { fontFamily: Fonts.sansSemiBold, fontSize: 13, marginLeft: 2 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 15,
     paddingHorizontal: 14,
-    height: 52,
-    marginBottom: 8,
+    height: 50,
+    marginBottom: 4,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15 },
-  codeInput: { letterSpacing: 8, fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  button: {
-    height: 52,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-    flexDirection: 'row',
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  buttonText: { color: '#FFF', fontSize: 15.5, fontWeight: '700' },
+  input: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 14.5 },
+  codeInput: { letterSpacing: 7, fontSize: 20, fontFamily: Fonts.sansBold, textAlign: 'center' },
   infoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 16,
-    marginTop: 14,
+    gap: 9,
+    padding: 13,
+    borderRadius: 14,
+    marginTop: 6,
   },
-  infoText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
-  resendBtn: { marginTop: 14, padding: 8, alignItems: 'center' },
-  resendText: { fontSize: 13.5, fontWeight: '600' },
-  changeEmailBtn: { marginTop: 4, padding: 8, alignItems: 'center' },
-  changeEmailText: { fontSize: 13 },
+  infoText: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 12.5, lineHeight: 18 },
+  resendBtn: { marginTop: 8, padding: 8, alignItems: 'center' },
+  resendText: { fontFamily: Fonts.sansSemiBold, fontSize: 13.5 },
+  changeEmailBtn: { padding: 6, alignItems: 'center' },
+  changeEmailText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
 });

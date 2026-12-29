@@ -59,10 +59,10 @@ const DEFAULT_CATEGORIES = [
 const FALLBACK_ARTICLES: ArticleItem[] = [
   {
     id: 'art-1',
-    title: 'Foliküler Evrede Bedeninizde Neler Değişir?',
+    title: 'Foliküler evrede bedeninizde neler değişir?',
     subtitle: 'Foliküler evre regl ile başlar; östrojen yavaşça yükselirken enerji tazelenir',
     category: 'cycle',
-    categoryName: 'Döngü & Hormonlar',
+    categoryName: 'Döngü ve hormonlar',
     author: 'Dr. Zeynep Kaya',
     authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
     readTime: '4 dk',
@@ -74,54 +74,15 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
       'Birçok kişide odaklanma, sosyal enerji ve uyku kalitesi bu dönemde toparlanır. Bedeninin ritmini takip etmek planlarını kolaylaştırır.',
       'Taze sebzeler, yeterli protein ve düzenli su tüketimi bu dönemi destekler. Olağan dışı şikayetlerde hekiminize danışın.',
     ],
-    tags: ['Foliküler Evre', 'Östrojen', 'Enerji', 'Hormonlar'],
-    reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+    tags: ['Foliküler evre', 'Östrojen', 'Enerji'],
+    reviewedBy: 'Tıp kurulu incelemeli · Dr. Zeynep Kaya',
   },
   {
     id: 'art-2',
-    title: 'Ovülasyon (Yumurtlama) Gününü Nasıl Anlarsınız?',
-    subtitle: 'Servikal akıntı, bazal sıcaklık ve vücudun verdiği 5 temel sinyal',
-    category: 'fertility',
-    categoryName: 'Doğurganlık & Ovülasyon',
-    author: 'Prof. Dr. Melis Erdem',
-    authorTitle: 'Üreme Sağlığı Uzmanı',
-    readTime: '5 dk',
-    hasAudio: false,
-    summary: 'Doğurgan dönemin en kritik günü olan ovülasyonu yakalamanın bilimsel ve pratik yolları.',
-    content: [
-      'Ovülasyon, olgunlaşan yumurtanın fallop tüpüne bırakılmasıdır ve yumurta yaklaşık 12-24 saat canlı kalır.',
-      'Servikal mukus yumurtlamaya yaklaşırken şeffaf, kaygan ve esnek bir yapıya dönüşür.',
-      'Bazal vücut sıcaklığı yumurtlamadan hemen sonra progesteron artışıyla yaklaşık 0.3 - 0.5 °C yükselir.',
-      'Bazı kadınlar yumurtlama anında kasıkta tek taraflı hafif bir dolgunluk veya batma hissedebilir.',
-    ],
-    tags: ['Ovülasyon', 'Doğurganlık', 'Mukus', 'BBT'],
-    reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
-  },
-  {
-    id: 'art-3',
-    title: 'PMS ve Adet Kramplarını Doğal Yollarla Hafifletme',
-    subtitle: 'Magnezyum, sıcak kompres, nefes ve bitkisel çayların sakinleştirici etkisi',
-    category: 'wellness',
-    categoryName: 'Beslenme & Yaşam',
-    author: 'Uzm. Dyt. Selin Yılmaz',
-    authorTitle: 'Fonksiyonel Beslenme Uzmanı',
-    readTime: '4 dk',
-    hasAudio: false,
-    summary: 'Adet öncesi gerginlik ve kasık ağrılarını nazik günlük alışkanlıklarla yatıştırma rehberi.',
-    content: [
-      'Prostaglandin salgısının artması rahim kaslarında kasılmaya ve kramp hissine yol açabilir.',
-      'Ilık papatya veya rezene çayı ile alt karına sıcak su torbası koymak kan dolaşımını rahatlatır.',
-      'Kafeini azaltmak, magnezyumdan zengin badem-kabak çekirdeği tüketmek ve kısa esneme hareketleri sancıyı hafifletmeye yardımcı olur.',
-    ],
-    tags: ['PMS', 'Adet Sancısı', 'Bitki Çayı', 'Magnezyum'],
-    reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yılmaz',
-  },
-  {
-    id: 'art-4',
-    title: 'Luteal Evrede Ruh Halini ve Uykuyu Dengelemek',
+    title: 'Luteal evrede ruh halini ve uykuyu dengelemek',
     subtitle: 'Regl öncesi hassas günlerde kendine şefkatli bir akşam rutini',
     category: 'mood',
-    categoryName: 'Ruh Hali & Uyku',
+    categoryName: 'Ruh hali ve uyku',
     author: 'Uzm. Psk. Deniz Arı',
     authorTitle: 'Klinik Psikolog',
     readTime: '4 dk',
@@ -130,29 +91,29 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
     content: [
       'Yumurtlamadan sonraki iki haftada progesteron yükselir; bu dönem içe dönme ve dinlenme ihtiyacını artırabilir.',
       'Akşam saatlerinde ekran ışığını kısmak, 4-7-8 nefes egzersizi yapmak ve düşünceleri kısa notlarla yazmak zihni sakinleştirir.',
-      'Duyguların yoğunlaşması bir zayıflık değil, hormonal geçişin doğal bir parçasıdır.',
+      'Duyguların yoğunlaşması hormonal geçişin doğal bir parçasıdır.',
     ],
-    tags: ['Luteal Evre', 'Ruh Hali', 'Uyku', 'Nefes'],
-    reviewedBy: 'Uzman İncelemeli • Uzm. Psk. Deniz Arı',
+    tags: ['Luteal evre', 'Ruh hali', 'Uyku'],
+    reviewedBy: 'Uzman incelemeli · Uzm. Psk. Deniz Arı',
   },
   {
-    id: 'art-5',
-    title: 'Hamilelikte 1. Trimester: Bebeğinizin İlk Haftaları',
-    subtitle: 'İlk 12 haftada kalp atışı, sinir sistemi ve annenin adaptasyonu',
-    category: 'pregnancy',
-    categoryName: 'Hamilelik & Doğum',
-    author: 'Op. Dr. Elif Arslan',
-    authorTitle: 'Perinatoloji Uzmanı',
-    readTime: '6 dk',
+    id: 'art-3',
+    title: 'PMS ve adet kramplarını doğal yollarla hafifletme',
+    subtitle: 'Magnezyum, sıcak kompres, nefes ve bitkisel çayların sakinleştirici etkisi',
+    category: 'wellness',
+    categoryName: 'Beslenme ve yaşam',
+    author: 'Uzm. Dyt. Selin Yılmaz',
+    authorTitle: 'Beslenme Uzmanı',
+    readTime: '4 dk',
     hasAudio: false,
-    summary: 'Gebeliğin ilk 3 ayı bebeğin temel organ gelişiminin başladığı en hassas ve heyecanlı dönemdir.',
+    summary: 'Adet öncesi gerginlik ve kasık ağrılarını günlük alışkanlıklarla yatıştırma rehberi.',
     content: [
-      '5-6. haftalarda bebeğin kalbi atmaya başlar ve ilk ultrason kontrollerinde izlenebilir.',
-      'Nöral tüp gelişimi için hekiminizin önerdiği günlük folik asit desteğini aksatmamak önemlidir.',
-      'Sabah bulantılarında az ve sık beslenmek, zencefil çayı veya sade krakerler rahatlama sağlayabilir.',
+      'Prostaglandin salgısının artması rahim kaslarında kasılmaya ve kramp hissine yol açabilir.',
+      'Ilık papatya veya rezene çayı ile alt karına sıcak su torbası koymak kan dolaşımını rahatlatır.',
+      'Kafeini azaltmak, magnezyumdan zengin gıdalar tüketmek ve kısa esneme hareketleri sancıyı hafifletmeye yardımcı olur.',
     ],
-    tags: ['Hamilelik', '1. Trimester', 'Folik Asit'],
-    reviewedBy: 'Tıp Kurulu Onaylı • Op. Dr. Elif Arslan',
+    tags: ['PMS', 'Bitki çayı', 'Magnezyum'],
+    reviewedBy: 'Uzman incelemeli · Uzm. Dyt. Selin Yılmaz',
   },
 ];
 
@@ -245,9 +206,9 @@ export default function ArticlesScreen() {
       case 'pregnancy':
         return Colors.pregnancy;
       case 'mood':
-        return '#7D5BA6';
+        return colors.accent;
       case 'fitness':
-        return '#4C8B72';
+        return colors.floTeal;
       default:
         return colors.primary;
     }
@@ -279,7 +240,9 @@ export default function ArticlesScreen() {
       <RevealView delay={20} style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Text style={[styles.screenTitle, { color: colors.text }]}>Rehber</Text>
         <Text style={[styles.screenSubtitle, { color: colors.textSecondary }]}>
-          Bedenin ve ruh halin için sakin, güvenilir okumalar
+          {male
+            ? 'Birliktelik, ruh hali ve sağlıklı yaşam için kısa okumalar'
+            : 'Bedenin ve ruh halin için sakin, güvenilir okumalar'}
         </Text>
 
         {/* Search Bar */}
@@ -287,7 +250,7 @@ export default function ArticlesScreen() {
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Makale, semptom veya konu ara..."
+            placeholder="Makale, belirti veya konu ara..."
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -319,7 +282,7 @@ export default function ArticlesScreen() {
                   {
                     backgroundColor: isActive ? colors.primary : colors.card,
                     borderColor: isActive ? colors.primaryDark : colors.border,
-                    borderBottomWidth: isActive ? 3 : 1,
+                    borderBottomWidth: isActive ? 2.5 : 1,
                   },
                 ]}
               >
@@ -342,30 +305,44 @@ export default function ArticlesScreen() {
 
       {/* Content */}
       <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
-        {/* Illustrated Quick Guides */}
+        {/* Fixed Side-by-Side Illustrated Quick Guides */}
         <View style={styles.quickResourceRow}>
           <SpringCard
-            delay={60}
+            delay={55}
             style={[styles.quickResCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/articles/faq' as any)}
           >
             <Image source={AppImages.artWellnessTea} style={styles.quickResImg} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.quickResTitle, { color: colors.text }]}>Sık Sorulanlar</Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Hızlı yanıtlar</Text>
+              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
+                Sık sorulanlar
+              </Text>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={1}>
+                Hızlı yanıtlar
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </SpringCard>
 
           <SpringCard
-            delay={100}
+            delay={90}
             style={[styles.quickResCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => router.push('/period/fertility-guide' as any)}
+            onPress={() =>
+              router.push((male ? '/story/partner-guide' : '/period/fertility-guide') as any)
+            }
           >
-            <Image source={AppImages.artFertilityBloom} style={styles.quickResImg} resizeMode="cover" />
+            <Image
+              source={male ? AppImages.onboardPartner : AppImages.artFertilityBloom}
+              style={styles.quickResImg}
+              resizeMode="cover"
+            />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.quickResTitle, { color: colors.text }]}>Doğurganlık</Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]}>Evre rehberi</Text>
+              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
+                {male ? 'Partner rehberi' : 'Doğurganlık'}
+              </Text>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={1}>
+                {male ? 'Destek önerileri' : 'Evre rehberi'}
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </SpringCard>
@@ -377,9 +354,9 @@ export default function ArticlesScreen() {
             <Text style={[styles.loadingText, { color: colors.textMuted }]}>Makaleler hazırlanıyor...</Text>
           </View>
         ) : articles.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={{ fontSize: 36, marginBottom: 8 }}>🌿</Text>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>Sonuç Bulunamadı</Text>
+          <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Ionicons name="book-outline" size={32} color={colors.primary} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>Sonuç bulunamadı</Text>
             <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
               Farklı bir kelime veya kategori deneyebilirsin.
             </Text>
@@ -389,7 +366,7 @@ export default function ArticlesScreen() {
             {/* Featured Magazine Cover Card */}
             {articles[0] && (
               <SpringCard
-                delay={120}
+                delay={115}
                 style={[styles.featuredCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setActiveArticle(articles[0])}
               >
@@ -400,7 +377,7 @@ export default function ArticlesScreen() {
                     resizeMode="cover"
                   />
                   <LinearGradient
-                    colors={['rgba(24,14,18,0.05)', 'rgba(24,14,18,0.62)']}
+                    colors={['rgba(24,14,18,0.06)', 'rgba(24,14,18,0.68)']}
                     style={StyleSheet.absoluteFill}
                   />
                   <View style={styles.featuredOverlayTop}>
@@ -447,12 +424,12 @@ export default function ArticlesScreen() {
               </SpringCard>
             )}
 
-            {/* Editorial Article Cards with Hand-Painted Thumbnails */}
-            <Text style={[styles.sectionHeading, { color: colors.text }]}>Senin İçin Seçtiklerimiz</Text>
+            {/* Editorial Article Cards */}
+            <Text style={[styles.sectionHeading, { color: colors.text }]}>Tüm okumalar</Text>
             {articles.slice(1).map((item, idx) => (
               <SpringCard
                 key={item.id}
-                delay={Math.min(160 + idx * 45, 360)}
+                delay={Math.min(140 + idx * 35, 320)}
                 style={[styles.articleCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setActiveArticle(item)}
               >
@@ -463,7 +440,7 @@ export default function ArticlesScreen() {
                 />
                 <View style={styles.articleCardBody}>
                   <View style={styles.articleTopRow}>
-                    <Text style={[styles.articleCategory, { color: getCategoryColor(item.category) }]}>
+                    <Text style={[styles.articleCategory, { color: getCategoryColor(item.category) }]} numberOfLines={1}>
                       {item.categoryName}
                     </Text>
                     <Text style={[styles.articleReadTime, { color: colors.textMuted }]}>
@@ -499,7 +476,7 @@ export default function ArticlesScreen() {
         <View style={{ height: 112 }} />
       </ScrollView>
 
-      {/* Silky Smooth Article Reader Bottom Sheet */}
+      {/* Smooth Reader Bottom Sheet */}
       <SmoothModalSheet
         visible={Boolean(activeArticle)}
         onClose={() => setActiveArticle(null)}
@@ -526,7 +503,7 @@ export default function ArticlesScreen() {
             </View>
             {activeArticle.reviewedBy ? (
               <View style={[styles.reviewedBox, { backgroundColor: colors.accentLight }]}>
-                <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
+                <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
                 <Text style={[styles.reviewedText, { color: colors.primary }]}>
                   {activeArticle.reviewedBy}
                 </Text>
@@ -548,7 +525,7 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 14,
     height: 46,
@@ -560,7 +537,7 @@ const styles = StyleSheet.create({
   catChip: {
     paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
   },
   catChipText: { fontSize: 13 },
@@ -570,26 +547,33 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
     padding: 10,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
   },
-  quickResImg: { width: 42, height: 42, borderRadius: 13 },
+  quickResImg: { width: 42, height: 42, borderRadius: 12 },
   quickResTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
   quickResSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
   loadingBox: { alignItems: 'center', paddingVertical: 48, gap: 10 },
   loadingText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
-  emptyBox: { alignItems: 'center', paddingVertical: 48 },
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 38,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
+  },
   emptyTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
-  emptySubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, marginTop: 4 },
+  emptySubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, textAlign: 'center' },
   featuredCard: {
-    borderRadius: 26,
+    borderRadius: 24,
     borderWidth: 1,
     overflow: 'hidden',
     marginBottom: 20,
   },
-  featuredCoverWrap: { height: 192, position: 'relative' },
+  featuredCoverWrap: { height: 188, position: 'relative' },
   featuredCoverImg: { width: '100%', height: '100%' },
   featuredOverlayTop: {
     position: 'absolute',
@@ -600,7 +584,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  featuredPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
+  featuredPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12 },
   featuredPillText: { fontFamily: Fonts.sansBold, fontSize: 11 },
   featuredBookmarkBtn: {
     width: 34,
@@ -622,41 +606,34 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     color: '#FFFFFF',
   },
-  featuredBody: { padding: 16 },
+  featuredBody: { padding: 15 },
   featuredSubtitle: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
   featuredMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 10,
   },
   authorName: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
   readTimeBadge: { fontFamily: Fonts.sansBold, fontSize: 12 },
-  sectionHeading: {
-    fontFamily: Fonts.serifSemiBold,
-    fontSize: 20,
-    marginBottom: 12,
-  },
+  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 20, marginBottom: 12 },
   articleCard: {
     flexDirection: 'row',
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 11,
     marginBottom: 12,
     gap: 12,
   },
-  articleThumb: {
-    width: 88,
-    height: 102,
-    borderRadius: 16,
-  },
+  articleThumb: { width: 86, height: 100, borderRadius: 14 },
   articleCardBody: { flex: 1, justifyContent: 'space-between' },
   articleTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  articleCategory: { fontFamily: Fonts.sansBold, fontSize: 11 },
+  articleCategory: { fontFamily: Fonts.sansBold, fontSize: 11, flex: 1 },
   articleReadTime: { fontFamily: Fonts.sansMedium, fontSize: 11 },
   articleTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 15.5, lineHeight: 21, marginTop: 3 },
   articleSummary: { fontFamily: Fonts.sansRegular, fontSize: 12, lineHeight: 17, marginTop: 3 },
@@ -667,12 +644,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   articleAuthor: { fontFamily: Fonts.sansMedium, fontSize: 11.5, flex: 1 },
-  readerHeroImg: {
-    width: '100%',
-    height: 168,
-    borderRadius: 20,
-    marginBottom: 14,
-  },
+  readerHeroImg: { width: '100%', height: 168, borderRadius: 18, marginBottom: 14 },
   readerTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 22, lineHeight: 29 },
   readerSub: { fontFamily: Fonts.sansMedium, fontSize: 14, lineHeight: 20, marginTop: 6 },
   readerPara: { fontFamily: Fonts.sansRegular, fontSize: 15, lineHeight: 24 },

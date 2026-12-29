@@ -1,12 +1,26 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
-import { customFetch } from '@/src/api/customFetch';
 import { useQuery } from '@tanstack/react-query';
+import { useTheme } from '@/src/theme/useTheme';
+import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
+import { customFetch } from '@/src/api/customFetch';
+import {
+  EditorialEmptyState,
+  EditorialPillTabs,
+  EditorialScreen,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { RevealView, triggerHaptic } from '@/src/components/MotionKit';
 
 interface FaqItem {
   id: string;
@@ -25,16 +39,16 @@ interface MythItem {
 }
 
 export default function FaqScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
-  const router = useRouter();
-
+  const { colors } = useTheme();
   const [mainTab, setMainTab] = useState<'faq' | 'myths'>('faq');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>('faq-1');
 
-  const { data: faqData, isLoading: isFaqLoading } = useQuery<{ items: FaqItem[]; categories: { id: string; name: string }[] }>({
+  const { data: faqData, isLoading: isFaqLoading } = useQuery<{
+    items: FaqItem[];
+    categories: { id: string; name: string }[];
+  }>({
     queryKey: ['faqs', selectedCategory, search],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -49,201 +63,408 @@ export default function FaqScreen() {
     queryFn: () => customFetch('/api/articles/myths'),
   });
 
+  const categories = faqData?.categories || [
+    { id: 'all', name: 'Tümü' },
+    { id: 'pregnancy', name: 'Hamilelik' },
+    { id: 'fertility', name: 'Doğurganlık' },
+    { id: 'cycle', name: 'Döngü ve regl' },
+    { id: 'wellness', name: 'Beslenme' },
+  ];
+
+  const faqItems = faqData?.items || [];
+  const mythItems = mythData?.items || [];
+
   const toggleExpand = (id: string) => {
-    setExpandedId(expandedId === id ? null : id);
+    triggerHaptic('selection');
+    setExpandedId((cur) => (cur === id ? null : id));
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Uzman SSS & Mitler 📚</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Kadın Hastalıkları ve Doğum Uzmanları Yanıtlıyor</Text>
-        </View>
-      </View>
+    <EditorialScreen
+      kicker="Sağlık kütüphanesi"
+      title="Sık sorulanlar ve gerçekler"
+      subtitle="Hekim onaylı yanıtlar ve doğru bilinen yanlışlar"
+    >
+      <IllustratedBanner
+        image={AppImages.artWellnessTea}
+        kicker="Uzman notları"
+        title="Merak ettiklerinize sade yanıtlar"
+        subtitle="Günlük döngü, gebelik ve beslenme üzerine derlenmiş bilgiler"
+        height={138}
+      />
 
-      {/* Main Switcher: SSS vs Mitler */}
-      <View style={styles.mainSwitcher}>
-        <Pressable
-          style={[
-            styles.switchBtn,
-            { backgroundColor: mainTab === 'faq' ? Colors.floPink : isDark ? colors.card : '#F3F4F6' },
-          ]}
-          onPress={() => setMainTab('faq')}
-        >
-          <Ionicons name="help-circle" size={16} color={mainTab === 'faq' ? '#FFFFFF' : colors.text} />
-          <Text style={[styles.switchText, { color: mainTab === 'faq' ? '#FFFFFF' : colors.text }]}>Sıkça Sorulan Sorular</Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.switchBtn,
-            { backgroundColor: mainTab === 'myths' ? Colors.floPurple : isDark ? colors.card : '#F3F4F6' },
-          ]}
-          onPress={() => setMainTab('myths')}
-        >
-          <Ionicons name="bulb" size={16} color={mainTab === 'myths' ? '#FFFFFF' : colors.text} />
-          <Text style={[styles.switchText, { color: mainTab === 'myths' ? '#FFFFFF' : colors.text }]}>Mitler & Gerçekler</Text>
-        </Pressable>
-      </View>
+      <EditorialPillTabs
+        items={[
+          { key: 'faq', label: 'Sık sorulan sorular' },
+          { key: 'myths', label: 'Doğru bilinen yanlışlar' },
+        ]}
+        activeKey={mainTab}
+        onChange={setMainTab}
+      />
 
       {mainTab === 'faq' ? (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {/* Search Bar */}
-          <View style={[styles.searchBar, { backgroundColor: isDark ? colors.card : '#F3F4F6', borderColor: colors.border }]}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
+        <View>
+          <View
+            style={[
+              styles.searchBar,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="search-outline" size={18} color={colors.textMuted} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
-              placeholder="Sorularda ara (örn. lekelenme, bulantı, folik asit...)"
+              placeholder="Sorularda ara (örn. lekelenme, folik asit)"
               placeholderTextColor={colors.textMuted}
               value={search}
               onChangeText={setSearch}
+              returnKeyType="search"
             />
             {search.length > 0 && (
-              <Pressable onPress={() => setSearch('')}>
+              <Pressable onPress={() => setSearch('')} hitSlop={8}>
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
               </Pressable>
             )}
           </View>
 
-          {/* Category Filter Chips */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
-            {(faqData?.categories || [
-              { id: 'all', name: 'Tümü' },
-              { id: 'pregnancy', name: 'Hamilelik & Doğum' },
-              { id: 'fertility', name: 'Gebe Kalma & Ovülasyon' },
-              { id: 'cycle', name: 'Döngü & Regl' },
-              { id: 'wellness', name: 'Beslenme & Vitaminler' },
-            ]).map((cat) => {
-              const isActive = selectedCategory === cat.id;
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.catScroll}
+          >
+            {categories.map((cat) => {
+              const active = selectedCategory === cat.id;
               return (
                 <Pressable
                   key={cat.id}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setSelectedCategory(cat.id);
+                  }}
                   style={[
                     styles.catChip,
-                    { backgroundColor: isActive ? Colors.floPink : isDark ? colors.card : '#F3F4F6' },
+                    {
+                      backgroundColor: active ? colors.primary : colors.card,
+                      borderColor: active ? colors.primaryDark : colors.border,
+                    },
                   ]}
-                  onPress={() => setSelectedCategory(cat.id)}
                 >
-                  <Text style={[styles.catChipText, { color: isActive ? '#FFFFFF' : colors.text }]}>{cat.name}</Text>
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      { color: active ? '#FFFFFF' : colors.textSecondary },
+                    ]}
+                  >
+                    {cat.name}
+                  </Text>
                 </Pressable>
               );
             })}
           </ScrollView>
 
-          {/* Accordion Questions */}
           {isFaqLoading ? (
-            <ActivityIndicator size="large" color={Colors.floPink} style={{ marginTop: 40 }} />
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 32 }} />
+          ) : faqItems.length === 0 ? (
+            <EditorialEmptyState
+              icon="search-outline"
+              title="Sonuç bulunamadı"
+              message="Farklı bir arama kelimesi ya da kategori deneyebilirsiniz."
+              actionLabel="Aramayı temizle"
+              onAction={() => {
+                setSearch('');
+                setSelectedCategory('all');
+              }}
+            />
           ) : (
-            <View style={styles.faqList}>
-              {(faqData?.items || []).map((faq) => {
+            <View style={styles.list}>
+              {faqItems.map((faq, idx) => {
                 const isExpanded = expandedId === faq.id;
                 return (
-                  <View key={faq.id} style={[styles.faqCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    <Pressable style={styles.faqQuestionRow} onPress={() => toggleExpand(faq.id)}>
-                      <Text style={[styles.faqQuestionText, { color: colors.text }]}>{faq.question}</Text>
-                      <Ionicons
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={20}
-                        color={isExpanded ? Colors.floPink : colors.textMuted}
-                      />
-                    </Pressable>
-
-                    {isExpanded && (
-                      <View style={styles.faqAnswerWrap}>
-                        <Text style={[styles.faqAnswerText, { color: colors.textSecondary }]}>{faq.answer}</Text>
-                        <View style={[styles.doctorBadge, { backgroundColor: isDark ? '#1F2E2E' : Colors.floTealLight }]}>
-                          <Ionicons name="shield-checkmark" size={14} color={Colors.floTeal} />
-                          <Text style={[styles.doctorText, { color: Colors.floTeal }]}>{faq.doctor}</Text>
+                  <RevealView key={faq.id} delay={Math.min(idx * 25, 200)}>
+                    <View
+                      style={[
+                        styles.faqCard,
+                        {
+                          backgroundColor: colors.card,
+                          borderColor: isExpanded ? colors.primary + '55' : colors.border,
+                        },
+                      ]}
+                    >
+                      <Pressable
+                        style={styles.faqQuestionRow}
+                        onPress={() => toggleExpand(faq.id)}
+                      >
+                        <Text style={[styles.faqQuestionText, { color: colors.text }]}>
+                          {faq.question}
+                        </Text>
+                        <View
+                          style={[
+                            styles.chevronCircle,
+                            {
+                              backgroundColor: isExpanded
+                                ? colors.accentLight
+                                : colors.inputBg,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                            size={16}
+                            color={isExpanded ? colors.primary : colors.textMuted}
+                          />
                         </View>
-                      </View>
-                    )}
-                  </View>
+                      </Pressable>
+
+                      {isExpanded && (
+                        <View
+                          style={[
+                            styles.faqAnswerWrap,
+                            { borderTopColor: colors.border },
+                          ]}
+                        >
+                          <Text
+                            style={[styles.faqAnswerText, { color: colors.textSecondary }]}
+                          >
+                            {faq.answer}
+                          </Text>
+                          <View
+                            style={[
+                              styles.doctorBadge,
+                              { backgroundColor: colors.floTealLight },
+                            ]}
+                          >
+                            <Ionicons
+                              name="shield-checkmark-outline"
+                              size={14}
+                              color={colors.floTeal}
+                            />
+                            <Text style={[styles.doctorText, { color: colors.floTeal }]}>
+                              {faq.doctor}
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  </RevealView>
                 );
               })}
             </View>
           )}
-        </ScrollView>
+        </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {/* Mythbusters intro */}
-          <View style={[styles.mythIntro, { backgroundColor: isDark ? '#2D1F32' : '#F5F3FF', borderColor: Colors.floPurple + '30' }]}>
-            <Ionicons name="sparkles" size={24} color={Colors.floPurple} />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={[styles.mythIntroTitle, { color: Colors.floPurple }]}>Bilimsel Gerçekler</Text>
-              <Text style={[styles.mythIntroDesc, { color: colors.textSecondary }]}>
-                Kadın sağlığı ve hamilelik hakkında toplumda doğru bilinen yanlışları uzman hekimlerle inceleyin.
-              </Text>
+        <View style={styles.list}>
+          <RevealView delay={30}>
+            <View
+              style={[
+                styles.mythIntro,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <View
+                style={[styles.mythIntroIcon, { backgroundColor: colors.accentLight }]}
+              >
+                <Ionicons name="book-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.mythIntroTitle, { color: colors.text }]}>
+                  Bilimsel çerçeve
+                </Text>
+                <Text style={[styles.mythIntroDesc, { color: colors.textSecondary }]}>
+                  Toplumda sık tekrarlanan inanışları güncel tıbbi bilgilerle karşılaştırdık.
+                </Text>
+              </View>
             </View>
-          </View>
+          </RevealView>
 
-          {/* Myth Cards */}
-          <View style={styles.mythList}>
-            {(mythData?.items || []).map((myth) => (
-              <View key={myth.id} style={[styles.mythCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.mythTop}>
+          {isMythLoading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 28 }} />
+          ) : (
+            mythItems.map((myth, idx) => (
+              <RevealView key={myth.id} delay={Math.min(idx * 30, 220)}>
+                <View
+                  style={[
+                    styles.mythCard,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
                   <View
                     style={[
                       styles.verdictBadge,
-                      { backgroundColor: myth.isTrue ? '#DCFCE7' : '#FEE2E2' },
+                      {
+                        backgroundColor: myth.isTrue
+                          ? 'rgba(46, 133, 85, 0.12)'
+                          : 'rgba(186, 65, 65, 0.12)',
+                      },
                     ]}
                   >
                     <Ionicons
-                      name={myth.isTrue ? 'checkmark-circle' : 'close-circle'}
-                      size={16}
-                      color={myth.isTrue ? '#16A34A' : '#DC2626'}
+                      name={myth.isTrue ? 'checkmark-circle-outline' : 'close-circle-outline'}
+                      size={15}
+                      color={myth.isTrue ? '#2E8555' : '#BA4141'}
                     />
-                    <Text style={[styles.verdictText, { color: myth.isTrue ? '#16A34A' : '#DC2626' }]}>
-                      {myth.isTrue ? 'DOĞRU' : 'YANLIŞ'}
+                    <Text
+                      style={[
+                        styles.verdictText,
+                        { color: myth.isTrue ? '#2E8555' : '#BA4141' },
+                      ]}
+                    >
+                      {myth.isTrue ? 'Doğru' : 'Yanlış'}
                     </Text>
                   </View>
-                </View>
 
-                <Text style={[styles.mythStatement, { color: colors.text }]}>"{myth.statement}"</Text>
-                <Text style={[styles.mythExp, { color: colors.textSecondary }]}>{myth.explanation}</Text>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
+                  <Text style={[styles.mythStatement, { color: colors.text }]}>
+                    {myth.statement}
+                  </Text>
+                  <Text style={[styles.mythExp, { color: colors.textSecondary }]}>
+                    {myth.explanation}
+                  </Text>
+                </View>
+              </RevealView>
+            ))
+          )}
+        </View>
       )}
-    </View>
+    </EditorialScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 },
-  backBtn: { padding: 4 },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 12, marginTop: 1 },
-  mainSwitcher: { flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginVertical: 8 },
-  switchBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 14 },
-  switchText: { fontSize: 13, fontWeight: '700' },
-  scroll: { paddingHorizontal: 16, paddingBottom: 40 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42, borderRadius: 14, borderWidth: 1, marginVertical: 8 },
-  searchInput: { flex: 1, fontSize: 13 },
-  catScroll: { gap: 6, paddingVertical: 6 },
-  catChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  catChipText: { fontSize: 12, fontWeight: '700' },
-  faqList: { gap: 10, marginTop: 8 },
-  faqCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  faqQuestionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 },
-  faqQuestionText: { flex: 1, fontSize: 14, fontWeight: '700', lineHeight: 20, marginRight: 8 },
-  faqAnswerWrap: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: '#00000008', paddingTop: 10 },
-  faqAnswerText: { fontSize: 13, lineHeight: 19 },
-  doctorBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, alignSelf: 'flex-start', marginTop: 10 },
-  doctorText: { fontSize: 11, fontWeight: '700' },
-  mythIntro: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18, borderWidth: 1, marginVertical: 12 },
-  mythIntroTitle: { fontSize: 14, fontWeight: '800' },
-  mythIntroDesc: { fontSize: 12, lineHeight: 16, marginTop: 2 },
-  mythList: { gap: 12 },
-  mythCard: { padding: 16, borderRadius: 18, borderWidth: 1 },
-  mythTop: { marginBottom: 8 },
-  verdictBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
-  verdictText: { fontSize: 11, fontWeight: '900' },
-  mythStatement: { fontSize: 15, fontWeight: '800', lineHeight: 20, marginBottom: 8 },
-  mythExp: { fontSize: 13, lineHeight: 19 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    height: 46,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    paddingVertical: 0,
+  },
+  catScroll: {
+    gap: 8,
+    paddingBottom: 12,
+  },
+  catChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  catChipText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12.5,
+  },
+  list: {
+    gap: 10,
+  },
+  faqCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  faqQuestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 15,
+    gap: 10,
+  },
+  faqQuestionText: {
+    flex: 1,
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  chevronCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  faqAnswerWrap: {
+    paddingHorizontal: 15,
+    paddingTop: 12,
+    paddingBottom: 15,
+    borderTopWidth: 1,
+  },
+  faqAnswerText: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 21,
+  },
+  doctorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginTop: 12,
+  },
+  doctorText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11.5,
+  },
+  mythIntro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 15,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 4,
+  },
+  mythIntroIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mythIntroTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 16,
+  },
+  mythIntroDesc: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  mythCard: {
+    padding: 17,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  verdictBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginBottom: 10,
+  },
+  verdictText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11.5,
+  },
+  mythStatement: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 16.5,
+    lineHeight: 23,
+    marginBottom: 8,
+  },
+  mythExp: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
 });

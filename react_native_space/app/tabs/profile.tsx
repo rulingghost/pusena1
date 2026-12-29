@@ -42,8 +42,24 @@ export default function ProfileScreen() {
 
   const sections: MenuSection[] = [
     {
-      id: 'use',
-      title: 'ARAÇLAR',
+      id: 'wellness',
+      title: 'Özbakım atölyesi',
+      items: [
+        { icon: 'cloudy-outline', label: 'Nefes ritmi', subtitle: '4-7-8 ve kutu nefesi', route: '/profile/breathing' },
+        { icon: 'journal-outline', label: 'Duygu ve minnet günlüğü', subtitle: 'Günlük kısa notlar', route: '/profile/mood-journal' },
+        ...(!male
+          ? [
+              { icon: 'body-outline' as const, label: 'Döngüye göre hareket', subtitle: 'Evreye uygun egzersizler', route: '/profile/cycle-fitness' },
+              { icon: 'fitness-outline' as const, label: 'Pelvik taban (Kegel)', subtitle: 'Zamanlayıcılı egzersiz', route: '/profile/kegel' },
+            ]
+          : []),
+        { icon: 'moon-outline', label: 'Uyku sesleri ve ninniler', subtitle: 'Çevrimdışı rahatlatıcı sesler', route: '/pregnancy/sleep-sounds' },
+        { icon: 'footsteps-outline', label: 'Günlük aktivite', subtitle: 'Adım ve hareket özeti', route: '/profile/activity' },
+      ],
+    },
+    {
+      id: 'tools',
+      title: 'Takip araçları',
       items: [
         { icon: 'heart-outline', label: 'Partner alanı', route: '/tabs/story' },
         ...(!male && modules.includes('period')
@@ -52,19 +68,25 @@ export default function ProfileScreen() {
         ...(!male && modules.includes('pregnancy')
           ? [{ icon: 'leaf-outline' as const, label: 'Gebelik takibi', route: '/pregnancy' }]
           : []),
-        { icon: 'sparkles-outline', label: 'Sağlık asistanı', route: '/tabs/messages' },
+        ...(!male
+          ? [{ icon: 'analytics-outline' as const, label: 'Doğurganlık değerlendirmesi', route: '/profile/assessment' }]
+          : []),
+        { icon: 'medical-outline', label: 'İlaç ve vitamin takibi', route: '/profile/medications' },
+        { icon: 'alarm-outline', label: 'Hatırlatmalar', route: '/profile/reminders' },
+        { icon: 'bookmark-outline', label: 'Kaydedilenler', route: '/profile/saved' },
+        { icon: 'chatbubble-ellipses-outline', label: 'Sağlık rehberi asistanı', route: '/tabs/messages' },
         { icon: 'document-text-outline', label: 'PDF sağlık özeti', route: '/profile/health-report' },
       ],
     },
     {
       id: 'settings',
-      title: 'HESAP VE TERCİHLER',
+      title: 'Hesap ve tercihler',
       items: [
         { icon: 'person-outline', label: 'Profili düzenle', route: '/profile/edit' },
         { icon: 'grid-outline', label: 'Aktif modüller', route: '/setup' },
-        { icon: 'notifications-outline', label: 'Bildirimler', route: '/profile/notification-settings' },
-        { icon: 'shield-checkmark-outline', label: 'Gizlilik', route: '/profile/privacy-settings' },
-        { icon: 'globe-outline', label: 'Dil', route: '/profile/language' },
+        { icon: 'notifications-outline', label: 'Bildirim tercihleri', route: '/profile/notification-settings' },
+        { icon: 'shield-checkmark-outline', label: 'Gizlilik ve güvenlik', route: '/profile/privacy-settings' },
+        { icon: 'globe-outline', label: 'Dil seçimi', route: '/profile/language' },
         { icon: 'lock-closed-outline', label: 'Hesap ayarları', route: '/profile/account-settings' },
       ],
     },
@@ -77,7 +99,7 @@ export default function ProfileScreen() {
 
   const handleLogout = () => {
     triggerHaptic('medium');
-    Alert.alert('Çıkış yap', 'Hesabınızdan çıkış yapmak istediğinize emin misiniz?', [
+    Alert.alert('Çıkış yap', 'Hesabından çıkış yapmak istediğine emin misin?', [
       { text: 'Vazgeç', style: 'cancel' },
       {
         text: 'Çıkış yap',
@@ -105,7 +127,7 @@ export default function ProfileScreen() {
 
         {/* User Identity Card */}
         <SpringCard
-          delay={60}
+          delay={55}
           onPress={() => router.push('/profile/edit')}
           style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
@@ -129,11 +151,11 @@ export default function ProfileScreen() {
           </View>
         </SpringCard>
 
-        {/* Xiaomi-Style Living Animated Themes Gallery */}
-        <RevealView delay={100} style={styles.sectionWrap}>
+        {/* Painted 9:16 Living Themes Gallery */}
+        <RevealView delay={95} style={styles.sectionWrap}>
           <View style={styles.themeHeadingRow}>
             <Text style={[styles.sectionTitle, { color: colors.textMuted, marginBottom: 0 }]}>
-              CANLI TEMALAR
+              Canlı temalar
             </Text>
             <Text style={[styles.themeHint, { color: colors.primary }]}>Hareketli arka plan</Text>
           </View>
@@ -154,23 +176,29 @@ export default function ProfileScreen() {
                     {
                       backgroundColor: colors.card,
                       borderColor: active ? theme.primary : colors.border,
-                      borderWidth: active ? 2.2 : 1,
+                      borderWidth: active ? 2 : 1,
                     },
                   ]}
                 >
-                  <LinearGradient
-                    colors={theme.previewGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.themeGalleryPreview}
-                  >
-                    <Text style={{ fontSize: 28 }}>{theme.badge}</Text>
+                  <View style={styles.themeGalleryPreview}>
+                    <Image
+                      source={theme.backgroundImage}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                    <LinearGradient
+                      colors={['rgba(20,16,18,0.04)', 'rgba(20,16,18,0.34)']}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.themeBadgeCircle}>
+                      <Ionicons name={theme.iconName} size={17} color={theme.primary} />
+                    </View>
                     {active && (
                       <View style={[styles.themeCheck, { backgroundColor: theme.primary }]}>
                         <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                       </View>
                     )}
-                  </LinearGradient>
+                  </View>
                   <View style={styles.themeGalleryBody}>
                     <Text style={[styles.themeGalleryName, { color: colors.text }]} numberOfLines={1}>
                       {theme.name}
@@ -185,9 +213,9 @@ export default function ProfileScreen() {
           </ScrollView>
         </RevealView>
 
-        {/* Light/Dark Mode Selector */}
-        <RevealView delay={140} style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>IŞIK MODU</Text>
+        {/* Appearance Mode */}
+        <RevealView delay={125} style={styles.sectionWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>Işık modu</Text>
           <View style={[styles.themeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={[styles.themeSegment, { backgroundColor: colors.inputBg }]}>
               {[
@@ -229,7 +257,7 @@ export default function ProfileScreen() {
         </RevealView>
 
         {sections.map((section, sIdx) => (
-          <RevealView key={section.id} delay={170 + sIdx * 45} style={styles.sectionWrap}>
+          <RevealView key={section.id} delay={150 + sIdx * 40} style={styles.sectionWrap}>
             <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{section.title}</Text>
             <View style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {section.items.map((item, idx) => (
@@ -290,37 +318,32 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 18, paddingBottom: 40 },
-  pageTitle: {
-    fontFamily: Fonts.serifSemiBold,
-    fontSize: 28,
-    letterSpacing: -0.3,
-    marginBottom: 16,
-  },
+  pageTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3, marginBottom: 16 },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 24,
+    padding: 15,
+    borderRadius: 22,
     borderWidth: 1,
-    marginBottom: 22,
+    marginBottom: 20,
   },
   avatarBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  avatarImg: { width: 56, height: 56 },
+  avatarImg: { width: 54, height: 54 },
   avatarLetter: { fontFamily: Fonts.serifSemiBold, fontSize: 22 },
   userName: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
   userEmail: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
   editBtn: {
     width: 38,
     height: 38,
-    borderRadius: 14,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -333,25 +356,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingHorizontal: 4,
   },
-  themeHint: {
-    fontFamily: Fonts.sansSemiBold,
-    fontSize: 11.5,
-  },
-  themeGallery: {
-    gap: 12,
-    paddingVertical: 2,
-    paddingRight: 8,
-  },
-  themeGalleryCard: {
-    width: 146,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
+  themeHint: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5 },
+  themeGallery: { gap: 11, paddingVertical: 2, paddingRight: 8 },
+  themeGalleryCard: { width: 136, borderRadius: 18, overflow: 'hidden' },
   themeGalleryPreview: {
-    height: 76,
+    height: 112,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  themeBadgeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   themeCheck: {
     position: 'absolute',
@@ -363,87 +383,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  themeGalleryBody: {
-    padding: 11,
-  },
-  themeGalleryName: {
-    fontFamily: Fonts.sansBold,
-    fontSize: 13.5,
-  },
-  themeGallerySub: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 11,
-    lineHeight: 15,
-    marginTop: 3,
-  },
+  themeGalleryBody: { padding: 10 },
+  themeGalleryName: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  themeGallerySub: { fontFamily: Fonts.sansRegular, fontSize: 11, lineHeight: 15, marginTop: 2 },
   sectionTitle: {
     fontFamily: Fonts.sansBold,
     fontSize: 11,
-    letterSpacing: 1.1,
-    marginBottom: 9,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+    marginBottom: 8,
     paddingLeft: 4,
   },
-  menuCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
+  menuCard: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
   menuIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuLabel: {
-    fontFamily: Fonts.sansSemiBold,
-    fontSize: 14.5,
-  },
-  menuSub: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  themeCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 6,
-  },
-  themeSegment: {
-    flexDirection: 'row',
-    borderRadius: 15,
-    padding: 4,
-    gap: 4,
-  },
-  themeBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  themeBtnText: {
-    fontFamily: Fonts.sansMedium,
-    fontSize: 13.5,
-  },
+  menuLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 14.5 },
+  menuSub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 1 },
+  themeCard: { borderRadius: 18, borderWidth: 1, padding: 5 },
+  themeSegment: { flexDirection: 'row', borderRadius: 13, padding: 3, gap: 4 },
+  themeBtn: { flex: 1, height: 37, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  themeBtnText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 52,
-    borderRadius: 18,
+    height: 50,
+    borderRadius: 16,
     borderWidth: 1,
     marginTop: 4,
   },
-  logoutText: {
-    fontFamily: Fonts.sansBold,
-    fontSize: 14.5,
-  },
+  logoutText: { fontFamily: Fonts.sansBold, fontSize: 14.5 },
 });
