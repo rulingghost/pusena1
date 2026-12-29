@@ -5,19 +5,24 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/theme/useTheme';
-import { Colors } from '@/src/theme/colors';
 import { Fonts } from '@/src/theme/typography';
 import { LIVING_THEME_LIST, type LivingThemeId } from '@/src/theme/livingThemes';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useAppTheme } from '@/src/contexts/ThemeContext';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
 import { useSettingsControllerGetSettings } from '@/src/api/generated/api';
-import { isMaleUser } from '@/src/utils/gender';
+import { filterModulesForGender, genderLabelTr, isMaleUser } from '@/src/utils/gender';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
-import { CelebrationBurst, RevealView, SpringCard, triggerHaptic } from '@/src/components/MotionKit';
+import {
+  RevealView,
+  SpringCard,
+  ThemeTransitionEffect,
+  triggerHaptic,
+} from '@/src/components/MotionKit';
 
 interface SectionItem {
   icon: keyof typeof Ionicons.glyphMap;
+  tint: string;
   label: string;
   subtitle?: string;
   route?: string;
@@ -37,64 +42,111 @@ export default function ProfileScreen() {
   const { themeMode, setThemeMode, isDark, livingThemeId, setLivingTheme } = useAppTheme();
   const { data: settings } = useSettingsControllerGetSettings();
   const male = isMaleUser(user);
-  const modules = settings?.activeModules ?? [];
-  const [celebrateKey, setCelebrateKey] = useState(0);
+  const modules = filterModulesForGender(settings?.activeModules, user?.gender);
+
+  const [fxTheme, setFxTheme] = useState<LivingThemeId | null>(null);
+  const [fxKey, setFxKey] = useState(0);
 
   const sections: MenuSection[] = [
     {
       id: 'wellness',
       title: 'Özbakım atölyesi',
       items: [
-        { icon: 'cloudy-outline', label: 'Nefes ritmi', subtitle: '4-7-8 ve kutu nefesi', route: '/profile/breathing' },
-        { icon: 'journal-outline', label: 'Duygu ve minnet günlüğü', subtitle: 'Günlük kısa notlar', route: '/profile/mood-journal' },
+        {
+          icon: 'cloudy-outline',
+          tint: colors.floTeal,
+          label: 'Nefes seansı',
+          subtitle: '4-7-8, kutu ve ritim nefesi',
+          route: '/profile/breathing',
+        },
+        {
+          icon: 'journal-outline',
+          tint: colors.primary,
+          label: 'Duygu ve şükür günlüğü',
+          subtitle: 'Günlük kısa notlar',
+          route: '/profile/mood-journal',
+        },
         ...(!male
           ? [
-              { icon: 'body-outline' as const, label: 'Döngüye göre hareket', subtitle: 'Evreye uygun egzersizler', route: '/profile/cycle-fitness' },
-              { icon: 'fitness-outline' as const, label: 'Pelvik taban (Kegel)', subtitle: 'Zamanlayıcılı egzersiz', route: '/profile/kegel' },
+              {
+                icon: 'walk-outline' as const,
+                tint: '#C4813D',
+                label: 'Döngüye göre hareket',
+                subtitle: 'Bugünkü evrene özel egzersizler',
+                route: '/profile/cycle-fitness',
+              },
+              {
+                icon: 'fitness-outline' as const,
+                tint: '#8C647E',
+                label: 'Pelvik taban (Kegel)',
+                subtitle: 'Anatomi rehberi ve zamanlayıcı',
+                route: '/profile/kegel',
+              },
             ]
           : []),
-        { icon: 'moon-outline', label: 'Uyku sesleri ve ninniler', subtitle: 'Çevrimdışı rahatlatıcı sesler', route: '/pregnancy/sleep-sounds' },
-        { icon: 'footsteps-outline', label: 'Günlük aktivite', subtitle: 'Adım ve hareket özeti', route: '/profile/activity' },
+        {
+          icon: 'footsteps-outline',
+          tint: '#4F7E94',
+          label: 'Günlük aktivite',
+          subtitle: 'Adım sayacı ve haftalık grafik',
+          route: '/profile/activity',
+        },
       ],
     },
     {
       id: 'tools',
       title: 'Takip araçları',
       items: [
-        { icon: 'heart-outline', label: 'Partner alanı', route: '/tabs/story' },
-        ...(!male && modules.includes('period')
-          ? [{ icon: 'calendar-outline' as const, label: 'Döngü takvimi', route: '/period' }]
+        { icon: 'heart-outline', tint: colors.primary, label: 'Partner alanı', route: '/tabs/story' },
+        ...(!male && (modules.includes('period') || modules.length === 0)
+          ? [{ icon: 'calendar-outline' as const, tint: colors.primary, label: 'Döngü takvimi', route: '/period' }]
           : []),
         ...(!male && modules.includes('pregnancy')
-          ? [{ icon: 'leaf-outline' as const, label: 'Gebelik takibi', route: '/pregnancy' }]
+          ? [{ icon: 'leaf-outline' as const, tint: colors.floTeal, label: 'Gebelik takibi', route: '/pregnancy' }]
           : []),
         ...(!male
-          ? [{ icon: 'analytics-outline' as const, label: 'Doğurganlık değerlendirmesi', route: '/profile/assessment' }]
+          ? [
+              {
+                icon: 'analytics-outline' as const,
+                tint: '#C4813D',
+                label: 'Doğurganlık değerlendirmesi',
+                route: '/profile/assessment',
+              },
+            ]
           : []),
-        { icon: 'medical-outline', label: 'İlaç ve vitamin takibi', route: '/profile/medications' },
-        { icon: 'alarm-outline', label: 'Hatırlatmalar', route: '/profile/reminders' },
-        { icon: 'bookmark-outline', label: 'Kaydedilenler', route: '/profile/saved' },
-        { icon: 'chatbubble-ellipses-outline', label: 'Sağlık rehberi asistanı', route: '/tabs/messages' },
-        { icon: 'document-text-outline', label: 'PDF sağlık özeti', route: '/profile/health-report' },
+        { icon: 'medkit-outline', tint: colors.floTeal, label: 'İlaç ve vitamin takibi', route: '/profile/medications' },
+        { icon: 'alarm-outline', tint: '#B95A42', label: 'Hatırlatmalar', route: '/profile/reminders' },
+        { icon: 'bookmark-outline', tint: colors.accent, label: 'Kaydedilenler', route: '/profile/saved' },
+        {
+          icon: 'chatbubble-ellipses-outline',
+          tint: '#4F7E94',
+          label: 'Sağlık rehberi asistanı',
+          route: '/tabs/messages',
+        },
+        { icon: 'document-text-outline', tint: colors.textSecondary, label: 'PDF doktor raporu', route: '/profile/health-report' },
       ],
     },
     {
       id: 'settings',
       title: 'Hesap ve tercihler',
       items: [
-        { icon: 'person-outline', label: 'Profili düzenle', route: '/profile/edit' },
-        { icon: 'grid-outline', label: 'Aktif modüller', route: '/setup' },
-        { icon: 'notifications-outline', label: 'Bildirim tercihleri', route: '/profile/notification-settings' },
-        { icon: 'shield-checkmark-outline', label: 'Gizlilik ve güvenlik', route: '/profile/privacy-settings' },
-        { icon: 'globe-outline', label: 'Dil seçimi', route: '/profile/language' },
-        { icon: 'lock-closed-outline', label: 'Hesap ayarları', route: '/profile/account-settings' },
+        { icon: 'person-outline', tint: colors.primary, label: 'Profili düzenle', route: '/profile/edit' },
+        { icon: 'grid-outline', tint: colors.floTeal, label: 'Aktif modüller', route: '/setup' },
+        { icon: 'notifications-outline', tint: '#C4813D', label: 'Bildirim tercihleri', route: '/profile/notification-settings' },
+        { icon: 'shield-checkmark-outline', tint: '#4E7A65', label: 'Gizlilik ve güvenlik', route: '/profile/privacy-settings' },
+        { icon: 'globe-outline', tint: '#4F7E94', label: 'Dil seçimi', route: '/profile/language' },
+        { icon: 'lock-closed-outline', tint: colors.textSecondary, label: 'Hesap ayarları', route: '/profile/account-settings' },
       ],
     },
   ];
 
   const handleSelectLivingTheme = (id: LivingThemeId) => {
+    // Same theme tapped again: do nothing (no repetitive animation)
+    if (id === livingThemeId) return;
+    triggerHaptic('selection');
     setLivingTheme(id);
-    setCelebrateKey((k) => k + 1);
+    setFxTheme(id);
+    setFxKey((k) => k + 1);
   };
 
   const handleLogout = () => {
@@ -115,36 +167,50 @@ export default function ProfileScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LivingThemeBackdrop />
-      <CelebrationBurst triggerKey={celebrateKey} />
+      <ThemeTransitionEffect themeId={fxTheme} triggerKey={fxKey} />
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 14 }]}
         showsVerticalScrollIndicator={false}
       >
         <RevealView delay={20}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>Profil</Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]} allowFontScaling={false}>
+            Profil
+          </Text>
         </RevealView>
 
         {/* User Identity Card */}
         <SpringCard
-          delay={55}
+          delay={50}
           onPress={() => router.push('/profile/edit')}
-          style={[styles.userCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          style={[styles.userCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}
         >
           <View style={[styles.avatarBox, { backgroundColor: colors.accentLight, borderColor: colors.border }]}>
             {user?.avatarUrl ? (
               <Image source={{ uri: resolveMediaUrl(user.avatarUrl) }} style={styles.avatarImg} />
             ) : (
               <Text style={[styles.avatarLetter, { color: colors.primary }]}>
-                {user?.name ? user.name[0].toUpperCase() : 'P'}
+                {user?.name ? user.name[0].toLocaleUpperCase('tr-TR') : 'P'}
               </Text>
             )}
           </View>
           <View style={{ flex: 1, marginLeft: 14 }}>
-            <Text style={[styles.userName, { color: colors.text }]}>{user?.name || 'Pusena kullanıcısı'}</Text>
+            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+              {user?.name || 'Pusena kullanıcısı'}
+            </Text>
             <Text style={[styles.userEmail, { color: colors.textMuted }]} numberOfLines={1}>
               {user?.email}
             </Text>
+            <View style={[styles.genderPill, { backgroundColor: colors.inputBg }]}>
+              <Ionicons
+                name={male ? 'male-outline' : 'female-outline'}
+                size={11}
+                color={colors.textSecondary}
+              />
+              <Text style={[styles.genderPillText, { color: colors.textSecondary }]}>
+                {genderLabelTr(user?.gender)}
+              </Text>
+            </View>
           </View>
           <View style={[styles.editBtn, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Ionicons name="pencil-outline" size={16} color={colors.primary} />
@@ -152,12 +218,14 @@ export default function ProfileScreen() {
         </SpringCard>
 
         {/* Painted 9:16 Living Themes Gallery */}
-        <RevealView delay={95} style={styles.sectionWrap}>
+        <RevealView delay={85} style={styles.sectionWrap}>
           <View style={styles.themeHeadingRow}>
             <Text style={[styles.sectionTitle, { color: colors.textMuted, marginBottom: 0 }]}>
               Canlı temalar
             </Text>
-            <Text style={[styles.themeHint, { color: colors.primary }]}>Hareketli arka plan</Text>
+            <Text style={[styles.themeHint, { color: colors.primary }]}>
+              {isDark ? 'Koyu atmosfer' : 'Açık atmosfer'}
+            </Text>
           </View>
 
           <ScrollView
@@ -167,6 +235,7 @@ export default function ProfileScreen() {
           >
             {LIVING_THEME_LIST.map((theme) => {
               const active = livingThemeId === theme.id;
+              const palette = isDark ? theme.dark : theme.light;
               return (
                 <Pressable
                   key={theme.id}
@@ -174,8 +243,8 @@ export default function ProfileScreen() {
                   style={[
                     styles.themeGalleryCard,
                     {
-                      backgroundColor: colors.card,
-                      borderColor: active ? theme.primary : colors.border,
+                      backgroundColor: colors.cardElevated,
+                      borderColor: active ? palette.primary : colors.border,
                       borderWidth: active ? 2 : 1,
                     },
                   ]}
@@ -183,18 +252,24 @@ export default function ProfileScreen() {
                   <View style={styles.themeGalleryPreview}>
                     <Image
                       source={theme.backgroundImage}
-                      style={StyleSheet.absoluteFill}
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { opacity: isDark ? (theme.id === 'moonlight' ? 0.9 : 0.45) : theme.id === 'moonlight' ? 0.35 : 0.96 },
+                      ]}
                       resizeMode="cover"
                     />
                     <LinearGradient
-                      colors={['rgba(20,16,18,0.04)', 'rgba(20,16,18,0.34)']}
+                      colors={[
+                        isDark ? 'rgba(14,14,18,0.12)' : 'rgba(255,255,255,0.08)',
+                        isDark ? 'rgba(14,14,18,0.58)' : 'rgba(20,16,18,0.28)',
+                      ]}
                       style={StyleSheet.absoluteFill}
                     />
-                    <View style={styles.themeBadgeCircle}>
-                      <Ionicons name={theme.iconName} size={17} color={theme.primary} />
+                    <View style={[styles.themeBadgeCircle, { backgroundColor: palette.cardElevated }]}>
+                      <Ionicons name={theme.iconName} size={17} color={palette.primary} />
                     </View>
                     {active && (
-                      <View style={[styles.themeCheck, { backgroundColor: theme.primary }]}>
+                      <View style={[styles.themeCheck, { backgroundColor: palette.primary }]}>
                         <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                       </View>
                     )}
@@ -213,15 +288,15 @@ export default function ProfileScreen() {
           </ScrollView>
         </RevealView>
 
-        {/* Appearance Mode */}
-        <RevealView delay={125} style={styles.sectionWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>Işık modu</Text>
-          <View style={[styles.themeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        {/* Appearance Mode (iOS / HyperOS segmented glass control) */}
+        <RevealView delay={115} style={styles.sectionWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>Görünüm modu</Text>
+          <View style={[styles.themeCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
             <View style={[styles.themeSegment, { backgroundColor: colors.inputBg }]}>
               {[
-                { mode: 'light', label: 'Açık' },
-                { mode: 'dark', label: 'Koyu' },
-                { mode: 'system', label: 'Sistem' },
+                { mode: 'light', label: 'Açık', icon: 'sunny-outline' as const },
+                { mode: 'dark', label: 'Koyu', icon: 'moon-outline' as const },
+                { mode: 'system', label: 'Sistem', icon: 'phone-portrait-outline' as const },
               ].map((t) => {
                 const active = themeMode === t.mode;
                 return (
@@ -230,16 +305,22 @@ export default function ProfileScreen() {
                     style={[
                       styles.themeBtn,
                       active && {
-                        backgroundColor: colors.card,
+                        backgroundColor: colors.cardElevated,
                         borderColor: colors.border,
                         borderWidth: 1,
                       },
                     ]}
                     onPress={() => {
+                      if (themeMode === t.mode) return;
                       triggerHaptic('selection');
                       setThemeMode(t.mode as any);
                     }}
                   >
+                    <Ionicons
+                      name={t.icon}
+                      size={14}
+                      color={active ? colors.primary : colors.textMuted}
+                    />
                     <Text
                       style={[
                         styles.themeBtnText,
@@ -257,27 +338,27 @@ export default function ProfileScreen() {
         </RevealView>
 
         {sections.map((section, sIdx) => (
-          <RevealView key={section.id} delay={150 + sIdx * 40} style={styles.sectionWrap}>
+          <RevealView key={section.id} delay={140 + sIdx * 35} style={styles.sectionWrap}>
             <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{section.title}</Text>
-            <View style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.menuCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
               {section.items.map((item, idx) => (
                 <Pressable
                   key={item.label}
                   style={({ pressed }) => [
                     styles.menuRow,
                     idx < section.items.length - 1 && {
-                      borderBottomWidth: 1,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
                       borderBottomColor: colors.border,
                     },
-                    pressed && { opacity: 0.72, transform: [{ scale: 0.99 }] },
+                    pressed && { opacity: 0.72, transform: [{ scale: 0.992 }] },
                   ]}
                   onPress={() => {
                     triggerHaptic('light');
                     item.route && router.push(item.route as any);
                   }}
                 >
-                  <View style={[styles.menuIconWrap, { backgroundColor: colors.accentLight }]}>
-                    <Ionicons name={item.icon} size={18} color={colors.primary} />
+                  <View style={[styles.menuIconWrap, { backgroundColor: item.tint + (isDark ? '24' : '16') }]}>
+                    <Ionicons name={item.icon} size={18} color={item.tint} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={[styles.menuLabel, { color: colors.text }]}>{item.label}</Text>
@@ -292,20 +373,20 @@ export default function ProfileScreen() {
           </RevealView>
         ))}
 
-        <RevealView delay={250}>
+        <RevealView delay={240}>
           <Pressable
             style={({ pressed }) => [
               styles.logoutBtn,
               {
-                backgroundColor: colors.card,
-                borderColor: isDark ? Colors.danger + '38' : Colors.danger + '30',
+                backgroundColor: colors.cardElevated,
+                borderColor: colors.danger + '38',
                 opacity: pressed ? 0.78 : 1,
               },
             ]}
             onPress={handleLogout}
           >
-            <Ionicons name="log-out-outline" size={18} color={Colors.danger} />
-            <Text style={[styles.logoutText, { color: Colors.danger }]}>Çıkış yap</Text>
+            <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+            <Text style={[styles.logoutText, { color: colors.danger }]}>Çıkış yap</Text>
           </Pressable>
         </RevealView>
 
@@ -318,7 +399,13 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 18, paddingBottom: 40 },
-  pageTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 28, letterSpacing: -0.3, marginBottom: 16 },
+  pageTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 28,
+    letterSpacing: -0.2,
+    marginBottom: 16,
+    includeFontPadding: false,
+  },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,18 +415,29 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   avatarBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  avatarImg: { width: 54, height: 54 },
+  avatarImg: { width: 56, height: 56 },
   avatarLetter: { fontFamily: Fonts.serifSemiBold, fontSize: 22 },
-  userName: { fontFamily: Fonts.serifSemiBold, fontSize: 19 },
+  userName: { fontFamily: Fonts.serifSemiBold, fontSize: 19, includeFontPadding: false },
   userEmail: { fontFamily: Fonts.sansRegular, fontSize: 12.5, marginTop: 2 },
+  genderPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 9,
+  },
+  genderPillText: { fontFamily: Fonts.sansSemiBold, fontSize: 11 },
   editBtn: {
     width: 38,
     height: 38,
@@ -358,7 +456,7 @@ const styles = StyleSheet.create({
   },
   themeHint: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5 },
   themeGallery: { gap: 11, paddingVertical: 2, paddingRight: 8 },
-  themeGalleryCard: { width: 136, borderRadius: 18, overflow: 'hidden' },
+  themeGalleryCard: { width: 138, borderRadius: 19, overflow: 'hidden' },
   themeGalleryPreview: {
     height: 112,
     alignItems: 'center',
@@ -366,10 +464,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   themeBadgeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -412,8 +509,16 @@ const styles = StyleSheet.create({
   menuSub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 1 },
   themeCard: { borderRadius: 18, borderWidth: 1, padding: 5 },
   themeSegment: { flexDirection: 'row', borderRadius: 13, padding: 3, gap: 4 },
-  themeBtn: { flex: 1, height: 37, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  themeBtnText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
+  themeBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    flexDirection: 'row',
+    gap: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeBtnText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',

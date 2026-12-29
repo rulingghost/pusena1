@@ -283,6 +283,45 @@ export async function syncBloomAlerts(params: {
   return { scheduled: scheduled.filter((n) => String(n.identifier).startsWith('bloom-')).length, permission: true };
 }
 
+/**
+ * Cancels and reschedules ONLY medication reminders (`bloom-med-*`),
+ * leaving period, due-date, and special-date notifications completely untouched.
+ */
+export async function syncMedicationAlertsOnly(
+  meds: MedItem[],
+  enabled = true,
+): Promise<{ scheduled: number; permission: boolean }> {
+  const ok = await ensureNotificationPermission();
+  if (!ok) return { scheduled: 0, permission: false };
+  await ensureAndroidChannel();
+
+  const existing = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    existing
+      .filter((n) => String(n.identifier || '').startsWith('bloom-med-'))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+
+  let count = 0;
+  if (enabled) {
+    for (const med of meds) {
+      for (const t of med.times) {
+        const parsed = parseTime(t);
+        if (!parsed) continue;
+        await scheduleDaily(
+          `bloom-med-${med.id}-${parsed.hour}-${parsed.minute}`,
+          `${med.name} saati`,
+          `${med.dosage || 'Doz'} — günlük hatırlatma (${t})`,
+          parsed.hour,
+          parsed.minute,
+        );
+        count += 1;
+      }
+    }
+  }
+  return { scheduled: count, permission: true };
+}
+
 function todayKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

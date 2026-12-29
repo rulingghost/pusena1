@@ -1,8 +1,12 @@
 export type AppGender = 'female' | 'male' | 'other';
 
 export function userGender(user?: { gender?: string | null } | null): AppGender | null {
-  const g = user?.gender;
-  if (g === 'male' || g === 'female' || g === 'other') return g;
+  const raw = user?.gender;
+  if (!raw) return null;
+  const g = String(raw).trim().toLowerCase();
+  if (g === 'male' || g === 'erkek') return 'male';
+  if (g === 'female' || g === 'kadin' || g === 'kadın') return 'female';
+  if (g === 'other') return 'other';
   return null;
 }
 
@@ -15,22 +19,30 @@ export function isFemaleUser(user?: { gender?: string | null } | null): boolean 
 }
 
 export function genderLabelTr(gender?: string | null): string {
-  if (gender === 'male') return 'Erkek';
-  if (gender === 'female') return 'Kadın';
-  if (gender === 'other') return 'Belirtilmedi';
+  const g = userGender({ gender });
+  if (g === 'male') return 'Erkek';
+  if (g === 'female') return 'Kadın';
   return 'Belirtilmedi';
 }
 
-/** Erkek hesaplarda regl/gebelik modülleri gösterilmez. */
+/**
+ * Erkek hesaplarda regl/gebelik modülleri gösterilmez.
+ * Kadın hesaplarda geçmişten kalan boş veya sadece relationship durumu varsa
+ * otomatik olarak döngü modülü de kurtarılır.
+ */
 export function filterModulesForGender(modules: string[] | undefined, gender?: string | null): string[] {
+  const g = userGender({ gender });
   const list = Array.isArray(modules) ? [...modules] : [];
-  if (gender === 'male') {
-    return list.includes('relationship') ? ['relationship'] : ['relationship'];
+  if (g === 'male') {
+    return ['relationship'];
+  }
+  if (!list.includes('period') && !list.includes('pregnancy')) {
+    return ['period', ...list];
   }
   return list;
 }
 
 export function defaultModulesForGender(gender?: string | null): string[] {
-  if (gender === 'male') return ['relationship'];
+  if (userGender({ gender }) === 'male') return ['relationship'];
   return ['period'];
 }

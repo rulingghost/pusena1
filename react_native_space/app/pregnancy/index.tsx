@@ -175,7 +175,7 @@ export default function PregnancyScreen() {
   const babyName = (preg as any)?.babyName;
 
   const coreTools = [
-    { title: 'Haftalar', sub: '1-40 gelişim', icon: 'calendar-outline' as const, route: '/pregnancy/weeks' },
+    { title: 'Haftalar', sub: '1-40 gelişim', icon: 'layers-outline' as const, route: '/pregnancy/weeks' },
     { title: 'Tekme sayacı', sub: '10 hareket kaydı', icon: 'footsteps-outline' as const, route: '/pregnancy/kick-counter' },
     { title: 'Kasılma sayacı', sub: '5-1-1 takibi', icon: 'timer-outline' as const, route: '/pregnancy/contraction-timer' },
     { title: 'Doğum çantası', sub: 'Hazırlık listesi', icon: 'briefcase-outline' as const, route: '/pregnancy/hospital-bag' },
@@ -187,7 +187,6 @@ export default function PregnancyScreen() {
     { title: 'Doğum tarihi', sub: 'SAT / ultrason', icon: 'hourglass-outline' as const, route: '/pregnancy/due-date' },
     { title: 'Beslenme', sub: 'Güvenli gıdalar', icon: 'restaurant-outline' as const, route: '/pregnancy/food-safety' },
     { title: 'Emzirme', sub: 'Zamanlayıcı', icon: 'time-outline' as const, route: '/pregnancy/feeding-timer' },
-    { title: 'Uyku sesleri', sub: 'Ninni ve doğa', icon: 'moon-outline' as const, route: '/pregnancy/sleep-sounds' },
     { title: 'Aşı takvimi', sub: 'Bebek aşıları', icon: 'medkit-outline' as const, route: '/pregnancy/vaccinations' },
     { title: 'Persentil', sub: 'Büyüme eğrisi', icon: 'stats-chart-outline' as const, route: '/pregnancy/percentile' },
     { title: 'Lohusalık', sub: 'Bakım notları', icon: 'heart-outline' as const, route: '/pregnancy/postpartum' },

@@ -25,11 +25,11 @@ export default function PcosGuideScreen() {
       subtitle="Polikistik over sendromu üzerine sade, güvenilir bilgiler"
     >
       <IllustratedBanner
-        image={AppImages.artYogaFlow}
+        image={AppImages.artPcosBalance}
+        height={156}
         kicker="Dengeli ritim"
         title="Beslenme, uyku ve nazik hareket"
         subtitle="Günlük küçük alışkanlıklar hormon dengesini destekler"
-        height={142}
       />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>

@@ -3,9 +3,15 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
-import { EditorialEmptyState, EditorialScreen, EditorialSectionHeader } from '@/src/components/ScreenShell';
+import {
+  EditorialEmptyState,
+  EditorialScreen,
+  EditorialSectionHeader,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const FEATURE_KEY = 'mood_journal';
@@ -171,6 +177,14 @@ export default function MoodJournalScreen() {
       title="Duygu ve şükür günlüğü"
       subtitle={editingId ? 'Seçili kaydı düzenliyorsunuz' : 'Yazdıklarınız yalnızca bu cihazda saklanır'}
     >
+      <IllustratedBanner
+        image={AppImages.artFaqWisdom}
+        kicker="Günlük notlar"
+        title="Kendine birkaç satır bırak"
+        subtitle="İyi hissettiren küçük anları ve duygularını sakin bir yerde sakla"
+        height={146}
+        style={{ marginBottom: 14 }}
+      />
       <RevealView delay={30}>
         <View style={[styles.card, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Bugün nasıl hissediyorsunuz?</Text>

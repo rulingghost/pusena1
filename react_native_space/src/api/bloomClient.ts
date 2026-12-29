@@ -256,7 +256,41 @@ export function useToggleSavedArticle() {
         method: 'POST',
         body: JSON.stringify({ kind }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['community', 'savedArticles'] }),
+    onMutate: async ({ articleId, kind = 'article' }) => {
+      await qc.cancelQueries({ queryKey: ['community', 'savedArticles'] });
+      const prev = qc.getQueryData<{
+        items: Array<{ id: string; articleId: string; kind: string; createdAt: string }>;
+        total: number;
+      }>(['community', 'savedArticles']);
+
+      qc.setQueryData<{
+        items: Array<{ id: string; articleId: string; kind: string; createdAt: string }>;
+        total: number;
+      }>(['community', 'savedArticles'], (old) => {
+        const items = old?.items ?? [];
+        const exists = items.some((s) => s.articleId === articleId);
+        const nextItems = exists
+          ? items.filter((s) => s.articleId !== articleId)
+          : [
+              {
+                id: `opt-${articleId}`,
+                articleId,
+                kind,
+                createdAt: new Date().toISOString(),
+              },
+              ...items,
+            ];
+        return { items: nextItems, total: nextItems.length };
+      });
+
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) {
+        qc.setQueryData(['community', 'savedArticles'], ctx.prev);
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['community', 'savedArticles'] }),
   });
 }
 

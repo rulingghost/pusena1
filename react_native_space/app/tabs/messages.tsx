@@ -22,6 +22,8 @@ import { useRouter } from 'expo-router';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
+import { usePeriodControllerGet, usePregnancyControllerGet } from '@/src/api/generated/api';
+import { computeCycleDayInsight } from '@/src/utils/cycleCalculator';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
 import { RevealView, SmoothModalSheet, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 import { buildHealthGuideReply } from '@/src/utils/healthGuideEngine';
@@ -38,17 +40,28 @@ interface ChatMessage {
 const AI_CONSENT_KEY = 'pusena_ai_consent_accepted';
 
 const STARTER_QUESTIONS_FEMALE = [
+  'Bugün gebe kalma şansım yüzde kaç?',
   'Regl sancısına ne iyi gelir?',
   'Yumurtlama gününü nasıl anlarım?',
-  'PMS döneminde uyku ve ruh hali',
-  'Bugün nasıl beslenmeliyim?',
+  'PMS döneminde beslenme ve ruh hali',
 ];
 
 const STARTER_QUESTIONS_MALE = [
   'Regl döneminde partnerime nasıl destek olabilirim?',
   'Stres için kısa nefes egzersizi',
-  'Daha iyi uyku için öneriler',
-  'İlişkide iletişim önerileri',
+  'Daha kaliteli uyku için ne yapabilirim?',
+  'İlişkide sağlıklı iletişim önerileri',
+];
+
+const WEAK_BACKEND_SIGNATURES = [
+  'canlı asistan yanıtına',
+  'genel bir not bırakıyorum',
+  'Hormon düzeyini buradan ölçemem',
+  'Genel olarak düzenli öğün',
+  'İstek döngü, stres',
+  'Bebek gelişim detayları',
+  'net bir cevap çıkaramadım',
+  'yapay zeka servisine ulaşılamadı',
 ];
 
 export default function MessagesScreen() {
@@ -59,6 +72,32 @@ export default function MessagesScreen() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const keyboardOverlap = useKeyboardOverlap();
+
+  const { data: periodData } = usePeriodControllerGet({
+    query: { enabled: !male, retry: false },
+  });
+  const { data: pregnancyData } = usePregnancyControllerGet({
+    query: { enabled: !male, retry: false },
+  });
+
+  const periodObj: any = (periodData as any)?.data ?? periodData;
+  const pregnancyObj: any = (pregnancyData as any)?.data ?? pregnancyData;
+
+  const liveCycleDay: number | undefined =
+    periodObj?.currentCycleDay ?? periodObj?.cycleDay ?? undefined;
+  const liveCycleLength: number | undefined = periodObj?.cycleLength ?? 28;
+  const livePeriodLength: number | undefined = periodObj?.periodLength ?? 5;
+  const livePregnancyWeek: number | undefined =
+    pregnancyObj?.currentWeek ?? pregnancyObj?.week ?? undefined;
+
+  const liveCycleInsight =
+    !male && liveCycleDay && liveCycleDay > 0
+      ? computeCycleDayInsight({
+          cycleDay: liveCycleDay,
+          cycleLength: liveCycleLength,
+          periodLength: livePeriodLength,
+        })
+      : null;
 
   const [loading, setLoading] = useState(true);
   const [insight, setInsight] = useState<any>(null);
@@ -113,14 +152,23 @@ export default function MessagesScreen() {
       const data = res?.data || res;
       if (data && data.phaseName && !male) {
         setInsight(data);
-        if (data.conversation && data.conversation.length > 0) {
-          setMessages(data.conversation);
+        const sanitizedConv = Array.isArray(data.conversation)
+          ? data.conversation.map((m: ChatMessage) => ({
+              ...m,
+              options: (m.options ?? []).filter((o) => o !== 'Uyku sesleri'),
+            }))
+          : [];
+        if (sanitizedConv.length > 0) {
+          setMessages(sanitizedConv);
         } else {
           setMessages([
             {
               id: 'init-1',
               sender: 'assistant',
-              text: data.phaseDescription || 'Merhaba, bugün sana nasıl yardımcı olabilirim?',
+              text:
+                liveCycleInsight
+                  ? `Merhaba! Bugün döngünün ${liveCycleInsight.cycleDay}. günü (${liveCycleInsight.phaseTitle}). ${liveCycleInsight.phasePlainDefinition} Merak ettiğin her şeyi sorabilirsin.`
+                  : data.phaseDescription || 'Merhaba, bugün sana nasıl yardımcı olabilirim?',
               options: STARTER_QUESTIONS_FEMALE,
               timestamp: 'Bugün',
             },
@@ -129,19 +177,23 @@ export default function MessagesScreen() {
       } else {
         setInsight({
           title: 'Pusena rehberi',
-          phaseName: male ? 'Partner desteği ve yaşam' : 'Genel sağlık rehberi',
+          phaseName: male
+            ? 'Partner desteği ve yaşam'
+            : liveCycleInsight?.phaseTitle || 'Kişisel sağlık rehberi',
           headline: 'Bugün ne merak ediyorsun?',
           phaseDescription: male
-            ? 'Partnerine destek, stres yönetimi, uyku ve iletişim hakkında sorularını yazabilirsin.'
-            : 'Döngü, belirtiler, uyku, beslenme ve gebelik hakkında sorularını yazabilirsin.',
+            ? 'Partnerine destek, stres yönetimi, kaliteli uyku ve iletişim hakkında sorularını yazabilirsin.'
+            : liveCycleInsight
+              ? `${liveCycleInsight.cycleDay}. gün · ${liveCycleInsight.phasePlainDefinition}`
+              : 'Döngü, gebe kalma olasılığı, belirtiler, uyku ve beslenme hakkında sorularını yazabilirsin.',
         });
         setMessages([
           {
             id: 'init-local',
             sender: 'assistant',
             text: male
-              ? 'Merhaba, ben Pusena rehberi. Partnerine nasıl destek olabileceğin, stres yönetimi veya uyku düzeni hakkında sorabilirsin.'
-              : 'Merhaba, ben Pusena rehberi. Döngü, kramplar, beslenme, uyku veya belirtilerin hakkında sorabilirsin.',
+              ? 'Merhaba, ben Pusena rehberi. Partnerine nasıl destek olabileceğin, stres yönetimi, nefes veya uyku düzeni hakkında sorabilirsin.'
+              : 'Merhaba, ben Pusena rehberi. Bugünkü gebe kalma olasılığın, döngü evren, kramplar, beslenme veya belirtilerin hakkında istediğini sorabilirsin.',
             options: male ? STARTER_QUESTIONS_MALE : STARTER_QUESTIONS_FEMALE,
             timestamp: 'Bugün',
           },
@@ -150,18 +202,19 @@ export default function MessagesScreen() {
     } catch {
       setInsight({
         title: 'Pusena rehberi',
-        phaseName: male ? 'Partner desteği' : 'Sağlık rehberi',
+        phaseName: male ? 'Partner desteği' : liveCycleInsight?.phaseTitle || 'Sağlık rehberi',
         headline: 'Bugün ne merak ediyorsun?',
-        phaseDescription:
-          'Çevrimdışı sağlık rehberi hazır; sık sorulan konulara anında sade yanıtlar alabilirsin.',
+        phaseDescription: male
+          ? 'Partner desteği, stres ve sağlıklı alışkanlıklar için anında sade yanıtlar alabilirsin.'
+          : 'Döngün ve belirtilerin için kanıta dayalı, anlaşılır rehberlik burada.',
       });
       setMessages([
         {
           id: 'init-offline',
           sender: 'assistant',
           text: male
-            ? 'Merhaba, ben Pusena rehberi. Şu an yerleşik rehber modundayım; partner desteği, uyku ve stres yönetimi konularında yazabilirsin.'
-            : 'Merhaba, ben Pusena rehberi. Şu an yerleşik rehber modundayım; döngü, kramplar, beslenme ve belirtilerin hakkında yazabilirsin.',
+            ? 'Merhaba, ben Pusena rehberi. Partner desteği, uyku ve stres yönetimi konularında her zaman sorabilirsin.'
+            : 'Merhaba, ben Pusena rehberi. Döngün, bugünkü gebe kalma oranın, kramplar, beslenme veya belirtilerin hakkında yazabilirsin.',
           options: male ? STARTER_QUESTIONS_MALE : STARTER_QUESTIONS_FEMALE,
           timestamp: 'Bugün',
         },
@@ -202,10 +255,11 @@ export default function MessagesScreen() {
       'Tekme sayacı': '/pregnancy/kick-counter',
       'Kasılma sayacı': '/pregnancy/contraction-timer',
       'Besin güvenliği': '/pregnancy/food-safety',
-      'Uyku sesleri': '/pregnancy/sleep-sounds',
       'Nefes ritmi aç': '/profile/breathing',
+      'Nefes seansı': '/profile/breathing',
       'Duygu günlüğü': '/profile/mood-journal',
       'Döngüye göre hareket': '/profile/cycle-fitness',
+      'Günlük aktivite': '/profile/activity',
       'Kegel egzersizi': '/profile/kegel',
       'İlaç & vitamin': '/profile/medications',
       'Sağlık özeti': '/profile/health-report',
@@ -220,6 +274,17 @@ export default function MessagesScreen() {
     }
     sendMessage(opt);
   };
+
+  const buildLocalContext = (recentHistory: Array<{ sender: 'assistant' | 'user'; text: string }>) => ({
+    mode: livePregnancyWeek ? 'pregnancy' : insight?.mode,
+    phaseName: liveCycleInsight?.phaseTitle || insight?.phaseName,
+    cycleDay: liveCycleDay ?? insight?.cycleDay,
+    cycleLength: liveCycleLength,
+    periodLength: livePeriodLength,
+    pregnancyWeek: livePregnancyWeek,
+    male,
+    history: recentHistory,
+  });
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -241,32 +306,57 @@ export default function MessagesScreen() {
       timestamp: 'Şimdi',
     };
 
+    const recentHistory = messages.slice(-8).map((m) => ({ sender: m.sender, text: m.text }));
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsSending(true);
 
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
+    // Check if the question asks specifically about personal conception probability or urgent symptoms
+    const lowerQ = trimmed.toLocaleLowerCase('tr-TR');
+    const preferLocalClinicalEngine =
+      lowerQ.includes('gebe kalma') ||
+      lowerQ.includes('hamile kalma') ||
+      lowerQ.includes('yüzde kaç') ||
+      lowerQ.includes('yuzde kac') ||
+      lowerQ.includes('kegel') ||
+      lowerQ.includes('pelvik');
+
+    if (preferLocalClinicalEngine) {
+      const local = buildHealthGuideReply(trimmed, buildLocalContext(recentHistory));
+      setTimeout(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `guide-${Date.now()}`,
+            sender: 'assistant',
+            text: local.text,
+            options: local.options,
+            timestamp: 'Şimdi',
+          },
+        ]);
+        setIsSending(false);
+        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 120);
+      }, 220);
+      return;
+    }
+
     try {
       const payload = {
         question: trimmed,
-        history: messages.slice(-8).map((m) => ({ sender: m.sender, text: m.text })),
+        history: recentHistory,
       };
       const res = await apiClient.post<any>('/api/assistant/chat', payload);
       const msg = res?.data || res;
-      const replyText = String(msg?.text ?? '');
-      const isGenericOffline =
+      const replyText = String(msg?.text ?? '').trim();
+      const isWeakOrCanned =
         !replyText ||
-        replyText.includes('canlı asistan yanıtına ulaşamadım') ||
-        replyText.includes('genel bir not bırakıyorum');
+        replyText.length < 70 ||
+        WEAK_BACKEND_SIGNATURES.some((sig) => replyText.includes(sig));
 
-      if (isGenericOffline) {
-        const local = buildHealthGuideReply(trimmed, {
-          mode: insight?.mode,
-          phaseName: insight?.phaseName,
-          cycleDay: insight?.cycleDay,
-          male,
-        });
+      if (isWeakOrCanned) {
+        const local = buildHealthGuideReply(trimmed, buildLocalContext(recentHistory));
         setMessages((prev) => [
           ...prev,
           {
@@ -278,15 +368,16 @@ export default function MessagesScreen() {
           },
         ]);
       } else {
-        setMessages((prev) => [...prev, msg as ChatMessage]);
+        const sanitizedOptions = Array.isArray(msg?.options)
+          ? msg.options.filter((o: string) => o !== 'Uyku sesleri')
+          : [];
+        setMessages((prev) => [
+          ...prev,
+          { ...(msg as ChatMessage), options: sanitizedOptions },
+        ]);
       }
     } catch {
-      const local = buildHealthGuideReply(trimmed, {
-        mode: insight?.mode,
-        phaseName: insight?.phaseName,
-        cycleDay: insight?.cycleDay,
-        male,
-      });
+      const local = buildHealthGuideReply(trimmed, buildLocalContext(recentHistory));
       setMessages((prev) => [
         ...prev,
         {
@@ -326,7 +417,7 @@ export default function MessagesScreen() {
               {insight?.title || 'Pusena rehberi'}
             </Text>
             <Text style={[styles.headerSubtitle, { color: colors.textMuted }]} numberOfLines={1}>
-              {insight?.phaseName || 'Sağlık ve yaşam rehberi'}
+              {liveCycleInsight ? `${liveCycleInsight.cycleDay}. gün · ${liveCycleInsight.phaseShortTitle}` : insight?.phaseName || 'Sağlık ve yaşam rehberi'}
             </Text>
           </View>
         </View>
@@ -369,14 +460,25 @@ export default function MessagesScreen() {
               delay={40}
               style={[styles.phaseCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
-              <Text style={[styles.phaseKicker, { color: colors.primary }]}>
-                {insight.phaseName}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <Text style={[styles.phaseKicker, { color: colors.primary, marginBottom: 0 }]}>
+                  {liveCycleInsight ? liveCycleInsight.phaseTitle : insight.phaseName}
+                </Text>
+                {liveCycleInsight && (
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.accentLight }}>
+                    <Text style={{ fontFamily: Fonts.sansBold, fontSize: 11, color: colors.primary }}>
+                      Gebe kalma ~%{liveCycleInsight.conceptionPercent}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text style={[styles.phaseHeadline, { color: colors.text }]}>
                 {insight.headline || 'Bugün ne konuşalım?'}
               </Text>
               <Text style={[styles.phaseDesc, { color: colors.textSecondary }]}>
-                {insight.phaseDescription || insight.cardPrompt}
+                {liveCycleInsight
+                  ? `${liveCycleInsight.phasePlainDefinition} ${liveCycleInsight.chanceExplanation}`
+                  : insight.phaseDescription || insight.cardPrompt}
               </Text>
             </RevealView>
           )}

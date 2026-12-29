@@ -72,23 +72,49 @@ export default function PostDetailScreen() {
 
   const handleLike = () => {
     triggerHaptic('light');
+    const detailKey = [`/api/community/posts/${pid}`];
+    const prevDetail = queryClient.getQueryData<any>(detailKey);
+    queryClient.setQueryData<any>(detailKey, (old: any) => {
+      if (!old) return old;
+      const nextLiked = !old.isLiked;
+      return {
+        ...old,
+        isLiked: nextLiked,
+        likesCount: Math.max(0, (old.likesCount ?? 0) + (nextLiked ? 1 : -1)),
+      };
+    });
     likeMutation.mutate(
       { postId: pid },
       {
         onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: [`/api/community/posts/${pid}`] });
+          void queryClient.invalidateQueries({ queryKey: detailKey });
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+        },
+        onError: () => {
+          if (prevDetail) queryClient.setQueryData(detailKey, prevDetail);
         },
       },
     );
   };
 
   const handleSave = () => {
-    triggerHaptic('light');
+    triggerHaptic('selection');
+    const detailKey = [`/api/community/posts/${pid}`];
+    const prevDetail = queryClient.getQueryData<any>(detailKey);
+    queryClient.setQueryData<any>(detailKey, (old: any) => {
+      if (!old) return old;
+      return { ...old, isSaved: !old.isSaved };
+    });
     saveMutation.mutate(
       { postId: pid },
       {
         onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: [`/api/community/posts/${pid}`] });
+          void queryClient.invalidateQueries({ queryKey: detailKey });
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/saved'] });
+        },
+        onError: () => {
+          if (prevDetail) queryClient.setQueryData(detailKey, prevDetail);
         },
       },
     );

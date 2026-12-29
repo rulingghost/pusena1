@@ -7,35 +7,44 @@ import { Fonts } from '@/src/theme/typography';
 import { triggerHaptic } from '@/src/components/MotionKit';
 
 /**
- * Multi-layered botanical lotus visual that smoothly expands/contracts
- * in exact sync with breathing phases (`inhale`, `hold`, `exhale`, `idle`).
+ * Apple Watch Mindfulness / Calm caliber 12-petal luminous lotus mandala
+ * with counter-rotating translucent petals, expanding concentric halos,
+ * and a precision SVG step-progress ring synced to breathing phases.
  */
 export function BreathingLotusVisual({
   phase,
   durationMs = 4000,
   label,
   countdown,
+  subHint,
+  stepProgress = 0,
 }: {
   phase: 'inhale' | 'hold' | 'exhale' | 'idle';
   durationMs?: number;
   label: string;
   countdown?: number | null;
+  subHint?: string;
+  stepProgress?: number;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const scale = useRef(new Animated.Value(0.76)).current;
-  const rotate = useRef(new Animated.Value(0)).current;
-  const glow = useRef(new Animated.Value(0.28)).current;
+  const outerRot = useRef(new Animated.Value(0)).current;
+  const innerRot = useRef(new Animated.Value(0)).current;
+  const glow = useRef(new Animated.Value(0.26)).current;
+  const ripple = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (phase === 'idle') {
       Animated.parallel([
-        Animated.spring(scale, { toValue: 0.78, tension: 45, friction: 9, useNativeDriver: true }),
-        Animated.timing(glow, { toValue: 0.25, duration: 400, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 0.78, tension: 46, friction: 9, useNativeDriver: true }),
+        Animated.timing(glow, { toValue: 0.24, duration: 420, useNativeDriver: true }),
       ]).start();
+      ripple.setValue(0);
       return;
     }
 
     if (phase === 'inhale') {
+      ripple.setValue(0);
       Animated.parallel([
         Animated.timing(scale, {
           toValue: 1.08,
@@ -43,15 +52,27 @@ export function BreathingLotusVisual({
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(rotate, {
+        Animated.timing(outerRot, {
+          toValue: 1,
+          duration: durationMs,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(innerRot, {
           toValue: 1,
           duration: durationMs,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(glow, {
-          toValue: 0.7,
+          toValue: 0.72,
           duration: durationMs,
+          useNativeDriver: true,
+        }),
+        Animated.timing(ripple, {
+          toValue: 1,
+          duration: durationMs,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start();
@@ -63,7 +84,13 @@ export function BreathingLotusVisual({
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(rotate, {
+        Animated.timing(outerRot, {
+          toValue: 0,
+          duration: durationMs,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(innerRot, {
           toValue: 0,
           duration: durationMs,
           easing: Easing.inOut(Easing.sin),
@@ -76,60 +103,139 @@ export function BreathingLotusVisual({
         }),
       ]).start();
     } else {
-      // hold
-      Animated.timing(glow, {
-        toValue: 0.56,
-        duration: 600,
-        useNativeDriver: true,
-      }).start();
+      Animated.sequence([
+        Animated.timing(glow, { toValue: 0.64, duration: 700, useNativeDriver: true }),
+        Animated.timing(glow, { toValue: 0.48, duration: 700, useNativeDriver: true }),
+      ]).start();
     }
-  }, [durationMs, glow, phase, rotate, scale]);
+  }, [durationMs, glow, innerRot, outerRot, phase, ripple, scale]);
 
-  const spin = rotate.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '28deg'] });
-  const petalAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+  const outerSpin = outerRot.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '34deg'] });
+  const innerSpin = innerRot.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-26deg'] });
+  const rippleScale = ripple.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1.38] });
+  const rippleOpacity = ripple.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.34, 0] });
+
+  const outerPetals = [0, 60, 120, 180, 240, 300];
+  const innerPetals = [30, 90, 150, 210, 270, 330];
+
+  const ringRadius = 62;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const clampedProg = Math.max(0, Math.min(1, stepProgress));
+  const strokeDashoffset = ringCircumference * (1 - clampedProg);
+
+  const phaseAccent =
+    phase === 'inhale'
+      ? colors.floTeal
+      : phase === 'hold'
+        ? colors.accent
+        : colors.primary;
 
   return (
     <View style={styles.lotusWrap}>
+      {/* Concentric expanding calm ripple */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.lotusRipple,
+          {
+            borderColor: phaseAccent,
+            opacity: rippleOpacity,
+            transform: [{ scale: rippleScale }],
+          },
+        ]}
+      />
+
+      {/* Luminous ambient aura */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.lotusAura,
           {
-            backgroundColor: colors.primary,
+            backgroundColor: phaseAccent,
             opacity: glow,
             transform: [{ scale }],
           },
         ]}
       />
-      <Animated.View style={{ transform: [{ scale }, { rotate: spin }] }}>
-        <Svg width={216} height={216} viewBox="0 0 220 220">
-          {petalAngles.map((deg) => (
+
+      {/* Outer 6-petal halo rotating clockwise */}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.centeredLayer, { transform: [{ scale }, { rotate: outerSpin }] }]}>
+        <Svg width={246} height={246} viewBox="0 0 246 246">
+          {outerPetals.map((deg) => (
             <Path
               key={deg}
-              d="M110 110 C 86 78, 86 38, 110 20 C 134 38, 134 78, 110 110 Z"
-              fill={deg % 90 === 0 ? colors.primary : colors.floTeal}
-              fillOpacity={deg % 90 === 0 ? 0.28 : 0.20}
-              transform={`rotate(${deg} 110 110)`}
+              d="M123 123 C 92 86, 92 38, 123 14 C 154 38, 154 86, 123 123 Z"
+              fill={colors.primary}
+              fillOpacity={isDark ? 0.30 : 0.22}
+              transform={`rotate(${deg} 123 123)`}
             />
           ))}
-          <Circle cx="110" cy="110" r="56" fill={colors.cardElevated} opacity={0.94} />
-          <Circle
-            cx="110"
-            cy="110"
-            r="56"
-            stroke={colors.primary}
-            strokeWidth={1.8}
-            strokeOpacity={0.45}
-            fill="none"
-          />
         </Svg>
       </Animated.View>
 
-      <View style={styles.lotusCenter} pointerEvents="none">
-        {countdown != null && phase !== 'idle' ? (
-          <Text style={[styles.lotusCount, { color: colors.text }]}>{countdown}</Text>
-        ) : null}
-        <Text style={[styles.lotusLabel, { color: colors.primary }]}>{label}</Text>
+      {/* Inner 6-petal layer counter-rotating */}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.centeredLayer, { transform: [{ scale }, { rotate: innerSpin }] }]}>
+        <Svg width={246} height={246} viewBox="0 0 246 246">
+          {innerPetals.map((deg) => (
+            <Path
+              key={deg}
+              d="M123 123 C 98 92, 98 50, 123 28 C 148 50, 148 92, 123 123 Z"
+              fill={colors.floTeal}
+              fillOpacity={isDark ? 0.30 : 0.21}
+              transform={`rotate(${deg} 123 123)`}
+            />
+          ))}
+        </Svg>
+      </Animated.View>
+
+      {/* Fixed frosted center orb + precision circular countdown ring */}
+      <View style={styles.centeredLayer} pointerEvents="none">
+        <Svg width={148} height={148} viewBox="0 0 148 148">
+          <Circle
+            cx="74"
+            cy="74"
+            r={ringRadius}
+            fill={isDark ? 'rgba(26, 20, 28, 0.92)' : 'rgba(255, 255, 255, 0.94)'}
+          />
+          <Circle
+            cx="74"
+            cy="74"
+            r={ringRadius}
+            stroke={isDark ? 'rgba(255,255,255,0.12)' : 'rgba(140,120,130,0.16)'}
+            strokeWidth={3.5}
+            fill="none"
+          />
+          {phase !== 'idle' && (
+            <Circle
+              cx="74"
+              cy="74"
+              r={ringRadius}
+              stroke={phaseAccent}
+              strokeWidth={4}
+              strokeLinecap="round"
+              strokeDasharray={`${ringCircumference} ${ringCircumference}`}
+              strokeDashoffset={strokeDashoffset}
+              transform="rotate(-90 74 74)"
+              fill="none"
+            />
+          )}
+        </Svg>
+
+        <View style={styles.lotusCenter}>
+          {countdown != null && phase !== 'idle' ? (
+            <Text style={[styles.lotusCount, { color: colors.text }]}>{countdown}</Text>
+          ) : (
+            <Ionicons name="leaf-outline" size={26} color={colors.primary} style={{ marginBottom: 4 }} />
+          )}
+          <Text style={[styles.lotusLabel, { color: phaseAccent }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {subHint ? (
+            <Text style={[styles.lotusSubHint, { color: colors.textMuted }]} numberOfLines={1}>
+              {subHint}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -352,34 +458,54 @@ export function AnimatedWaterGlass({
 
 const styles = StyleSheet.create({
   lotusWrap: {
-    width: 228,
-    height: 228,
+    width: 262,
+    height: 262,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginVertical: 14,
+    marginVertical: 10,
+  },
+  centeredLayer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lotusRipple: {
+    position: 'absolute',
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+    borderWidth: 2,
   },
   lotusAura: {
     position: 'absolute',
-    width: 170,
-    height: 170,
-    borderRadius: 85,
+    width: 184,
+    height: 184,
+    borderRadius: 92,
   },
   lotusCenter: {
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 14,
   },
   lotusCount: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 38,
-    lineHeight: 42,
+    fontSize: 40,
+    lineHeight: 44,
+    includeFontPadding: false,
   },
   lotusLabel: {
     fontFamily: Fonts.sansBold,
     fontSize: 13.5,
     letterSpacing: 0.4,
     marginTop: 2,
+    includeFontPadding: false,
+  },
+  lotusSubHint: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 10.5,
+    marginTop: 2,
+    includeFontPadding: false,
   },
   rippleWrap: {
     alignItems: 'center',

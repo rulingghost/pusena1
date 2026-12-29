@@ -166,11 +166,11 @@ export default function MemoriesScreen() {
       }
     >
       <IllustratedBanner
-        image={AppImages.onboardPartner}
+        image={AppImages.artMemoriesAlbum}
+        height={156}
         kicker="Özel arşiv"
         title="Fotoğraflar ve küçük notlar"
         subtitle="İkinizin zaman tüneli güvenle saklanır"
-        height={138}
       />
 
       {showAdd && (

@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +33,7 @@ import {
   SpringButton,
   SpringCard,
   ThemePickerSheet,
+  ThemeTransitionEffect,
   triggerHaptic,
 } from '@/src/components/MotionKit';
 import { useAuth } from '@/src/contexts/AuthContext';
@@ -42,47 +44,24 @@ import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { useQueryClient } from '@tanstack/react-query';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
+import { computeCycleDayInsight } from '@/src/utils/cycleCalculator';
+import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
 
 const DAILY_MOODS = [
-  {
-    id: 'calm',
-    icon: 'leaf-outline' as const,
-    label: 'Sakin',
-    reply: 'Bu dinginlik kıymetli. Bugün kendine kısa bir çay molası ayırabilirsin.',
-  },
-  {
-    id: 'energetic',
-    icon: 'sunny-outline' as const,
-    label: 'Enerjik',
-    reply: 'Ritminde güzel bir açıklık var. Kısa bir yürüyüş veya sevdiğin bir plan bugüne yakışır.',
-  },
-  {
-    id: 'happy',
-    icon: 'happy-outline' as const,
-    label: 'İyi',
-    reply: 'Bu hali hatırlamak için duygu günlüğüne birkaç kelimelik küçük bir not bırakabilirsin.',
-  },
-  {
-    id: 'sensitive',
-    icon: 'water-outline' as const,
-    label: 'Hassas',
-    reply: 'Bugün kendine daha nazik davranmayı seçebilirsin. Yavaşlamak tamamen doğal.',
-  },
-  {
-    id: 'tired',
-    icon: 'cloudy-night-outline' as const,
-    label: 'Yorgun',
-    reply: 'Bedenin dinlenmek istiyor. Bol su, ılık bir duş ve erken bir uyku iyi gelecektir.',
-  },
+  { id: 'calm', icon: 'leaf-outline' as const, label: 'Sakin', fullName: 'Sakin ve dingin' },
+  { id: 'energetic', icon: 'flash-outline' as const, label: 'Enerjik', fullName: 'Enerjik ve canlı' },
+  { id: 'happy', icon: 'sunny-outline' as const, label: 'Huzurlu', fullName: 'Huzurlu ve mutlu' },
+  { id: 'sensitive', icon: 'rose-outline' as const, label: 'Hassas', fullName: 'Duygusal ve hassas' },
+  { id: 'tired', icon: 'moon-outline' as const, label: 'Yorgun', fullName: 'Yorgun ve dinlenmeye ihtiyaç duyan' },
 ] as const;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, livingTheme } = useTheme();
+  const { colors, livingTheme, livingThemeId } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const male = isMaleUser(user);
-  const { data, isLoading, refetch } = useDashboardControllerGetDashboard();
+  const { data, isLoading, isError, refetch } = useDashboardControllerGetDashboard();
   const { data: unreadData } = useNotificationsControllerUnreadCount();
   const startPeriodMutation = usePeriodControllerStart();
   const queryClient = useQueryClient();
@@ -95,43 +74,51 @@ export default function HomeScreen() {
   const [periodActionLoading, setPeriodActionLoading] = useState(false);
   const [showThemeSheet, setShowThemeSheet] = useState(false);
   const [celebrateKey, setCelebrateKey] = useState(0);
+  const [themeTransitionKey, setThemeTransitionKey] = useState(0);
   const [todayMood, setTodayMood] = useState<string | null>(null);
+  const [dailyNoteText, setDailyNoteText] = useState('');
+  const [noteSavedToast, setNoteSavedToast] = useState(false);
   const [careDays, setCareDays] = useState<number>(1);
 
   const { data: settingsData } = useSettingsControllerGetSettings();
   const activeModules = filterModulesForGender(settingsData?.activeModules ?? [], user?.gender);
 
   const MODULE_DEFS = [
-    { id: 'period' as const, label: 'Döngü', icon: 'water-outline' as const },
-    { id: 'pregnancy' as const, label: 'Gebelik', icon: 'leaf-outline' as const },
-    { id: 'relationship' as const, label: 'İlişki', icon: 'heart-outline' as const },
+    { id: 'period' as const, label: 'Döngü', icon: 'calendar-clear-outline' as const },
+    { id: 'pregnancy' as const, label: 'Gebelik', icon: 'sparkles-outline' as const },
+    { id: 'relationship' as const, label: 'İlişki', icon: 'people-outline' as const },
   ];
   const visibleModules = MODULE_DEFS.filter((m) => activeModules.includes(m.id));
+  const resolvedModule = activeModules.includes(activeModule)
+    ? activeModule
+    : (activeModules[0] as 'period' | 'pregnancy' | 'relationship');
 
   const ATELIER_TOOLS = male
     ? [
-        { title: 'Partner rehberi', sub: 'Döneme göre destek', image: AppImages.onboardPartner, route: '/story/partner-guide' },
-        { title: 'Sevgi notları', sub: 'Küçük hatırlatmalar', image: AppImages.authWelcome, route: '/story/love-notes' },
-        { title: 'Günün sorusu', sub: 'Birlikte yanıtla', image: AppImages.artWellnessTea, route: '/story/daily-questions' },
-        { title: 'Nefes ritmi', sub: '2 dakikalık mola', image: AppImages.artMindfulCalm, route: '/profile/breathing' },
-        { title: 'Uyku sesleri', sub: 'Rahatlatıcı sesler', image: AppImages.bgThemeMoonlight, route: '/pregnancy/sleep-sounds' },
+        { title: 'Partner rehberi', sub: 'Döneme göre destek', image: AppImages.artSymptomsJournal, route: '/story/partner-guide' },
+        { title: 'Nefes seansı', sub: '2 dakikalık denge', image: AppImages.artBreathingZen, route: '/profile/breathing' },
+        { title: 'Günlük aktivite', sub: 'Adım ve hareket', image: AppImages.artActivityWalk, route: '/profile/activity' },
+        { title: 'Duygu günlüğü', sub: 'Not & şükran', image: AppImages.artMoodGratitude, route: '/profile/mood-journal' },
+        { title: 'İlaç & vitamin', sub: 'Düzenli takip', image: AppImages.artMedicationsCare, route: '/profile/medications' },
       ]
     : [
-        { title: 'Nefes ritmi', sub: 'Sakinleştirici mola', image: AppImages.artMindfulCalm, route: '/profile/breathing' },
-        { title: 'Duygu günlüğü', sub: 'Kısa not & şükran', image: AppImages.authWelcome, route: '/profile/mood-journal' },
-        { title: 'Döngü hareketi', sub: 'Evreye göre tempo', image: AppImages.artYogaFlow, route: '/profile/cycle-fitness' },
-        { title: 'Uyku sesleri', sub: 'Çevrimdışı sesler', image: AppImages.bgThemeMoonlight, route: '/pregnancy/sleep-sounds' },
-        { title: 'İlaç & vitamin', sub: 'Günlük hatırlatma', image: AppImages.artWellnessTea, route: '/profile/medications' },
+        { title: 'Nefes seansı', sub: 'Sakinleştirici mola', image: AppImages.artBreathingZen, route: '/profile/breathing' },
+        { title: 'Döngü hareketi', sub: 'Bugünkü evrene özel', image: AppImages.artYogaFlow, route: '/profile/cycle-fitness' },
+        { title: 'Kegel egzersizi', sub: 'Pelvik taban rehberi', image: AppImages.artKegelPelvic, route: '/profile/kegel' },
+        { title: 'Günlük aktivite', sub: 'Canlı adım sayacı', image: AppImages.artActivityWalk, route: '/profile/activity' },
+        { title: 'İlaç & vitamin', sub: 'Günlük hatırlatma', image: AppImages.artMedicationsCare, route: '/profile/medications' },
       ];
 
   useEffect(() => {
     const todayKey = localDateKey();
     Promise.all([
       AsyncStorage.getItem(`pusena_mood_${todayKey}`),
+      AsyncStorage.getItem(`pusena_quick_note_${todayKey}`),
       AsyncStorage.getItem('pusena_care_streak'),
     ])
-      .then(([savedMood, savedStreak]) => {
+      .then(([savedMood, savedNote, savedStreak]) => {
         if (savedMood) setTodayMood(savedMood);
+        if (savedNote) setDailyNoteText(savedNote);
         if (savedStreak) {
           const parsed = parseInt(savedStreak, 10);
           if (!Number.isNaN(parsed) && parsed > 0) setCareDays(parsed);
@@ -155,7 +142,7 @@ export default function HomeScreen() {
         setActiveModule(first);
       }
     });
-  }, [activeModules.join(',')]);
+  }, [activeModules.join(','), male]);
 
   const switchModule = async (mod: 'period' | 'pregnancy' | 'relationship') => {
     if (!activeModules.includes(mod)) return;
@@ -164,23 +151,60 @@ export default function HomeScreen() {
     await AsyncStorage.setItem('active_home_module', mod);
   };
 
-  const handleSelectMood = async (moodId: string) => {
+  const bumpCareStreakIfNeeded = async () => {
     const todayKey = localDateKey();
-    const wasEmpty = !todayMood;
+    const lastStreakDate = await AsyncStorage.getItem('pusena_care_streak_date');
+    if (lastStreakDate !== todayKey) {
+      const nextDays = careDays + 1;
+      setCareDays(nextDays);
+      await AsyncStorage.setItem('pusena_care_streak', String(nextDays));
+      await AsyncStorage.setItem('pusena_care_streak_date', todayKey);
+    }
+  };
+
+  const handleSelectMood = async (moodId: string) => {
+    triggerHaptic('selection');
+    const todayKey = localDateKey();
     setTodayMood(moodId);
-    setCelebrateKey((k) => k + 1);
     try {
       await AsyncStorage.setItem(`pusena_mood_${todayKey}`, moodId);
-      if (wasEmpty) {
-        const lastStreakDate = await AsyncStorage.getItem('pusena_care_streak_date');
-        if (lastStreakDate !== todayKey) {
-          const nextDays = careDays + 1;
-          setCareDays(nextDays);
-          await AsyncStorage.setItem('pusena_care_streak', String(nextDays));
-          await AsyncStorage.setItem('pusena_care_streak_date', todayKey);
-        }
-      }
+      await bumpCareStreakIfNeeded();
     } catch {}
+  };
+
+  const handleSaveDailyNote = async () => {
+    const trimmed = dailyNoteText.trim();
+    if (!trimmed) {
+      Alert.alert('Not boş', 'Kaydetmeden önce bugüne dair kısa bir not yazabilirsin.');
+      return;
+    }
+    triggerHaptic('success');
+    const todayKey = localDateKey();
+    const moodObj = DAILY_MOODS.find((m) => m.id === todayMood) ?? DAILY_MOODS[0];
+
+    try {
+      await AsyncStorage.setItem(`pusena_quick_note_${todayKey}`, trimmed);
+      const existing = (await getWellnessData<any[]>('mood_journal', user?.id)) ?? [];
+      const newEntry = {
+        id: `home-${Date.now()}`,
+        moodEmoji: moodObj.icon,
+        moodName: moodObj.fullName,
+        gratitudeText: trimmed,
+        notes: '',
+        date: new Date().toLocaleDateString('tr-TR', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+        createdAt: new Date().toISOString(),
+      };
+      await setWellnessData('mood_journal', [newEntry, ...existing], user?.id);
+      await bumpCareStreakIfNeeded();
+      setNoteSavedToast(true);
+      setTimeout(() => setNoteSavedToast(false), 2400);
+    } catch {
+      Alert.alert('Hata', 'Not kaydedilemedi, tekrar dene.');
+    }
   };
 
   const handleTogglePeriod = async () => {
@@ -271,7 +295,7 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  if (isLoading && !data) return <LoadingScreen />;
+  if (isLoading && !data && !isError) return <LoadingScreen />;
 
   const pregnancy = data?.pregnancy as Record<string, unknown> | null;
   const period = data?.period as Record<string, unknown> | null;
@@ -284,6 +308,14 @@ export default function HomeScreen() {
   const cycleLength = Number(period?.cycleLength ?? 28);
   const periodLength = Number(period?.periodLength ?? 5);
   const daysUntilOvulation = Number(period?.daysUntilOvulation ?? 0);
+
+  const cycleInsight = period
+    ? computeCycleDayInsight({
+        cycleDay: currentCycleDay,
+        cycleLength,
+        periodLength,
+      })
+    : null;
 
   const dashboardCalendar = (period?.calendarDays as Array<{ date: string; type: string }> | undefined) ?? [];
   const dayNames = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
@@ -320,7 +352,7 @@ export default function HomeScreen() {
   const formattedDate = new Date().toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'long',
-    weekday: 'long',
+    weekday: 'short',
   });
 
   const periodHeroTitle = isPeriodActive
@@ -329,22 +361,19 @@ export default function HomeScreen() {
       ? `Ovülasyona\n${daysUntilOvulation} gün`
       : `Döngü ${currentCycleDay}. gün`;
 
-  const fertilityLabel = isPeriodActive
-    ? 'Adet dönemi'
-    : daysUntilOvulation <= 3
-      ? 'Yüksek doğurganlık'
-      : daysUntilOvulation <= 7
-        ? 'Doğurgan pencere yakın'
-        : 'Sakin döngü günü';
+  const fertilityLabel = cycleInsight
+    ? `${cycleInsight.phaseShortTitle} · %${cycleInsight.conceptionPercent} olasılık`
+    : isPeriodActive
+      ? 'Adet dönemi'
+      : 'Döngü takibi';
 
   const cycleSubline = period
     ? `${currentCycleDay}. gün · ${cycleLength} günlük döngü`
     : 'Takibi başlatmak için dokun';
 
-  const firstName = (user?.name || 'Merhaba').split(' ')[0];
+  const firstName = (user?.name || 'Hoş geldin').trim().split(/\s+/)[0];
   const currentWeek = Number(pregnancy?.currentWeek ?? 0);
   const pregnancyPct = Math.min(100, Math.max(0, Math.round((currentWeek / 40) * 100)));
-  const activeMoodObj = DAILY_MOODS.find((m) => m.id === todayMood);
 
   const noteTitle = male
     ? 'İlişkiye küçük bir özen'
@@ -360,8 +389,9 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LivingThemeBackdrop />
       <CelebrationBurst triggerKey={celebrateKey} />
+      <ThemeTransitionEffect themeId={livingThemeId} triggerKey={themeTransitionKey} />
 
-      {/* Warm Editorial Top Bar */}
+      {/* Crisp iOS / HyperOS Top Bar — Full Name Always Fits */}
       <RevealView delay={20} style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <Pressable
           style={[styles.avatarBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -380,23 +410,29 @@ export default function HomeScreen() {
         </Pressable>
 
         <View style={styles.topBarCenter}>
-          <Text style={[styles.dateText, { color: colors.textMuted }]}>{formattedDate}</Text>
-          <Text style={[styles.greeting, { color: colors.text }]} numberOfLines={1}>
-            Merhaba, {firstName}
+          <Text style={[styles.dateText, { color: colors.textMuted }]} numberOfLines={1}>
+            Merhaba · {formattedDate}
+          </Text>
+          <Text
+            style={[styles.greeting, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.74}
+          >
+            {firstName}
           </Text>
         </View>
 
         <View style={styles.topBarRight}>
           <Pressable
-            style={[styles.themePillBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => {
               triggerHaptic('selection');
               setShowThemeSheet(true);
             }}
             accessibilityLabel="Canlı temalar"
           >
-            <Ionicons name={livingTheme.iconName} size={15} color={colors.primary} />
-            <Text style={[styles.themePillText, { color: colors.text }]}>Tema</Text>
+            <Ionicons name={livingTheme.iconName} size={18} color={colors.primary} />
           </Pressable>
 
           <Pressable
@@ -421,7 +457,25 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
+        {isError && !data && (
+          <RevealView delay={25} style={[styles.retryBanner, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.retryTitle, { color: colors.text }]}>Veriler yenilenemedi</Text>
+              <Text style={[styles.retrySub, { color: colors.textMuted }]}>
+                İnternet bağlantını kontrol edip tekrar deneyebilirsin.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => refetch()}
+              style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+            >
+              <Text style={styles.retryBtnText}>Yenile</Text>
+            </Pressable>
+          </RevealView>
+        )}
+
         {/* Module Switcher */}
         {visibleModules.length > 1 && (
           <RevealView delay={50}>
@@ -432,7 +486,7 @@ export default function HomeScreen() {
               ]}
             >
               {visibleModules.map((mod) => {
-                const active = activeModule === mod.id;
+                const active = resolvedModule === mod.id;
                 return (
                   <Pressable
                     key={mod.id}
@@ -533,9 +587,9 @@ export default function HomeScreen() {
           </RevealView>
         )}
 
-        <ModuleTransition activeKey={activeModule} backgroundColor="transparent">
+        <ModuleTransition activeKey={resolvedModule} backgroundColor="transparent">
           {/* MODULE 1: DÖNGÜ */}
-          {activeModule === 'period' && activeModules.includes('period') && (
+          {resolvedModule === 'period' && activeModules.includes('period') && (
             <View style={styles.sectionGap}>
               <RevealView
                 delay={105}
@@ -543,7 +597,7 @@ export default function HomeScreen() {
               >
                 <View style={styles.heroArtHeader}>
                   <Image
-                    source={isPeriodActive ? AppImages.onboardCycle : AppImages.artFertilityBloom}
+                    source={isPeriodActive ? AppImages.onboardCycle : AppImages.artPeriodCalendar}
                     style={styles.heroArtImg}
                     resizeMode="cover"
                   />
@@ -564,7 +618,40 @@ export default function HomeScreen() {
                     kicker={fertilityLabel}
                     headline={periodHeroTitle}
                     subline={cycleSubline}
+                    conceptionPercent={cycleInsight?.conceptionPercent}
                   />
+
+                  {cycleInsight && (
+                    <Pressable
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        router.push('/period');
+                      }}
+                      style={[
+                        styles.conceptionPillRow,
+                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.conceptionDot,
+                          {
+                            backgroundColor:
+                              cycleInsight.chanceTier === 'peak' || cycleInsight.chanceTier === 'high'
+                                ? colors.floTeal
+                                : colors.primary,
+                          },
+                        ]}
+                      />
+                      <Text style={[styles.conceptionPillText, { color: colors.text }]} numberOfLines={1}>
+                        Bugün gebe kalma şansı:{' '}
+                        <Text style={{ fontFamily: Fonts.sansBold, color: colors.primary }}>
+                          ~%{cycleInsight.conceptionPercent} ({cycleInsight.chanceLabel})
+                        </Text>
+                      </Text>
+                      <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+                    </Pressable>
+                  )}
 
                   <View style={styles.dialLegend}>
                     <View style={[styles.legendChip, { backgroundColor: colors.inputBg }]}>
@@ -590,18 +677,21 @@ export default function HomeScreen() {
                 </View>
               </RevealView>
 
-              {/* Quick Actions */}
+              {/* Sleek iOS/HyperOS Quick Actions */}
               <View style={styles.quickRow}>
                 <SpringCard
                   delay={140}
                   onPress={() => router.push('/period/symptoms')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.artWellnessTea} style={styles.quickThumb} resizeMode="cover" />
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.accentLight }]}>
+                    <Ionicons name="pulse-outline" size={20} color={colors.primary} />
+                  </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Semptom ekle</Text>
                     <Text style={[styles.quickSub, { color: colors.textMuted }]}>Belirti ve su</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
 
                 <SpringCard
@@ -609,32 +699,32 @@ export default function HomeScreen() {
                   onPress={() => router.push('/period')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.artMindfulCalm} style={styles.quickThumb} resizeMode="cover" />
-                  <View style={styles.quickBody}>
-                    <Text style={[styles.quickTitle, { color: colors.text }]}>Döngü takvimi</Text>
-                    <Text style={[styles.quickSub, { color: colors.textMuted }]}>Aylık görünüm</Text>
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.floTealLight }]}>
+                    <Ionicons name="pie-chart-outline" size={20} color={colors.floTeal} />
                   </View>
+                  <View style={styles.quickBody}>
+                    <Text style={[styles.quickTitle, { color: colors.text }]}>Döngü detayı</Text>
+                    <Text style={[styles.quickSub, { color: colors.textMuted }]}>Takvim & oranlar</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
               </View>
             </View>
           )}
 
           {/* MODULE 2: GEBELİK */}
-          {activeModule === 'pregnancy' && activeModules.includes('pregnancy') && (
+          {resolvedModule === 'pregnancy' && activeModules.includes('pregnancy') && (
             <View style={styles.sectionGap}>
               <RevealView
                 delay={105}
                 style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <View style={styles.heroArtHeader}>
-                  <Image source={AppImages.onboardPregnancy} style={styles.heroArtImg} resizeMode="cover" />
-                  <LinearGradient
-                    colors={['transparent', colors.card]}
-                    start={{ x: 0.5, y: 0.12 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </View>
+                <LinearGradient
+                  colors={[Colors.pregnancy + '2E', colors.card]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={styles.heroArtHeader}
+                />
 
                 <View style={styles.heroInner}>
                   <Text style={[styles.moduleKicker, { color: Colors.pregnancy }]}>
@@ -675,11 +765,14 @@ export default function HomeScreen() {
                   onPress={() => router.push('/pregnancy/kick-counter')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.artYogaFlow} style={styles.quickThumb} resizeMode="cover" />
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.accentLight }]}>
+                    <Ionicons name="footsteps-outline" size={20} color={colors.primary} />
+                  </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Tekme sayacı</Text>
                     <Text style={[styles.quickSub, { color: colors.textMuted }]}>Hareket kaydı</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
 
                 <SpringCard
@@ -687,32 +780,32 @@ export default function HomeScreen() {
                   onPress={() => router.push('/pregnancy/contraction-timer')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.artMindfulCalm} style={styles.quickThumb} resizeMode="cover" />
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.floTealLight }]}>
+                    <Ionicons name="timer-outline" size={20} color={colors.floTeal} />
+                  </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Kasılma sayacı</Text>
                     <Text style={[styles.quickSub, { color: colors.textMuted }]}>Süre ve aralık</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
               </View>
             </View>
           )}
 
           {/* MODULE 3: İLİŞKİ */}
-          {activeModule === 'relationship' && activeModules.includes('relationship') && (
+          {resolvedModule === 'relationship' && activeModules.includes('relationship') && (
             <View style={styles.sectionGap}>
               <RevealView
                 delay={105}
                 style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <View style={styles.heroArtHeader}>
-                  <Image source={AppImages.onboardPartner} style={styles.heroArtImg} resizeMode="cover" />
-                  <LinearGradient
-                    colors={['transparent', colors.card]}
-                    start={{ x: 0.5, y: 0.12 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </View>
+                <LinearGradient
+                  colors={[colors.primary + '2A', colors.card]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={styles.heroArtHeader}
+                />
 
                 <View style={styles.heroInner}>
                   <Text style={[styles.moduleKicker, { color: colors.relationship }]}>Birliktelik</Text>
@@ -740,11 +833,14 @@ export default function HomeScreen() {
                   onPress={() => router.push('/story/couple-chat')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.onboardPartner} style={styles.quickThumb} resizeMode="cover" />
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.accentLight }]}>
+                    <Ionicons name="chatbubbles-outline" size={20} color={colors.primary} />
+                  </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Çift sohbeti</Text>
                     <Text style={[styles.quickSub, { color: colors.textMuted }]}>Özel mesajlar</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
 
                 <SpringCard
@@ -752,25 +848,28 @@ export default function HomeScreen() {
                   onPress={() => router.push('/story/partner-guide')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <Image source={AppImages.authWelcome} style={styles.quickThumb} resizeMode="cover" />
+                  <View style={[styles.quickIconBox, { backgroundColor: colors.floTealLight }]}>
+                    <Ionicons name="compass-outline" size={20} color={colors.floTeal} />
+                  </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Partner rehberi</Text>
                     <Text style={[styles.quickSub, { color: colors.textMuted }]}>Destek önerileri</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </SpringCard>
               </View>
             </View>
           )}
         </ModuleTransition>
 
-        {/* Editorial Daily Check-in */}
+        {/* Bugüne Not Ekle + Nasıl Hissediyorsun? (No unsolicited info box below!) */}
         <RevealView
           delay={180}
           style={[styles.moodCard, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
           <View style={styles.moodHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.moodTitle, { color: colors.text }]}>Bugün nasıl hissediyorsun?</Text>
+              <Text style={[styles.moodTitle, { color: colors.text }]}>Bugüne not ekle</Text>
               <Text style={[styles.moodSub, { color: colors.textMuted }]}>
                 {careDays} günlük takip kaydı
               </Text>
@@ -782,9 +881,44 @@ export default function HomeScreen() {
               }}
               hitSlop={8}
             >
-              <Text style={[styles.moodLink, { color: colors.primary }]}>Günlük</Text>
+              <Text style={[styles.moodLink, { color: colors.primary }]}>Günlüğüm</Text>
             </Pressable>
           </View>
+
+          <View style={[styles.quickNoteRow, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+            <TextInput
+              style={[styles.quickNoteInput, { color: colors.text }]}
+              placeholder="Bugün aklından geçenleri kısaca yaz..."
+              placeholderTextColor={colors.textMuted}
+              value={dailyNoteText}
+              onChangeText={setDailyNoteText}
+              multiline
+              maxLength={240}
+            />
+            <Pressable
+              onPress={handleSaveDailyNote}
+              style={[
+                styles.quickNoteSaveBtn,
+                { backgroundColor: noteSavedToast ? colors.floTeal : colors.primary },
+              ]}
+            >
+              <Ionicons
+                name={noteSavedToast ? 'checkmark' : 'arrow-up'}
+                size={16}
+                color="#FFFFFF"
+              />
+            </Pressable>
+          </View>
+
+          {noteSavedToast && (
+            <Text style={[styles.savedHint, { color: colors.floTeal }]}>
+              Notun duygu günlüğüne kaydedildi.
+            </Text>
+          )}
+
+          <Text style={[styles.feelingPrompt, { color: colors.textSecondary }]}>
+            Nasıl hissediyorsun?
+          </Text>
 
           <View style={styles.moodRow}>
             {DAILY_MOODS.map((m) => {
@@ -822,19 +956,9 @@ export default function HomeScreen() {
               );
             })}
           </View>
-
-          {activeMoodObj && (
-            <RevealView delay={0}>
-              <View style={[styles.moodReplyBox, { backgroundColor: colors.accentLight }]}>
-                <Text style={[styles.moodReplyText, { color: colors.text }]}>
-                  {activeMoodObj.reply}
-                </Text>
-              </View>
-            </RevealView>
-          )}
         </RevealView>
 
-        {/* Horizontal Illustrated Atelier Strip (links previously orphaned wellness tools) */}
+        {/* Horizontal Illustrated Atelier Strip */}
         <RevealView delay={205} style={styles.atelierWrap}>
           <View style={styles.atelierHeader}>
             <Text style={[styles.atelierTitle, { color: colors.text }]}>
@@ -905,7 +1029,7 @@ export default function HomeScreen() {
       <ThemePickerSheet
         visible={showThemeSheet}
         onClose={() => setShowThemeSheet(false)}
-        onSelectTheme={() => setCelebrateKey((k) => k + 1)}
+        onSelectTheme={() => setThemeTransitionKey((k) => k + 1)}
       />
     </View>
   );
@@ -931,20 +1055,20 @@ const styles = StyleSheet.create({
   },
   avatarImg: { width: 42, height: 42 },
   avatarInitial: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
-  topBarCenter: { flex: 1 },
-  dateText: { fontFamily: Fonts.sansMedium, fontSize: 11.5, textTransform: 'capitalize' },
-  greeting: { fontFamily: Fonts.serifSemiBold, fontSize: 20, letterSpacing: -0.2, marginTop: 1 },
-  topBarRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  themePillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 38,
-    paddingHorizontal: 12,
-    borderRadius: 19,
-    borderWidth: 1,
+  topBarCenter: { flex: 1, minWidth: 0 },
+  dateText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 11.5,
+    includeFontPadding: false,
   },
-  themePillText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
+  greeting: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 22,
+    letterSpacing: -0.2,
+    marginTop: 1,
+    includeFontPadding: false,
+  },
+  topBarRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: {
     width: 38,
     height: 38,
@@ -966,6 +1090,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   unreadBadgeText: { fontFamily: Fonts.sansBold, fontSize: 9.5, color: '#FFFFFF' },
+  retryBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  retryTitle: { fontFamily: Fonts.sansBold, fontSize: 14 },
+  retrySub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 2 },
+  retryBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
+  retryBtnText: { fontFamily: Fonts.sansBold, fontSize: 12.5, color: '#FFFFFF' },
   scrollContent: { paddingHorizontal: 18, paddingTop: 4 },
   segmentedBar: {
     flexDirection: 'row',
@@ -1017,7 +1154,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
-  heroArtHeader: { height: 82, width: '100%', overflow: 'hidden' },
+  heroArtHeader: { height: 86, width: '100%', overflow: 'hidden' },
   heroArtImg: { width: '100%', height: '100%', opacity: 0.85 },
   heroInner: {
     paddingHorizontal: 20,
@@ -1025,12 +1162,25 @@ const styles = StyleSheet.create({
     marginTop: -24,
     alignItems: 'center',
   },
+  conceptionPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 12,
+    width: '100%',
+  },
+  conceptionDot: { width: 8, height: 8, borderRadius: 4 },
+  conceptionPillText: { flex: 1, fontFamily: Fonts.sansMedium, fontSize: 12.5 },
   dialLegend: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 12,
-    marginBottom: 18,
+    marginTop: 10,
+    marginBottom: 16,
   },
   legendChip: {
     flexDirection: 'row',
@@ -1042,28 +1192,72 @@ const styles = StyleSheet.create({
   },
   legendDot: { width: 7.5, height: 7.5, borderRadius: 4 },
   legendText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
-  quickRow: { flexDirection: 'row', gap: 12 },
+  quickRow: { flexDirection: 'row', gap: 10 },
   quickCard: {
     flex: 1,
-    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 18,
     borderWidth: 1,
-    overflow: 'hidden',
   },
-  quickThumb: { width: '100%', height: 78 },
-  quickBody: { padding: 12 },
-  quickTitle: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
-  quickSub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 2 },
+  quickIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickBody: { flex: 1 },
+  quickTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  quickSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
   moodCard: {
     borderRadius: 22,
     borderWidth: 1,
     padding: 16,
-    gap: 12,
+    gap: 11,
     marginTop: 16,
   },
   moodHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  moodTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17.5 },
+  moodTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
   moodSub: { fontFamily: Fonts.sansRegular, fontSize: 12, marginTop: 1 },
   moodLink: { fontFamily: Fonts.sansSemiBold, fontSize: 13 },
+  quickNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingLeft: 13,
+    paddingRight: 7,
+    paddingVertical: 6,
+  },
+  quickNoteInput: {
+    flex: 1,
+    minHeight: 36,
+    maxHeight: 84,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    paddingVertical: 4,
+  },
+  quickNoteSaveBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savedHint: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12,
+    marginTop: -4,
+  },
+  feelingPrompt: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 13,
+    marginTop: 2,
+  },
   moodRow: { flexDirection: 'row', gap: 6 },
   moodChip: {
     flex: 1,
@@ -1076,8 +1270,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   moodChipText: { fontSize: 11 },
-  moodReplyBox: { borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 },
-  moodReplyText: { fontFamily: Fonts.sansMedium, fontSize: 13, lineHeight: 19 },
   atelierWrap: { marginTop: 18 },
   atelierHeader: {
     flexDirection: 'row',

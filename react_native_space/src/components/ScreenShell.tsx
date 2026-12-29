@@ -209,15 +209,81 @@ export function IllustratedBanner({
 }
 
 /**
+ * Sleek iOS / Xiaomi HyperOS inspired tonal gradient hero card with luminous icon badge
+ * — eliminates repetitive raster imagery on secondary utility screens.
+ */
+export function EditorialHeroCard({
+  icon = 'sparkles-outline',
+  kicker,
+  title,
+  subtitle,
+  tone = 'primary',
+  style,
+}: {
+  icon?: keyof typeof Ionicons.glyphMap;
+  kicker?: string;
+  title: string;
+  subtitle?: string;
+  tone?: 'primary' | 'teal' | 'accent';
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors, isDark } = useTheme();
+  const accent =
+    tone === 'teal'
+      ? colors.floTeal
+      : tone === 'accent'
+        ? colors.accent
+        : colors.primary;
+  const gradColors: [string, string] = isDark
+    ? [accent + '28', colors.cardElevated]
+    : [accent + '1C', colors.cardElevated];
+
+  return (
+    <RevealView delay={35} style={style}>
+      <LinearGradient
+        colors={gradColors}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[
+          styles.heroGradientCard,
+          { borderColor: isDark ? accent + '3D' : accent + '30' },
+        ]}
+      >
+        <View style={[styles.heroIconMedallion, { backgroundColor: accent + '22' }]}>
+          <Ionicons name={icon} size={24} color={accent} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          {kicker ? (
+            <Text style={[styles.heroCardKicker, { color: accent }]} numberOfLines={1}>
+              {kicker}
+            </Text>
+          ) : null}
+          <Text style={[styles.heroCardTitle, { color: colors.text }]} numberOfLines={2}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={[styles.heroCardSub, { color: colors.textSecondary }]} numberOfLines={3}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+      </LinearGradient>
+    </RevealView>
+  );
+}
+
+/**
  * Editorial section header — creates typographic hierarchy without wrapping every block in a box.
  */
 export function EditorialSectionHeader({
   title,
+  subtitle,
   actionLabel,
   onAction,
   style,
 }: {
   title: string;
+  subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -225,7 +291,12 @@ export function EditorialSectionHeader({
   const { colors } = useTheme();
   return (
     <View style={[styles.secRow, style]}>
-      <Text style={[styles.secTitle, { color: colors.text }]}>{title}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.secTitle, { color: colors.text }]}>{title}</Text>
+        {subtitle ? (
+          <Text style={[styles.secSubtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+        ) : null}
+      </View>
       {actionLabel && onAction ? (
         <Pressable
           onPress={() => {
@@ -482,5 +553,43 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansBold,
     fontSize: 13.5,
     color: '#FFFFFF',
+  },
+  heroGradientCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  heroIconMedallion: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCardKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+  },
+  heroCardTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 18,
+    lineHeight: 23,
+  },
+  heroCardSub: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.8,
+    lineHeight: 18,
+    marginTop: 1,
+  },
+  secSubtitle: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12,
+    marginTop: 2,
   },
 });

@@ -89,11 +89,11 @@ export default function VaccinationsScreen() {
       subtitle="Bebeğinizin doğum tarihine göre gün gün takip"
     >
       <IllustratedBanner
-        image={AppImages.onboardPregnancy}
+        image={AppImages.artHospitalBag}
+        height={152}
         kicker="Koruma takibi"
         title={`${completedCount} / ${TURKEY_VACCINES.length} doz tamamlandı`}
         subtitle="Aşıları işaretleyerek kendi kaydınızı tutun"
-        height={138}
       />
 
       <RevealView delay={25}>

@@ -152,11 +152,11 @@ export default function DateDetailScreen() {
       {rel && startDate ? (
         <View style={{ gap: 12 }}>
           <IllustratedBanner
-            image={AppImages.onboardPartner}
+        image={AppImages.artPartnerSupport}
+        height={152}
             kicker="İlişki özeti"
             title={rel.partnerName ?? 'Partneriniz'}
             subtitle={`Başlangıç: ${startDate.toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' })}`}
-            height={146}
           />
 
           <View style={[styles.counterCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

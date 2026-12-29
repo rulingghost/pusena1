@@ -85,11 +85,11 @@ export default function PartnerGuideScreen() {
       }
     >
       <IllustratedBanner
-        image={AppImages.onboardPartner}
+        image={AppImages.artPartnerSupport}
+        height={152}
         kicker="Kişiselleştirildi"
         title={data.headline}
         subtitle={buildPersonalizationCaption(data)}
-        height={152}
       />
 
       {data.viewerGender == null && (

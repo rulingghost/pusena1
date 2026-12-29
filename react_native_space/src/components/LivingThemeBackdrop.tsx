@@ -518,10 +518,17 @@ export function LivingThemeBackdrop({ subtle = false }: { subtle?: boolean }) {
   const imgX = camera.interpolate({ inputRange: [0, 1], outputRange: [-6, 6] });
   const imgY = camera.interpolate({ inputRange: [0, 1], outputRange: [-8, 8] });
 
+  const imgOpacity =
+    livingThemeId === 'moonlight'
+      ? isDark
+        ? subtle ? 0.58 : 0.88
+        : subtle ? 0.16 : 0.28
+      : isDark
+        ? subtle ? 0.24 : 0.36
+        : subtle ? 0.65 : 0.94;
+
   const veilColors: readonly [string, string, string] = subtle
-    ? isDark
-      ? ['rgba(18,14,20,0.74)', 'rgba(18,14,20,0.86)', 'rgba(18,14,20,0.80)']
-      : [surface.veilMid, 'rgba(255,253,250,0.78)', surface.veilMid]
+    ? [surface.veilMid, surface.veilMid, surface.veilBottom]
     : [surface.veilTop, surface.veilMid, surface.veilBottom];
 
   return (
@@ -531,6 +538,7 @@ export function LivingThemeBackdrop({ subtle = false }: { subtle?: boolean }) {
         style={[
           StyleSheet.absoluteFill,
           {
+            opacity: imgOpacity,
             transform: [{ scale: imgScale }, { translateX: imgX }, { translateY: imgY }],
           },
         ]}

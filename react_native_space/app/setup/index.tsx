@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
-import { AppImages } from '@/src/theme/images';
 import {
   useSettingsControllerGetSettings,
   useSettingsControllerUpdateModules,
@@ -24,7 +23,6 @@ const MODULES = [
     label: 'Gebelik ve bebek takibi',
     tag: 'Hamileyim',
     desc: 'Hafta hafta gelişim, tekme ve kasılma sayaçları, hastane çantası ve aşı takvimi',
-    image: AppImages.onboardPregnancy,
     icon: 'flower-outline' as const,
   },
   {
@@ -32,7 +30,6 @@ const MODULES = [
     label: 'Regl ve doğurganlık',
     tag: 'Döngü',
     desc: 'Döngü evreleri, semptom günlüğü, yumurtlama penceresi ve PMS rehberi',
-    image: AppImages.onboardCycle,
     icon: 'water-outline' as const,
   },
   {
@@ -40,7 +37,6 @@ const MODULES = [
     label: 'İlişki ve ortak alan',
     tag: 'Birlikte',
     desc: 'Özel günler, küçük dokunuşlar, günün sorusu ve ikinize özel notlar',
-    image: AppImages.onboardPartner,
     icon: 'heart-outline' as const,
   },
 ];
@@ -274,7 +270,22 @@ export default function ModuleSetupScreen() {
                 ]}
                 onPress={() => toggleModule(m.id)}
               >
-                <Image source={m.image} style={styles.moduleThumb} resizeMode="cover" />
+                <View
+                  style={[
+                    styles.moduleThumb,
+                    {
+                      backgroundColor: isSelected ? colors.primary : colors.accentLight,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={m.icon}
+                    size={26}
+                    color={isSelected ? '#FFFFFF' : colors.primary}
+                  />
+                </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.titleRow}>
                     <Text style={[styles.moduleTitle, { color: colors.text }]} numberOfLines={1}>

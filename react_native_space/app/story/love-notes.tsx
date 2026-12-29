@@ -114,11 +114,11 @@ export default function LoveNotesScreen() {
       keyboardAware
     >
       <IllustratedBanner
-        image={AppImages.onboardPartner}
+        image={AppImages.artCoupleNotes}
+        height={152}
         kicker="Kâğıda dökülmüş gibi"
         title="Bazen tek bir cümle yeter"
         subtitle="Gönderdiğiniz notlar doğrudan sohbetinize düşer"
-        height={138}
       />
 
       {toast ? (

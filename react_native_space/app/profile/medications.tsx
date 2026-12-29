@@ -1,21 +1,27 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
 import {
   ensureNotificationPermission,
   loadMedications,
   saveMedications,
-  syncBloomAlerts,
+  syncMedicationAlertsOnly,
   type MedItem,
 } from '@/src/notifications/bloomAlerts';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { useSettingsControllerGetSettings } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
-import { EditorialEmptyState, EditorialScreen, EditorialSectionHeader } from '@/src/components/ScreenShell';
-import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
+import {
+  EditorialEmptyState,
+  EditorialScreen,
+  EditorialSectionHeader,
+  IllustratedBanner,
+} from '@/src/components/ScreenShell';
+import { CelebrationBurst, RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 const PRESETS: { times: number; label: string; hours: string[] }[] = [
   { times: 1, label: 'Günde 1', hours: ['09:00'] },
@@ -24,6 +30,8 @@ const PRESETS: { times: number; label: string; hours: string[] }[] = [
   { times: 4, label: 'Günde 4', hours: ['08:00', '12:00', '16:00', '20:00'] },
 ];
 
+const EXTRA_TIME_CANDIDATES = ['12:00', '15:00', '18:00', '21:00', '07:30', '22:30'];
+
 function todayKey() {
   return localDateKey();
 }
@@ -31,8 +39,13 @@ function todayKey() {
 function toDate(hhmm: string) {
   const [h, m] = hhmm.split(':').map(Number);
   const d = new Date();
-  d.setHours(h || 9, m || 0, 0, 0);
+  d.setHours(Number.isFinite(h) ? h : 9, Number.isFinite(m) ? m : 0, 0, 0);
   return d;
+}
+
+function minutesOfDay(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
 }
 
 export default function MedicationsScreen() {
@@ -41,39 +54,38 @@ export default function MedicationsScreen() {
   const { data: settings } = useSettingsControllerGetSettings();
 
   const [meds, setMeds] = useState<MedItem[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [dosageInput, setDosageInput] = useState('1 tablet');
   const [times, setTimes] = useState<string[]>(['09:00']);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
+  const [celebrateKey, setCelebrateKey] = useState(0);
 
-  const persist = useCallback(
-    async (updated: MedItem[]) => {
+  const medReminderEnabled = useMemo(() => {
+    const n = (settings?.notifications ?? {}) as Record<string, any>;
+    return n.medicationReminder !== false;
+  }, [settings]);
+
+  const persistWithAlerts = useCallback(
+    async (updated: MedItem[], syncAlerts: boolean) => {
       setMeds(updated);
       await saveMedications(updated, user?.id);
-      const n = (settings?.notifications ?? {}) as Record<string, any>;
-      await syncBloomAlerts({
-        prefs: {
-          medicationReminder: n.medicationReminder !== false,
-          countdownReminder: n.countdownReminder !== false,
-          specialDateReminder: n.specialDateReminder !== false,
-          periodReminder: n.periodReminder !== false,
-          reminderOffsets: n.reminderOffsets ?? [30, 7, 3, 1],
-        },
-        userId: user?.id,
-      });
+      if (syncAlerts) {
+        return syncMedicationAlertsOnly(updated, medReminderEnabled);
+      }
+      return { scheduled: 0, permission: true };
     },
-    [settings, user?.id],
+    [medReminderEnabled, user?.id],
   );
 
   useEffect(() => {
     void loadMedications(user?.id).then(setMeds);
-    void ensureNotificationPermission();
   }, [user?.id]);
 
   const takenToday = (med: MedItem, time: string) => med.takenOn?.[time] === todayKey();
 
   const toggleTaken = (id: string, time: string) => {
-    triggerHaptic('light');
+    triggerHaptic('selection');
     const updated = meds.map((m) => {
       if (m.id !== id) return m;
       const takenOn = { ...(m.takenOn || {}) };
@@ -81,72 +93,237 @@ export default function MedicationsScreen() {
       else takenOn[time] = todayKey();
       return { ...m, takenOn };
     });
-    void persist(updated);
+    // Check if all doses are now completed today!
+    const allDone =
+      updated.length > 0 &&
+      updated.every((m) => m.times.every((t) => m.takenOn?.[t] === todayKey()));
+    if (allDone) {
+      setCelebrateKey((k) => k + 1);
+      triggerHaptic('success');
+    }
+    // Simple check-off does NOT cancel/reschedule OS alarms
+    void persistWithAlerts(updated, false);
   };
 
-  const addMed = async () => {
-    if (!nameInput.trim()) {
-      Alert.alert('Ad gerekli', 'İlaç veya vitamin adını yazın.');
+  const resetForm = () => {
+    setEditingId(null);
+    setNameInput('');
+    setDosageInput('1 tablet');
+    setTimes(['09:00']);
+    setPickerFor(null);
+  };
+
+  const startEdit = (med: MedItem) => {
+    triggerHaptic('selection');
+    setEditingId(med.id);
+    setNameInput(med.name);
+    setDosageInput(med.dosage || '1 tablet');
+    setTimes(med.times.length > 0 ? [...med.times] : ['09:00']);
+    setPickerFor(null);
+  };
+
+  const saveMed = async () => {
+    const cleanName = nameInput.trim();
+    if (!cleanName) {
+      Alert.alert('Ad gerekli', 'İlaç veya vitamin adını yazmalısın.');
       return;
     }
     const uniqueTimes = [...new Set(times.filter(Boolean))].sort();
     if (!uniqueTimes.length) {
-      Alert.alert('Saat seçin', 'En az bir alınış saati belirleyin.');
+      Alert.alert('Saat seçin', 'En az bir alınış saati belirlemelisin.');
       return;
     }
+
     const ok = await ensureNotificationPermission();
-    const newItem: MedItem = {
-      id: Date.now().toString(),
-      name: nameInput.trim(),
-      dosage: dosageInput.trim() || '1 adet',
-      times: uniqueTimes,
-      takenOn: {},
-    };
-    await persist([...meds, newItem]);
+
+    let updated: MedItem[];
+    if (editingId) {
+      updated = meds.map((m) =>
+        m.id === editingId
+          ? {
+              ...m,
+              name: cleanName,
+              dosage: dosageInput.trim() || '1 adet',
+              times: uniqueTimes,
+            }
+          : m,
+      );
+    } else {
+      const newItem: MedItem = {
+        id: `${Date.now()}`,
+        name: cleanName,
+        dosage: dosageInput.trim() || '1 adet',
+        times: uniqueTimes,
+        takenOn: {},
+      };
+      updated = [newItem, ...meds];
+    }
+
+    await persistWithAlerts(updated, true);
     triggerHaptic('success');
-    setNameInput('');
-    setTimes(['09:00']);
+    const wasEdit = Boolean(editingId);
+    resetForm();
+
     Alert.alert(
-      'Eklendi',
+      wasEdit ? 'Güncellendi' : 'Kaydedildi',
       ok
-        ? `"${newItem.name}" için ${uniqueTimes.join(', ')} saatlerinde hatırlatma kuruldu.`
-        : 'Kayıt eklendi. Bildirim almak için telefon ayarlarından izin verin.',
+        ? `"${cleanName}" için ${uniqueTimes.join(', ')} saatlerinde hatırlatma ${wasEdit ? 'güncellendi' : 'kuruldu'}.`
+        : 'Kayıt saklandı. Bildirimlerin çalması için telefon ayarlarından bildirim iznini açabilirsin.',
     );
   };
 
   const deleteMed = (id: string) => {
-    Alert.alert('Silinsin mi?', 'Bu kayıt listeden ve hatırlatmalardan kaldırılır.', [
+    Alert.alert('Kayıt silinsin mi?', 'Bu ilaç/vitamin listeden ve hatırlatmalardan kaldırılır.', [
       { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Sil', style: 'destructive', onPress: () => void persist(meds.filter((m) => m.id !== id)) },
+      {
+        text: 'Sil',
+        style: 'destructive',
+        onPress: () => {
+          if (editingId === id) resetForm();
+          void persistWithAlerts(
+            meds.filter((m) => m.id !== id),
+            true,
+          );
+        },
+      },
     ]);
   };
 
-  const onPickTime = (_event: any, date?: Date) => {
-    if (Platform.OS === 'android') setPickerFor(null);
+  const addExtraTime = () => {
+    triggerHaptic('selection');
+    const nextHour =
+      EXTRA_TIME_CANDIDATES.find((c) => !times.includes(c)) ?? '19:00';
+    setTimes([...times, nextHour]);
+  };
+
+  const onPickTime = (event: any, date?: Date) => {
+    if (Platform.OS === 'android') {
+      setPickerFor(null);
+      if (event?.type !== 'set') return;
+    }
     if (!date || pickerFor == null) return;
     const hh = String(date.getHours()).padStart(2, '0');
     const mm = String(date.getMinutes()).padStart(2, '0');
-    setTimes((prev) => prev.map((t, i) => (i === pickerFor ? `${hh}:${mm}` : t)));
+    const nextVal = `${hh}:${mm}`;
+    setTimes((prev) => prev.map((t, i) => (i === pickerFor ? nextVal : t)));
   };
 
-  const pending = meds.reduce((acc, m) => acc + m.times.filter((t) => !takenToday(m, t)).length, 0);
+  const totalDoses = meds.reduce((acc, m) => acc + m.times.length, 0);
+  const doneDoses = meds.reduce(
+    (acc, m) => acc + m.times.filter((t) => takenToday(m, t)).length,
+    0,
+  );
+  const pending = Math.max(0, totalDoses - doneDoses);
+  const adherencePct = totalDoses > 0 ? Math.round((doneDoses / totalDoses) * 100) : 0;
+
+  const nextUpcomingDose = useMemo(() => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const upcoming: Array<{ name: string; time: string; min: number }> = [];
+    for (const m of meds) {
+      for (const t of m.times) {
+        if (takenToday(m, t)) continue;
+        upcoming.push({ name: m.name, time: t, min: minutesOfDay(t) });
+      }
+    }
+    if (!upcoming.length) return null;
+    const laterToday = upcoming.filter((u) => u.min >= nowMin).sort((a, b) => a.min - b.min);
+    if (laterToday.length) return laterToday[0];
+    return upcoming.sort((a, b) => a.min - b.min)[0];
+  }, [meds]);
 
   return (
     <EditorialScreen
       keyboardAware
       kicker="Günlük düzen"
-      title="İlaç ve vitamin takibi"
-      subtitle={pending === 0 ? 'Bugünkü dozlar tamamlandı' : `Bugün ${pending} doz bekliyor`}
+      title="İlaç ve vitamin"
+      subtitle={
+        totalDoses === 0
+          ? 'Düzenli hatırlatmalarını kolayca kur'
+          : pending === 0
+            ? 'Bugünkü tüm dozlar tamamlandı'
+            : `Bugün ${pending} doz bekliyor`
+      }
     >
-      <RevealView delay={30}>
-        <View style={[styles.addCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}>
-          <Text style={[styles.addTitle, { color: colors.text }]}>Yeni kayıt ekle</Text>
+      <CelebrationBurst triggerKey={celebrateKey} />
+
+      <RevealView delay={20}>
+        <IllustratedBanner
+          image={AppImages.artMedicationsCare}
+          kicker={totalDoses > 0 ? `BUGÜN %${adherencePct} TAMAMLANDI` : 'GÜNLÜK TAKİP'}
+          title={
+            totalDoses === 0
+              ? 'Vitamin ve ilaç rutinin'
+              : pending === 0
+                ? 'Harika, bugünkü dozlar tam!'
+                : nextUpcomingDose
+                  ? `Sıradaki: ${nextUpcomingDose.name} · ${nextUpcomingDose.time}`
+                  : `${pending} doz seni bekliyor`
+          }
+          subtitle={
+            totalDoses > 0
+              ? `${doneDoses} / ${totalDoses} doz işaretlendi`
+              : 'Saatlerini ekle, diğer hatırlatmalarını bozmadan yalnızca ilaçlarını çalsın'
+          }
+          height={146}
+          style={{ marginBottom: 14 }}
+        />
+      </RevealView>
+
+      {/* Daily adherence progress bar */}
+      {totalDoses > 0 && (
+        <RevealView delay={35}>
+          <View
+            style={[
+              styles.progressCard,
+              { backgroundColor: colors.cardElevated, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.progressHeader}>
+              <Text style={[styles.progressTitle, { color: colors.text }]}>
+                Bugünkü ilerleme
+              </Text>
+              <Text style={[styles.progressPct, { color: colors.floTeal }]}>
+                {doneDoses}/{totalDoses} (%{adherencePct})
+              </Text>
+            </View>
+            <View style={[styles.progressTrack, { backgroundColor: colors.inputBg }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${adherencePct}%`, backgroundColor: colors.floTeal },
+                ]}
+              />
+            </View>
+          </View>
+        </RevealView>
+      )}
+
+      {/* Add / Edit Medication Card */}
+      <RevealView delay={55}>
+        <View
+          style={[
+            styles.addCard,
+            { backgroundColor: colors.cardElevated, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.formHeaderRow}>
+            <Text style={[styles.addTitle, { color: colors.text }]}>
+              {editingId ? 'Kaydı düzenle' : 'Yeni ilaç veya vitamin ekle'}
+            </Text>
+            {editingId && (
+              <Pressable onPress={resetForm} hitSlop={8}>
+                <Text style={[styles.cancelEditText, { color: colors.primary }]}>İptal</Text>
+              </Pressable>
+            )}
+          </View>
+
           <TextInput
             style={[
               styles.input,
-              { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
             ]}
-            placeholder="Ad (ör. Folik asit)"
+            placeholder="Ad (ör. Folik asit, D vitamini, Demir)"
             placeholderTextColor={colors.textMuted}
             value={nameInput}
             onChangeText={setNameInput}
@@ -154,7 +331,7 @@ export default function MedicationsScreen() {
           <TextInput
             style={[
               styles.input,
-              { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
             ]}
             placeholder="Doz (ör. 400 mcg · 1 tablet)"
             placeholderTextColor={colors.textMuted}
@@ -170,48 +347,66 @@ export default function MedicationsScreen() {
                 <Pressable
                   key={p.times}
                   onPress={() => {
-                    triggerHaptic('light');
-                    setTimes(p.hours);
+                    triggerHaptic('selection');
+                    setTimes([...p.hours]);
                   }}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: active ? colors.floTeal : colors.background,
+                      backgroundColor: active ? colors.floTeal : colors.inputBg,
                       borderColor: active ? colors.floTeal : colors.border,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>{p.label}</Text>
+                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>
+                    {p.label}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
 
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Saatler</Text>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Hatırlatma saatleri</Text>
           {times.map((t, idx) => (
-            <View key={`${t}-${idx}`} style={styles.timeRow}>
+            <View key={`slot-${idx}`} style={styles.timeRow}>
               <Pressable
-                style={[styles.timeBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
-                onPress={() => setPickerFor(idx)}
+                style={[
+                  styles.timeBtn,
+                  { borderColor: colors.border, backgroundColor: colors.inputBg },
+                ]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setPickerFor(idx);
+                }}
               >
                 <Ionicons name="time-outline" size={18} color={colors.floTeal} />
                 <Text style={[styles.timeText, { color: colors.text }]}>{t}</Text>
+                <Text style={[styles.timeChangeHint, { color: colors.textMuted }]}>Değiştir</Text>
               </Pressable>
-              {times.length > 1 ? (
-                <Pressable onPress={() => setTimes(times.filter((_, i) => i !== idx))} hitSlop={8}>
+              {times.length > 1 && (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setTimes(times.filter((_, i) => i !== idx));
+                  }}
+                  hitSlop={8}
+                >
                   <Ionicons name="close-circle-outline" size={22} color={colors.textMuted} />
                 </Pressable>
-              ) : null}
+              )}
             </View>
           ))}
-          {times.length < 6 ? (
-            <Pressable onPress={() => setTimes([...times, '12:00'])} style={styles.addTimeBtn}>
-              <Ionicons name="add-outline" size={18} color={colors.floTeal} />
-              <Text style={[styles.addTimeText, { color: colors.floTeal }]}>Başka bir saat ekle</Text>
-            </Pressable>
-          ) : null}
 
-          {pickerFor != null ? (
+          {times.length < 6 && (
+            <Pressable onPress={addExtraTime} style={styles.addTimeBtn}>
+              <Ionicons name="add-circle-outline" size={18} color={colors.floTeal} />
+              <Text style={[styles.addTimeText, { color: colors.floTeal }]}>
+                Başka bir saat ekle
+              </Text>
+            </Pressable>
+          )}
+
+          {pickerFor != null && (
             <>
               <DateTimePicker
                 value={toDate(times[pickerFor] || '09:00')}
@@ -220,71 +415,116 @@ export default function MedicationsScreen() {
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                 onChange={onPickTime}
               />
-              {Platform.OS === 'ios' ? (
+              {Platform.OS === 'ios' && (
                 <Pressable onPress={() => setPickerFor(null)} style={styles.iosConfirm}>
-                  <Text style={[styles.iosConfirmText, { color: colors.floTeal }]}>Saati onayla</Text>
+                  <Text style={[styles.iosConfirmText, { color: colors.floTeal }]}>
+                    Saati onayla
+                  </Text>
                 </Pressable>
-              ) : null}
+              )}
             </>
-          ) : null}
+          )}
 
           <SpringButton
-            title="Kaydet ve hatırlat"
-            icon="notifications-outline"
-            onPress={() => void addMed()}
+            title={editingId ? 'Değişiklikleri kaydet' : 'Kaydet ve hatırlat'}
+            icon={editingId ? 'checkmark-outline' : 'notifications-outline'}
+            onPress={() => void saveMed()}
             style={styles.submitBtn}
           />
         </View>
       </RevealView>
 
-      <RevealView delay={80}>
+      {/* Today's Medications List */}
+      <RevealView delay={95}>
         <EditorialSectionHeader title="Bugünkü dozlar" />
         {meds.length === 0 ? (
           <EditorialEmptyState
             icon="medkit-outline"
             title="Henüz ilaç veya vitamin yok"
-            message="Saatleri yukarıdan seçtiğinizde günlük hatırlatmalar otomatik kurulur."
+            message="Saatleri yukarıdan eklediğinde günlük hatırlatmalar otomatik kurulur."
           />
         ) : (
-          meds.map((med) => (
-            <View
-              key={med.id}
-              style={[styles.medCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              <View style={styles.medHead}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.medName, { color: colors.text }]}>{med.name}</Text>
-                  <Text style={[styles.medSub, { color: colors.textMuted }]}>{med.dosage}</Text>
-                </View>
-                <Pressable onPress={() => deleteMed(med.id)} hitSlop={8}>
-                  <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-                </Pressable>
-              </View>
-              {med.times.map((t) => {
-                const done = takenToday(med, t);
-                return (
-                  <Pressable key={t} style={styles.doseRow} onPress={() => toggleTaken(med.id, t)}>
+          meds.map((med) => {
+            const medDoneCount = med.times.filter((t) => takenToday(med, t)).length;
+            const medAllDone = med.times.length > 0 && medDoneCount === med.times.length;
+            return (
+              <View
+                key={med.id}
+                style={[
+                  styles.medCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: medAllDone ? colors.floTeal + '66' : colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.medHead}>
+                  <View
+                    style={[
+                      styles.medBadge,
+                      {
+                        backgroundColor: medAllDone ? colors.floTealLight : colors.accentLight,
+                      },
+                    ]}
+                  >
                     <Ionicons
-                      name={done ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={23}
-                      color={done ? colors.success : colors.textMuted}
+                      name={medAllDone ? 'checkmark-done' : 'medkit-outline'}
+                      size={18}
+                      color={medAllDone ? colors.floTeal : colors.primary}
                     />
-                    <Text
-                      style={[
-                        styles.doseText,
-                        {
-                          color: done ? colors.textMuted : colors.text,
-                          textDecorationLine: done ? 'line-through' : 'none',
-                        },
-                      ]}
-                    >
-                      {t} · {done ? 'alındı' : 'bekliyor'}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.medName, { color: colors.text }]}>{med.name}</Text>
+                    <Text style={[styles.medSub, { color: colors.textMuted }]}>
+                      {med.dosage} · {medDoneCount}/{med.times.length} doz
                     </Text>
+                  </View>
+                  <Pressable onPress={() => startEdit(med)} hitSlop={8} style={styles.medActionBtn}>
+                    <Ionicons name="create-outline" size={18} color={colors.textSecondary} />
                   </Pressable>
-                );
-              })}
-            </View>
-          ))
+                  <Pressable onPress={() => deleteMed(med.id)} hitSlop={8} style={styles.medActionBtn}>
+                    <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.doseChipGrid}>
+                  {med.times.map((t) => {
+                    const done = takenToday(med, t);
+                    return (
+                      <Pressable
+                        key={t}
+                        style={[
+                          styles.dosePill,
+                          {
+                            backgroundColor: done ? colors.floTealLight : colors.inputBg,
+                            borderColor: done ? colors.floTeal : colors.border,
+                          },
+                        ]}
+                        onPress={() => toggleTaken(med.id, t)}
+                      >
+                        <Ionicons
+                          name={done ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={20}
+                          color={done ? colors.floTeal : colors.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.doseText,
+                            {
+                              color: done ? colors.floTeal : colors.text,
+                              textDecorationLine: done ? 'line-through' : 'none',
+                            },
+                          ]}
+                        >
+                          {t} · {done ? 'Alındı' : 'Bekliyor'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })
         )}
       </RevealView>
     </EditorialScreen>
@@ -292,16 +532,41 @@ export default function MedicationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  progressCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 14,
+    gap: 8,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  progressTitle: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  progressPct: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 },
   addCard: {
     padding: 16,
     borderRadius: 22,
     borderWidth: 1,
     marginBottom: 18,
   },
-  addTitle: {
-    fontSize: 15,
-    fontFamily: Fonts.sansBold,
+  formHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 10,
+  },
+  addTitle: {
+    fontSize: 15.5,
+    fontFamily: Fonts.serifSemiBold,
+  },
+  cancelEditText: {
+    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
   },
   input: {
     height: 46,
@@ -354,11 +619,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: Fonts.sansBold,
     letterSpacing: 0.6,
+    flex: 1,
+  },
+  timeChangeHint: {
+    fontSize: 11.5,
+    fontFamily: Fonts.sansMedium,
   },
   addTimeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingVertical: 6,
     marginBottom: 6,
   },
@@ -379,32 +649,51 @@ const styles = StyleSheet.create({
   },
   medCard: {
     padding: 15,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    marginBottom: 10,
+    marginBottom: 11,
+    gap: 10,
   },
   medHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 10,
+  },
+  medBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   medName: {
-    fontSize: 15,
-    fontFamily: Fonts.sansBold,
+    fontSize: 15.5,
+    fontFamily: Fonts.serifSemiBold,
   },
   medSub: {
     fontSize: 12,
-    fontFamily: Fonts.sansRegular,
-    marginTop: 2,
+    fontFamily: Fonts.sansMedium,
+    marginTop: 1,
   },
-  doseRow: {
+  medActionBtn: {
+    padding: 4,
+  },
+  doseChipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  dosePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 7,
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 13,
+    borderWidth: 1,
   },
   doseText: {
-    fontSize: 13.5,
-    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+    fontFamily: Fonts.sansSemiBold,
   },
 });

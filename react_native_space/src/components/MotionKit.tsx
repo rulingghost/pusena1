@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -20,7 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
-import { LIVING_THEME_LIST, type LivingThemeId } from '@/src/theme/livingThemes';
+import { LIVING_THEMES, LIVING_THEME_LIST, type LivingThemeId } from '@/src/theme/livingThemes';
 
 export function triggerHaptic(kind: 'light' | 'medium' | 'success' | 'selection' = 'light') {
   if (Platform.OS === 'web') return;
@@ -558,6 +558,268 @@ export function SmoothModalSheet({
 }
 
 /**
+ * Bespoke atmospheric theme-switch transition — plays a unique subtle visual
+ * wash tailored to each of the 5 living worlds, and never repeats when tapping
+ * the already active theme.
+ */
+export function ThemeTransitionEffect({
+  themeId,
+  triggerKey,
+}: {
+  themeId: LivingThemeId | null;
+  triggerKey: number;
+}) {
+  const anim = useRef(new Animated.Value(0)).current;
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!triggerKey || !themeId) return;
+    setVisible(true);
+    anim.setValue(0);
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 760,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => setVisible(false));
+  }, [triggerKey, themeId, anim]);
+
+  if (!visible || !themeId) return null;
+
+  const theme = LIVING_THEMES[themeId] ?? LIVING_THEMES.sakura;
+  const fade = anim.interpolate({
+    inputRange: [0, 0.25, 0.75, 1],
+    outputRange: [0, 0.92, 0.72, 0],
+  });
+
+  if (themeId === 'sakura') {
+    // Diagonal drifting kiraz yaprakları (petals) from top-right
+    const tx = anim.interpolate({ inputRange: [0, 1], outputRange: [70, -70] });
+    const ty = anim.interpolate({ inputRange: [0, 1], outputRange: [-50, 140] });
+    const spin = anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '42deg'] });
+    return (
+      <Animated.View pointerEvents="none" style={[styles.themeFxOverlay, { opacity: fade }]}>
+        <Animated.View style={[styles.themeFxWash, { transform: [{ translateX: tx }, { translateY: ty }] }]}>
+          <LinearGradient
+            colors={['rgba(231,151,168,0.32)', 'rgba(242,186,198,0.14)', 'transparent']}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        {[
+          { left: '14%' as const, top: '12%' as const, size: 22, color: '#E797A8' },
+          { left: '68%' as const, top: '8%' as const, size: 26, color: '#D77289' },
+          { left: '80%' as const, top: '34%' as const, size: 18, color: '#F2BAC6' },
+          { left: '38%' as const, top: '26%' as const, size: 20, color: '#C95A74' },
+          { left: '22%' as const, top: '54%' as const, size: 16, color: '#E797A8' },
+          { left: '64%' as const, top: '62%' as const, size: 21, color: '#F2BAC6' },
+        ].map((p, idx) => (
+          <Animated.View
+            key={idx}
+            style={{
+              position: 'absolute',
+              left: p.left,
+              top: p.top,
+              transform: [{ translateX: tx }, { translateY: ty }, { rotate: spin }],
+            }}
+          >
+            <Svg width={p.size} height={p.size} viewBox="0 0 24 24">
+              <Path d="M12 2 C18 6, 20 14, 12 22 C4 14, 6 6, 12 2 Z" fill={p.color} fillOpacity={0.78} />
+            </Svg>
+          </Animated.View>
+        ))}
+      </Animated.View>
+    );
+  }
+
+  if (themeId === 'moonlight') {
+    // Soft luminous crescent & twinkling starfield shimmer
+    const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1.16] });
+    const driftY = anim.interpolate({ inputRange: [0, 1], outputRange: [18, -22] });
+    return (
+      <Animated.View pointerEvents="none" style={[styles.themeFxOverlay, { opacity: fade }]}>
+        <Animated.View style={[styles.themeFxOrb, { backgroundColor: theme.dark.primary + '2E', transform: [{ scale }] }]} />
+        <LinearGradient
+          colors={['rgba(147,167,223,0.28)', 'rgba(223,185,118,0.12)', 'transparent']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.85 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <Animated.View
+          style={{
+            position: 'absolute',
+            top: '14%',
+            right: '16%',
+            transform: [{ scale }, { translateY: driftY }],
+          }}
+        >
+          <Svg width={44} height={44} viewBox="0 0 24 24">
+            <Path
+              d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+              fill="#DFB976"
+              fillOpacity={0.85}
+            />
+          </Svg>
+        </Animated.View>
+        {[
+          { left: '18%' as const, top: '18%' as const, r: 10 },
+          { left: '34%' as const, top: '34%' as const, r: 8 },
+          { left: '72%' as const, top: '42%' as const, r: 12 },
+          { left: '26%' as const, top: '62%' as const, r: 9 },
+          { left: '58%' as const, top: '24%' as const, r: 7 },
+        ].map((s, idx) => (
+          <Animated.View
+            key={idx}
+            style={{
+              position: 'absolute',
+              left: s.left,
+              top: s.top,
+              transform: [{ scale }, { translateY: driftY }],
+            }}
+          >
+            <Svg width={s.r * 2} height={s.r * 2} viewBox="0 0 24 24">
+              <Path
+                d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z"
+                fill="#FFFFFF"
+                fillOpacity={0.82}
+              />
+            </Svg>
+          </Animated.View>
+        ))}
+      </Animated.View>
+    );
+  }
+
+  if (themeId === 'lavender') {
+    // Warm horizontal Anatolian sage breeze with botanical leaves
+    const tx = anim.interpolate({ inputRange: [0, 1], outputRange: [-110, 110] });
+    const sway = anim.interpolate({ inputRange: [0, 1], outputRange: ['-16deg', '18deg'] });
+    return (
+      <Animated.View pointerEvents="none" style={[styles.themeFxOverlay, { opacity: fade }]}>
+        <Animated.View style={[styles.themeFxWash, { transform: [{ translateX: tx }] }]}>
+          <LinearGradient
+            colors={['transparent', 'rgba(126,179,150,0.28)', 'rgba(197,169,106,0.20)', 'transparent']}
+            start={{ x: 0, y: 0.3 }}
+            end={{ x: 1, y: 0.7 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        {[
+          { left: '16%' as const, top: '20%' as const, size: 24, color: '#7EB396' },
+          { left: '46%' as const, top: '12%' as const, size: 20, color: '#C5A96A' },
+          { left: '72%' as const, top: '38%' as const, size: 26, color: '#619C7C' },
+          { left: '28%' as const, top: '52%' as const, size: 22, color: '#9AC9B0' },
+        ].map((lf, idx) => (
+          <Animated.View
+            key={idx}
+            style={{
+              position: 'absolute',
+              left: lf.left,
+              top: lf.top,
+              transform: [{ translateX: tx }, { rotate: sway }],
+            }}
+          >
+            <Svg width={lf.size} height={lf.size} viewBox="0 0 24 24">
+              <Path
+                d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"
+                fill={lf.color}
+                fillOpacity={0.75}
+              />
+            </Svg>
+          </Animated.View>
+        ))}
+      </Animated.View>
+    );
+  }
+
+  if (themeId === 'sunlit') {
+    // Diagonal golden morning sunbeam wash & glowing sun motes
+    const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.16] });
+    const ty = anim.interpolate({ inputRange: [0, 1], outputRange: [-30, 40] });
+    return (
+      <Animated.View pointerEvents="none" style={[styles.themeFxOverlay, { opacity: fade }]}>
+        <Animated.View style={[styles.themeFxWash, { transform: [{ scale }] }]}>
+          <LinearGradient
+            colors={['rgba(242,211,153,0.38)', 'rgba(226,138,112,0.16)', 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.9, y: 0.9 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        {[
+          { left: '12%' as const, top: '14%' as const, size: 18 },
+          { left: '36%' as const, top: '26%' as const, size: 12 },
+          { left: '62%' as const, top: '18%' as const, size: 22 },
+          { left: '78%' as const, top: '44%' as const, size: 14 },
+          { left: '24%' as const, top: '52%' as const, size: 16 },
+        ].map((mote, idx) => (
+          <Animated.View
+            key={idx}
+            style={{
+              position: 'absolute',
+              left: mote.left,
+              top: mote.top,
+              transform: [{ scale }, { translateY: ty }],
+            }}
+          >
+            <Svg width={mote.size} height={mote.size} viewBox="0 0 24 24">
+              <Circle cx="12" cy="12" r="9" fill="#F2C879" fillOpacity={0.62} />
+            </Svg>
+          </Animated.View>
+        ))}
+      </Animated.View>
+    );
+  }
+
+  // ocean: tranquil coastal tide rising gently with translucent bubbles
+  const ty = anim.interpolate({ inputRange: [0, 1], outputRange: [130, -45] });
+  const scaleB = anim.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1.12] });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.themeFxOverlay, { opacity: fade }]}>
+      <Animated.View style={[styles.themeFxWash, { transform: [{ translateY: ty }] }]}>
+        <LinearGradient
+          colors={['transparent', 'rgba(102,181,175,0.24)', 'rgba(79,126,148,0.28)']}
+          start={{ x: 0.5, y: 0.1 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+      {[
+        { left: '16%' as const, bottom: '12%' as const, size: 22 },
+        { left: '42%' as const, bottom: '20%' as const, size: 16 },
+        { left: '68%' as const, bottom: '14%' as const, size: 26 },
+        { left: '78%' as const, bottom: '32%' as const, size: 14 },
+        { left: '28%' as const, bottom: '38%' as const, size: 18 },
+      ].map((b, idx) => (
+        <Animated.View
+          key={idx}
+          style={{
+            position: 'absolute',
+            left: b.left,
+            bottom: b.bottom,
+            transform: [{ translateY: ty }, { scale: scaleB }],
+          }}
+        >
+          <Svg width={b.size} height={b.size} viewBox="0 0 24 24">
+            <Circle
+              cx="12"
+              cy="12"
+              r="9"
+              fill="#84CECA"
+              fillOpacity={0.28}
+              stroke="#4F9A96"
+              strokeWidth={1.6}
+              strokeOpacity={0.65}
+            />
+          </Svg>
+        </Animated.View>
+      ))}
+    </Animated.View>
+  );
+}
+
+/**
  * Painted living theme chooser modal showing actual 9:16 watercolor world previews.
  */
 export function ThemePickerSheet({
@@ -569,10 +831,14 @@ export function ThemePickerSheet({
   onClose: () => void;
   onSelectTheme?: (id: LivingThemeId) => void;
 }) {
-  const { colors, livingThemeId, setLivingTheme } = useTheme();
+  const { colors, isDark, livingThemeId, setLivingTheme } = useTheme();
 
   const pick = (id: LivingThemeId) => {
-    triggerHaptic('success');
+    if (id === livingThemeId) {
+      // Do not replay transition animation when tapping the already active theme
+      return;
+    }
+    triggerHaptic('selection');
     setLivingTheme(id);
     onSelectTheme?.(id);
   };
@@ -591,6 +857,7 @@ export function ThemePickerSheet({
       >
         {LIVING_THEME_LIST.map((theme) => {
           const active = livingThemeId === theme.id;
+          const palette = isDark ? theme.dark : theme.light;
           return (
             <Pressable
               key={theme.id}
@@ -599,19 +866,34 @@ export function ThemePickerSheet({
                 styles.themeRowCard,
                 {
                   backgroundColor: colors.card,
-                  borderColor: active ? theme.primary : colors.border,
+                  borderColor: active ? palette.primary : colors.border,
                   borderWidth: active ? 2 : 1,
                 },
               ]}
             >
               <View style={styles.themeThumbWrap}>
-                <Image source={theme.backgroundImage} style={styles.themeThumbImg} resizeMode="cover" />
+                <Image
+                  source={theme.backgroundImage}
+                  style={[
+                    styles.themeThumbImg,
+                    {
+                      opacity: isDark
+                        ? theme.id === 'moonlight'
+                          ? 0.92
+                          : 0.56
+                        : theme.id === 'moonlight'
+                          ? 0.4
+                          : 1,
+                    },
+                  ]}
+                  resizeMode="cover"
+                />
                 <LinearGradient
-                  colors={['transparent', 'rgba(20,16,18,0.28)']}
+                  colors={['transparent', isDark ? 'rgba(10,12,20,0.45)' : 'rgba(20,16,18,0.28)']}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={[styles.themeIconDot, { backgroundColor: 'rgba(255,255,255,0.88)' }]}>
-                  <Ionicons name={theme.iconName} size={15} color={theme.primary} />
+                <View style={[styles.themeIconDot, { backgroundColor: isDark ? palette.cardElevated : 'rgba(255,255,255,0.9)' }]}>
+                  <Ionicons name={theme.iconName} size={15} color={palette.primary} />
                 </View>
               </View>
 
@@ -619,7 +901,7 @@ export function ThemePickerSheet({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                   <Text style={[styles.themeRowName, { color: colors.text }]}>{theme.name}</Text>
                   {active && (
-                    <View style={[styles.activePill, { backgroundColor: theme.primary }]}>
+                    <View style={[styles.activePill, { backgroundColor: palette.primary }]}>
                       <Text style={styles.activePillText}>Seçili</Text>
                     </View>
                   )}
@@ -631,7 +913,7 @@ export function ThemePickerSheet({
               <Ionicons
                 name={active ? 'checkmark-circle' : 'ellipse-outline'}
                 size={21}
-                color={active ? theme.primary : colors.textMuted}
+                color={active ? palette.primary : colors.textMuted}
               />
             </Pressable>
           );
@@ -773,5 +1055,25 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansBold,
     fontSize: 10,
     color: '#FFFFFF',
+  },
+  themeFxOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 98,
+    overflow: 'hidden',
+  },
+  themeFxWash: {
+    position: 'absolute',
+    top: -120,
+    left: -120,
+    right: -120,
+    bottom: -120,
+  },
+  themeFxOrb: {
+    position: 'absolute',
+    top: -80,
+    alignSelf: 'center',
+    width: 320,
+    height: 320,
+    borderRadius: 160,
   },
 });

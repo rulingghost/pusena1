@@ -215,19 +215,15 @@ export default function ArticlesScreen() {
   };
 
   const getArticleImage = (article?: ArticleItem, index = 0) => {
-    if (!article) return AppImages.artFertilityBloom;
-    if (article.category === 'cycle') return AppImages.onboardCycle;
-    if (article.category === 'pregnancy') return AppImages.onboardPregnancy;
-    if (article.category === 'fertility') return AppImages.artFertilityBloom;
-    if (article.category === 'fitness') return AppImages.artYogaFlow;
-    if (article.category === 'mood') return AppImages.artMindfulCalm;
+    if (!article) return AppImages.artWellnessTea;
+    if (article.category === 'cycle') return AppImages.artSymptomsJournal;
+    if (article.category === 'mood') return AppImages.artMoodGratitude;
     if (article.category === 'wellness') return AppImages.artWellnessTea;
     const pool = [
-      AppImages.onboardCycle,
       AppImages.artWellnessTea,
-      AppImages.artMindfulCalm,
-      AppImages.artFertilityBloom,
-      AppImages.artYogaFlow,
+      AppImages.artSymptomsJournal,
+      AppImages.artMoodGratitude,
+      AppImages.authWelcome,
     ];
     return pool[index % pool.length];
   };
@@ -305,14 +301,16 @@ export default function ArticlesScreen() {
 
       {/* Content */}
       <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
-        {/* Fixed Side-by-Side Illustrated Quick Guides */}
+        {/* Sleek iOS/HyperOS Quick Guides Row */}
         <View style={styles.quickResourceRow}>
           <SpringCard
             delay={55}
             style={[styles.quickResCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/articles/faq' as any)}
           >
-            <Image source={AppImages.artWellnessTea} style={styles.quickResImg} resizeMode="cover" />
+            <View style={[styles.quickResIconBadge, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="help-buoy-outline" size={20} color={colors.primary} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
                 Sık sorulanlar
@@ -331,11 +329,13 @@ export default function ArticlesScreen() {
               router.push((male ? '/story/partner-guide' : '/period/fertility-guide') as any)
             }
           >
-            <Image
-              source={male ? AppImages.onboardPartner : AppImages.artFertilityBloom}
-              style={styles.quickResImg}
-              resizeMode="cover"
-            />
+            <View style={[styles.quickResIconBadge, { backgroundColor: colors.floTealLight }]}>
+              <Ionicons
+                name={male ? 'people-outline' : 'flower-outline'}
+                size={20}
+                color={colors.floTeal}
+              />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
                 {male ? 'Partner rehberi' : 'Doğurganlık'}
@@ -552,7 +552,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
   },
-  quickResImg: { width: 42, height: 42, borderRadius: 12 },
+  quickResIconBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   quickResTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
   quickResSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
   loadingBox: { alignItems: 'center', paddingVertical: 48, gap: 10 },

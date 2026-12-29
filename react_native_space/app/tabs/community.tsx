@@ -236,19 +236,62 @@ export default function CommunityScreen() {
   }, [refetchMyPosts]);
 
   const handleLike = (postId: string) => {
-    triggerHaptic('medium');
-    likeMutation.mutate({ postId }, {
-      onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] }); },
-      onError: () => Alert.alert('Hata', 'Beğeni kaydedilemedi.'),
+    triggerHaptic('light');
+    const queryKey = ['/api/community/posts', category, searchQuery, tab];
+    const previous = queryClient.getQueryData<{ items: CommunityPostResponseDto[] }>(queryKey);
+    queryClient.setQueryData<{ items: CommunityPostResponseDto[] }>(queryKey, (old) => {
+      if (!old?.items) return old;
+      return {
+        ...old,
+        items: old.items.map((p) => {
+          if (p.id !== postId) return p;
+          const nextLiked = !p.isLiked;
+          return {
+            ...p,
+            isLiked: nextLiked,
+            likesCount: Math.max(0, (p.likesCount ?? 0) + (nextLiked ? 1 : -1)),
+          };
+        }),
+      };
     });
+    likeMutation.mutate(
+      { postId },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+        },
+        onError: () => {
+          if (previous) queryClient.setQueryData(queryKey, previous);
+          Alert.alert('Hata', 'Beğeni kaydedilemedi.');
+        },
+      },
+    );
   };
 
   const handleSave = (postId: string) => {
     triggerHaptic('selection');
-    saveMutation.mutate({ postId }, {
-      onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] }); },
-      onError: () => Alert.alert('Hata', 'Kaydetme işlemi başarısız.'),
+    const queryKey = ['/api/community/posts', category, searchQuery, tab];
+    const previous = queryClient.getQueryData<{ items: CommunityPostResponseDto[] }>(queryKey);
+    queryClient.setQueryData<{ items: CommunityPostResponseDto[] }>(queryKey, (old) => {
+      if (!old?.items) return old;
+      return {
+        ...old,
+        items: old.items.map((p) => (p.id === postId ? { ...p, isSaved: !p.isSaved } : p)),
+      };
     });
+    saveMutation.mutate(
+      { postId },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/posts'] });
+          void queryClient.invalidateQueries({ queryKey: ['/api/community/saved'] });
+        },
+        onError: () => {
+          if (previous) queryClient.setQueryData(queryKey, previous);
+          Alert.alert('Hata', 'Kaydetme işlemi başarısız.');
+        },
+      },
+    );
   };
 
   const openProfile = (userId?: string) => {

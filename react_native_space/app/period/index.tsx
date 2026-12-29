@@ -1,90 +1,123 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Alert } from 'react-native';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/theme/useTheme';
 import { Colors } from '@/src/theme/colors';
 import { Fonts } from '@/src/theme/typography';
-import { usePeriodControllerGet, usePeriodControllerCalendar, usePeriodControllerStart } from '@/src/api/generated/api';
+import { AppImages } from '@/src/theme/images';
+import {
+  usePeriodControllerGet,
+  usePeriodControllerCalendar,
+  usePeriodControllerStart,
+} from '@/src/api/generated/api';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
 import { MedicalDisclaimer } from '@/src/components/MedicalDisclaimer';
+import { CycleDial } from '@/src/components/CycleDial';
 import { customFetch } from '@/src/api/customFetch';
 import { useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localDateKey } from '@/src/utils/dateOnly';
-
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
-import { triggerHaptic } from '@/src/components/MotionKit';
+import {
+  CelebrationBurst,
+  RevealView,
+  SpringButton,
+  SpringCard,
+  triggerHaptic,
+} from '@/src/components/MotionKit';
+import {
+  computeCycleDayInsight,
+  computeInsightForCalendarDate,
+  type ChanceTier,
+  type CyclePhaseKey,
+} from '@/src/utils/cycleCalculator';
 
 const DAY_NAMES = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-
-function getCyclePhaseInfo(currentCycleDay: number, periodLength: number, cycleLength: number) {
-  const ovulationDay = Math.max(12, cycleLength - 14);
-  if (currentCycleDay <= periodLength) {
-    return {
-      phase: 'menstrual',
-      title: 'Menstrüasyon (Adet) Fazı',
-      badgeColor: '#C25569',
-      bgColor: '#F7E7EA',
-      darkBgColor: '#311B20',
-      icon: 'water-outline' as const,
-      tip: 'Rahim iç dokusu yenileniyor. Ilık içecekler, dinlenme ve hafif yürüyüşler bu günlerde iyi gelir.',
-      hormone: 'Östrojen ve progesteron dinlenme seviyesinde',
-    };
-  } else if (currentCycleDay < ovulationDay - 1) {
-    return {
-      phase: 'follicular',
-      title: 'Foliküler Faz',
-      badgeColor: '#6F5F8E',
-      bgColor: '#EFEBF5',
-      darkBgColor: '#252030',
-      icon: 'sunny-outline' as const,
-      tip: 'Östrojen yavaşça yükseliyor. Enerji, odaklanma ve hareket isteği bu dönemde belirginleşebilir.',
-      hormone: 'Östrojen artıyor, foliküller olgunlaşıyor',
-    };
-  } else if (currentCycleDay <= ovulationDay + 1) {
-    return {
-      phase: 'ovulation',
-      title: 'Yumurtlama (Ovülasyon) Fazı',
-      badgeColor: '#4A8B7A',
-      bgColor: '#E8F2EE',
-      darkBgColor: '#192C27',
-      icon: 'leaf-outline' as const,
-      tip: 'Doğurganlık penceresinin en yüksek günlerindesiniz. Enerji ve dışa dönüklük genelde zirvededir.',
-      hormone: 'LH ve östrojen tepe noktasında',
-    };
-  } else {
-    return {
-      phase: 'luteal',
-      title: 'Luteal Faz',
-      badgeColor: '#C4813D',
-      bgColor: '#F6ECE1',
-      darkBgColor: '#2E2318',
-      icon: 'moon-outline' as const,
-      tip: 'Progesteron baskın. Bedeniniz daha sakin bir tempo arayabilir; düzenli uyku ve magnezyum destekleyici olur.',
-      hormone: 'Progesteron yüksek, beden dinginlik arıyor',
-    };
-  }
-}
+const MONTHS_TR = [
+  'Ocak',
+  'Şubat',
+  'Mart',
+  'Nisan',
+  'Mayıs',
+  'Haziran',
+  'Temmuz',
+  'Ağustos',
+  'Eylül',
+  'Ekim',
+  'Kasım',
+  'Aralık',
+];
 
 function formatDateTr(dStr?: string | Date | null) {
-  if (!dStr) return '-';
+  if (!dStr) return '—';
   const d = new Date(dStr);
-  if (isNaN(d.getTime())) return '-';
+  if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 }
 
 function getDaysRemaining(nextDateStr?: string | Date | null) {
   if (!nextDateStr) return null;
   const target = new Date(nextDateStr);
-  if (isNaN(target.getTime())) return null;
+  if (Number.isNaN(target.getTime())) return null;
   const now = new Date();
   const diffTime = target.getTime() - now.getTime();
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+function phaseVisualMeta(
+  phase: CyclePhaseKey,
+  colors: ReturnType<typeof useTheme>['colors'],
+) {
+  switch (phase) {
+    case 'menstrual':
+      return {
+        color: colors.primary,
+        bg: colors.accentLight,
+        icon: 'water-outline' as const,
+      };
+    case 'follicular':
+      return {
+        color: colors.accent,
+        bg: colors.accentLight,
+        icon: 'sunny-outline' as const,
+      };
+    case 'ovulation':
+      return {
+        color: colors.floTeal,
+        bg: colors.floTealLight,
+        icon: 'flower-outline' as const,
+      };
+    case 'luteal':
+    default:
+      return {
+        color: Colors.pregnancy,
+        bg: colors.inputBg,
+        icon: 'moon-outline' as const,
+      };
+  }
+}
+
+function tierColor(tier: ChanceTier, colors: ReturnType<typeof useTheme>['colors']) {
+  if (tier === 'peak') return colors.floTeal;
+  if (tier === 'high') return colors.primary;
+  if (tier === 'medium') return Colors.pregnancy;
+  if (tier === 'low') return colors.accent;
+  return colors.textMuted;
 }
 
 export default function PeriodScreen() {
@@ -96,8 +129,12 @@ export default function PeriodScreen() {
   const male = isMaleUser(user);
 
   const now = new Date();
+  const todayStr = localDateKey(now);
+
   const [viewMonth, setViewMonth] = useState(now.getMonth() + 1);
   const [viewYear, setViewYear] = useState(now.getFullYear());
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr);
+
   const { data: periodData, isLoading, refetch } = usePeriodControllerGet({
     query: { enabled: !male },
   });
@@ -106,6 +143,7 @@ export default function PeriodScreen() {
     { query: { enabled: !male } },
   );
   const startMutation = usePeriodControllerStart();
+
   const [refreshing, setRefreshing] = useState(false);
   const [periodStartedToday, setPeriodStartedToday] = useState(false);
   const [lastActionDate, setLastActionDate] = useState<string | null>(null);
@@ -113,17 +151,15 @@ export default function PeriodScreen() {
   const [actionLoading, setActionLoading] = useState(false);
   const [showStartFeedback, setShowStartFeedback] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
-
-  const todayStr = localDateKey(now);
+  const [celebrateKey, setCelebrateKey] = useState(0);
 
   useEffect(() => {
     if (male) {
-      Alert.alert('Erişim Kısıtlandı', 'Regl takibi erkek kullanıcılar için geçerli değildir.');
+      Alert.alert('Erişim kısıtlandı', 'Regl takibi erkek kullanıcılar için geçerli değildir.');
       router.replace('/tabs/home');
     }
   }, [male, router]);
 
-  // Load last period action from storage
   useEffect(() => {
     const checkLastAction = async () => {
       try {
@@ -143,7 +179,7 @@ export default function PeriodScreen() {
   }, [todayStr]);
 
   const calDays = calendarData?.days ?? [];
-  const calMap = React.useMemo(() => {
+  const calMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const d of calDays) {
       if (!d?.date) continue;
@@ -161,6 +197,7 @@ export default function PeriodScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    triggerHaptic('light');
     await Promise.all([refetch(), refetchCal()]);
     setRefreshing(false);
   }, [refetch, refetchCal]);
@@ -172,13 +209,64 @@ export default function PeriodScreen() {
   const cycleLengthNum = Number(currentCycle?.cycleLength ?? avgCycleLength ?? 28);
 
   const isInPeriod = currentCycle
-    ? (typeof currentCycle.isPeriodActive === 'boolean'
+    ? typeof currentCycle.isPeriodActive === 'boolean'
       ? Boolean(currentCycle.isPeriodActive)
-      : currentCycleDayNum <= periodLengthNum)
+      : currentCycleDayNum <= periodLengthNum
     : false;
 
-  const phaseInfo = getCyclePhaseInfo(currentCycleDayNum, periodLengthNum, cycleLengthNum);
-  const progressPercent = Math.min(100, Math.max(0, Math.round((currentCycleDayNum / cycleLengthNum) * 100)));
+  const todayInsight = useMemo(
+    () =>
+      computeCycleDayInsight({
+        cycleDay: currentCycleDayNum,
+        cycleLength: cycleLengthNum,
+        periodLength: periodLengthNum,
+        isPeriodActive: isInPeriod,
+      }),
+    [currentCycleDayNum, cycleLengthNum, periodLengthNum, isInPeriod],
+  );
+
+  // Derive cycle start date for arbitrary calendar day inspection
+  const derivedCycleStart = useMemo(() => {
+    if (currentCycle?.startDate) {
+      const parsed = new Date(String(currentCycle.startDate));
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    const d = new Date();
+    d.setDate(d.getDate() - Math.max(0, currentCycleDayNum - 1));
+    return d;
+  }, [currentCycle?.startDate, currentCycleDayNum]);
+
+  const selectedDayInsight = useMemo(() => {
+    const [y, m, d] = selectedDateStr.split('-').map(Number);
+    if (!y || !m || !d) return todayInsight;
+    const target = new Date(y, m - 1, d);
+    if (selectedDateStr === todayStr) return todayInsight;
+    return computeInsightForCalendarDate({
+      targetDate: target,
+      cycleStartDate: derivedCycleStart,
+      cycleLength: cycleLengthNum,
+      periodLength: periodLengthNum,
+    });
+  }, [selectedDateStr, todayStr, todayInsight, derivedCycleStart, cycleLengthNum, periodLengthNum]);
+
+  const selectedDateFormatted = useMemo(() => {
+    const [y, m, d] = selectedDateStr.split('-').map(Number);
+    if (!y || !m || !d) return 'Bugün';
+    const dt = new Date(y, m - 1, d);
+    const label = dt.toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      weekday: 'long',
+    });
+    return selectedDateStr === todayStr ? `Bugün · ${label}` : label;
+  }, [selectedDateStr, todayStr]);
+
+  const phaseMeta = phaseVisualMeta(todayInsight.phase, colors);
+  const chanceAccent = tierColor(todayInsight.chanceTier, colors);
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round((todayInsight.cycleDay / todayInsight.cycleLength) * 100)),
+  );
   const daysRemaining = getDaysRemaining(currentCycle?.nextPeriodDate as string);
 
   const invalidatePeriodQueries = async () => {
@@ -192,44 +280,42 @@ export default function PeriodScreen() {
     if (actionLoading || startMutation.isPending) return;
 
     if (periodStartedToday || isInPeriod) {
-      const isSameDayStart = (lastActionDate === todayStr && lastActionType === 'started') || currentCycleDayNum <= 1;
+      const isSameDayStart =
+        (lastActionDate === todayStr && lastActionType === 'started') || currentCycleDayNum <= 1;
       const warningTitle = isSameDayStart ? 'Aynı gün regl bitişi' : 'Regl dönemini bitir';
       const warningMsg = isSameDayStart
         ? 'Adet kanamanızın bugün başladığını kaydetmiştiniz. Normal bir adet kanaması genellikle 3 ila 7 gün sürer.\n\nHenüz ilk günde kanamanızın bittiğini onaylamak istiyor musunuz?'
         : 'Adet kanamanızın bittiğini onaylamak istiyor musunuz?';
 
-      Alert.alert(
-        warningTitle,
-        warningMsg,
-        [
-          { text: 'Vazgeç', style: 'cancel' },
-          {
-            text: 'Evet, bitti',
-            style: isSameDayStart ? 'destructive' : 'default',
-            onPress: async () => {
-              setActionLoading(true);
-              try {
-                await customFetch('/api/period/end', {
-                  method: 'POST',
-                  body: JSON.stringify({ date: todayStr }),
-                });
-                setPeriodStartedToday(false);
-                setLastActionDate(todayStr);
-                setLastActionType('ended');
-                await AsyncStorage.setItem('last_period_action_date', todayStr);
-                await AsyncStorage.setItem('last_period_action_type', 'ended');
-                await AsyncStorage.removeItem('last_period_start_date');
-                await invalidatePeriodQueries();
-                Alert.alert('Tamamlandı', 'Regl döneminiz tamamlandı olarak kaydedildi.');
-              } catch {
-                Alert.alert('Hata', 'Regl bitişi kaydedilemedi.');
-              } finally {
-                setActionLoading(false);
-              }
-            },
+      Alert.alert(warningTitle, warningMsg, [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Evet, bitti',
+          style: isSameDayStart ? 'destructive' : 'default',
+          onPress: async () => {
+            setActionLoading(true);
+            try {
+              await customFetch('/api/period/end', {
+                method: 'POST',
+                body: JSON.stringify({ date: todayStr }),
+              });
+              setPeriodStartedToday(false);
+              setLastActionDate(todayStr);
+              setLastActionType('ended');
+              setCelebrateKey((k) => k + 1);
+              await AsyncStorage.setItem('last_period_action_date', todayStr);
+              await AsyncStorage.setItem('last_period_action_type', 'ended');
+              await AsyncStorage.removeItem('last_period_start_date');
+              await invalidatePeriodQueries();
+              Alert.alert('Tamamlandı', 'Regl döneminiz tamamlandı olarak kaydedildi.');
+            } catch {
+              Alert.alert('Hata', 'Regl bitişi kaydedilemedi.');
+            } finally {
+              setActionLoading(false);
+            }
           },
-        ]
-      );
+        },
+      ]);
       return;
     }
 
@@ -239,16 +325,15 @@ export default function PeriodScreen() {
       ? 'Bugün adetinizin bittiğini kaydetmiştiniz. Yeniden adet başlangıcı kaydetmek döngünüzü güncelleyecektir. Onaylıyor musunuz?'
       : 'Regl döneminizin bugün başladığını onaylamak istiyor musunuz?';
 
-    Alert.alert(
-      startTitle,
-      startMsg,
-      [
-        { text: 'İptal', style: 'cancel' },
-        {
-          text: 'Evet, başladı',
-          onPress: () => {
-            setActionLoading(true);
-            startMutation.mutate({ data: { date: todayStr } }, {
+    Alert.alert(startTitle, startMsg, [
+      { text: 'İptal', style: 'cancel' },
+      {
+        text: 'Evet, başladı',
+        onPress: () => {
+          setActionLoading(true);
+          startMutation.mutate(
+            { data: { date: todayStr } },
+            {
               onSuccess: async () => {
                 await AsyncStorage.setItem('last_period_action_date', todayStr);
                 await AsyncStorage.setItem('last_period_action_type', 'started');
@@ -257,6 +342,7 @@ export default function PeriodScreen() {
                 setLastActionType('started');
                 setPeriodStartedToday(true);
                 setShowStartFeedback(true);
+                setCelebrateKey((k) => k + 1);
                 setTimeout(() => setShowStartFeedback(false), 3500);
                 await invalidatePeriodQueries();
                 Alert.alert('Kaydedildi', 'Regl başlangıcınız başarıyla kaydedildi.');
@@ -266,11 +352,11 @@ export default function PeriodScreen() {
                 setActionLoading(false);
                 Alert.alert('Hata', 'Regl başlangıcı kaydedilemedi.');
               },
-            });
-          },
+            },
+          );
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleLogCustomDate = async (selectedDate: Date) => {
@@ -291,6 +377,7 @@ export default function PeriodScreen() {
       await queryClient.invalidateQueries({ queryKey: ['/api/period'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/period/calendar'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/period/history'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
       await Promise.all([refetch(), refetchCal()]);
       Alert.alert('Kaydedildi', 'Regl başlangıç tarihi güncellendi.');
     } catch {
@@ -300,27 +387,33 @@ export default function PeriodScreen() {
 
   const prevMonth = () => {
     triggerHaptic('selection');
-    if (viewMonth === 1) { setViewMonth(12); setViewYear(y => y - 1); }
-    else setViewMonth(m => m - 1);
+    if (viewMonth === 1) {
+      setViewMonth(12);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
   };
   const nextMonth = () => {
     triggerHaptic('selection');
-    if (viewMonth === 12) { setViewMonth(1); setViewYear(y => y + 1); }
-    else setViewMonth(m => m + 1);
+    if (viewMonth === 12) {
+      setViewMonth(1);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
   };
 
-  const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const monthName = `${MONTHS_TR[(viewMonth - 1 + 12) % 12]} ${viewYear}`;
-
   const firstDay = new Date(viewYear, viewMonth - 1, 1);
   const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
   const startDow = (firstDay.getDay() + 6) % 7;
 
-  const getColor = (type?: string) => {
+  const getDayBg = (type?: string) => {
     if (type === 'period') return colors.primary;
     if (type === 'fertile') return colors.floTeal;
     if (type === 'ovulation') return Colors.pregnancy;
-    if (type === 'predicted') return colors.primary + '40';
+    if (type === 'predicted') return colors.primary + '32';
     return 'transparent';
   };
 
@@ -330,386 +423,828 @@ export default function PeriodScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <LivingThemeBackdrop subtle />
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-          <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="arrow-back" size={20} color={colors.text} />
+        <View style={[styles.header, { paddingTop: insets.top + 8, paddingHorizontal: 18 }]}>
+          <Pressable
+            onPress={() => router.back()}
+            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü Takvimi</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü takibi</Text>
           <View style={{ width: 38 }} />
         </View>
         <View style={styles.emptyState}>
-          <View style={[styles.flowerCircle, { backgroundColor: colors.accentLight }]}>
-            <Ionicons name="calendar-outline" size={28} color={colors.primary} />
+          <View style={[styles.emptyIconCircle, { backgroundColor: colors.accentLight }]}>
+            <Ionicons name="calendar-outline" size={30} color={colors.primary} />
           </View>
-          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Henüz regl takibi başlatılmamış</Text>
-          <Pressable style={[styles.startBtn, { backgroundColor: colors.primary }]} onPress={() => router.push('/setup/period')}>
-            <Text style={styles.startBtnText}>Takibi Başlat</Text>
-          </Pressable>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Döngü takibini başlat</Text>
+          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+            Son adet tarihini girerek günlük evreni, tahmini yumurtlama gününü ve gebe kalma olasılığını takip edebilirsin.
+          </Text>
+          <SpringButton
+            title="Takibi başlat"
+            icon="water-outline"
+            onPress={() => router.push('/setup/period')}
+            style={{ width: 220, marginTop: 8 }}
+          />
         </View>
       </View>
     );
   }
 
+  const dialHeadline = isInPeriod
+    ? `Regl ${todayInsight.cycleDay}. gün`
+    : todayInsight.daysToOvulation === 0
+      ? 'Yumurtlama\ngünü'
+      : todayInsight.daysToOvulation <= 6
+        ? `Ovülasyona\n${todayInsight.daysToOvulation} gün`
+        : `${todayInsight.cycleDay}. gün`;
+
+  const dialSubline =
+    daysRemaining !== null && daysRemaining > 0
+      ? `Sonraki regle ${daysRemaining} gün`
+      : `${todayInsight.cycleLength} günlük döngü`;
+
+  const gaugeFillPct = Math.min(100, Math.max(4, Math.round((todayInsight.conceptionPercent / 35) * 100)));
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LivingThemeBackdrop subtle />
+      <CelebrationBurst triggerKey={celebrateKey} />
+
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 8 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="arrow-back" size={20} color={colors.text} />
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü Takvimi</Text>
+        {/* Top Bar */}
+        <RevealView delay={15} style={styles.header}>
           <Pressable
-            onPress={() => setShowDatePicker(true)}
+            onPress={() => {
+              triggerHaptic('selection');
+              router.back();
+            }}
             style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Ionicons name="calendar-outline" size={19} color={colors.primary} />
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
-        </View>
-
-        {/* Status Card */}
-        <View style={[styles.statusCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {/* Phase Badge */}
-          <View style={[styles.phaseBadge, { backgroundColor: isDark ? phaseInfo.darkBgColor : phaseInfo.bgColor }]}>
-            <Ionicons name={phaseInfo.icon} size={14} color={phaseInfo.badgeColor} />
-            <Text style={[styles.phaseBadgeText, { color: phaseInfo.badgeColor }]}>
-              {phaseInfo.title}
+          <View style={styles.headerCenter}>
+            <Text style={[styles.headerKicker, { color: colors.primary }]}>
+              {todayInsight.phaseShortTitle} evre
             </Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Döngü ve doğurganlık</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              triggerHaptic('selection');
+              setShowDatePicker(true);
+            }}
+            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            accessibilityLabel="Geçmiş regl tarihi ekle"
+          >
+            <Ionicons name="calendar-number-outline" size={19} color={colors.primary} />
+          </Pressable>
+        </RevealView>
+
+        {/* Flagship Luminous Hero Dial Card */}
+        <RevealView
+          delay={45}
+          style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <View style={styles.heroArtworkStrip}>
+            <Image
+              source={AppImages.artPeriodCalendar}
+              style={styles.heroArtworkImg}
+              resizeMode="cover"
+            />
+            <LinearGradient
+              colors={['transparent', colors.card]}
+              start={{ x: 0.5, y: 0.08 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
           </View>
 
-          <Text style={[styles.cycleDay, { color: colors.text }]}>
-            Döngünün {currentCycleDayNum}. günü
-          </Text>
-          <Text style={[styles.nextPeriod, { color: colors.textSecondary }]}>
-            Sonraki regl: {formatDateTr(currentCycle?.nextPeriodDate as string)} {daysRemaining !== null && `(${daysRemaining > 0 ? `${daysRemaining} gün kaldı` : 'Bekleniyor'})`}
-          </Text>
+          <View style={styles.heroDialWrap}>
+            <CycleDial
+              currentCycleDay={todayInsight.cycleDay}
+              cycleLength={todayInsight.cycleLength}
+              periodLength={todayInsight.periodLength}
+              isPeriodActive={isInPeriod}
+              kicker={todayInsight.phaseShortTitle}
+              headline={dialHeadline}
+              subline={dialSubline}
+              conceptionPercent={todayInsight.conceptionPercent}
+              size={268}
+            />
 
-          {/* Progress Bar */}
-          <View style={styles.progressContainer}>
-            <View style={[styles.progressBarTrack, { backgroundColor: colors.inputBg }]}>
+            {/* Phase Progress Bar */}
+            <View style={styles.progressSection}>
+              <View style={[styles.progressTrack, { backgroundColor: colors.inputBg }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${progressPercent}%`, backgroundColor: phaseMeta.color },
+                  ]}
+                />
+              </View>
+              <View style={styles.progressMetaRow}>
+                <Text style={[styles.progressLabel, { color: colors.textMuted }]}>1. gün</Text>
+                <Text style={[styles.progressCenterLabel, { color: phaseMeta.color }]}>
+                  {todayInsight.cycleDay} / {todayInsight.cycleLength}. gün (%{progressPercent})
+                </Text>
+                <Text style={[styles.progressLabel, { color: colors.textMuted }]}>
+                  {todayInsight.cycleLength}. gün
+                </Text>
+              </View>
+            </View>
+
+            {/* Feedback pills */}
+            {showStartFeedback && (
+              <View style={[styles.feedbackPill, { backgroundColor: Colors.success + '18' }]}>
+                <Ionicons name="checkmark-circle-outline" size={16} color={Colors.success} />
+                <Text style={[styles.feedbackPillText, { color: Colors.success }]}>
+                  Regl başlangıcınız kaydedildi
+                </Text>
+              </View>
+            )}
+
+            {lastActionDate === todayStr && !showStartFeedback && (
+              <View style={[styles.feedbackPill, { backgroundColor: colors.inputBg }]}>
+                <Ionicons name="checkmark-outline" size={14} color={colors.primary} />
+                <Text style={[styles.feedbackPillText, { color: colors.textSecondary }]}>
+                  {lastActionType === 'started'
+                    ? 'Bugün adet başlangıcı kaydedildi (1. gün)'
+                    : 'Bugün adet tamamlandı olarak kaydedildi'}
+                </Text>
+              </View>
+            )}
+
+            <SpringButton
+              title={
+                actionLoading || startMutation.isPending
+                  ? 'İşleniyor...'
+                  : periodStartedToday || isInPeriod
+                    ? 'Regl bitti olarak işaretle'
+                    : 'Bugün regl başladı'
+              }
+              icon={periodStartedToday || isInPeriod ? 'checkmark-circle-outline' : 'water-outline'}
+              color={periodStartedToday || isInPeriod ? colors.floTeal : colors.primary}
+              lipColor={periodStartedToday || isInPeriod ? '#2D5F53' : colors.primaryDark}
+              onPress={handleStartPeriod}
+              loading={actionLoading || startMutation.isPending}
+              haptic="medium"
+              style={{ width: '100%', marginTop: 14 }}
+            />
+          </View>
+        </RevealView>
+
+        {/* Detailed Daily Conception Probability Card */}
+        <RevealView
+          delay={85}
+          style={[styles.chanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <View style={styles.chanceTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.cardKicker, { color: chanceAccent }]}>
+                BUGÜNKÜ GEBE KALMA OLASILIĞI
+              </Text>
+              <Text style={[styles.chanceHeadline, { color: colors.text }]}>
+                {todayInsight.chanceLabel}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.percentBadge,
+                {
+                  backgroundColor: isDark ? chanceAccent + '26' : chanceAccent + '18',
+                  borderColor: chanceAccent + '45',
+                },
+              ]}
+            >
+              <Text style={[styles.percentNumber, { color: chanceAccent }]}>
+                %{todayInsight.conceptionPercent}
+              </Text>
+              <Text style={[styles.percentSub, { color: colors.textMuted }]}>günlük tahmin</Text>
+            </View>
+          </View>
+
+          {/* Probability Gauge */}
+          <View style={styles.gaugeWrap}>
+            <View style={[styles.gaugeTrack, { backgroundColor: colors.inputBg }]}>
               <View
                 style={[
-                  styles.progressBarFill,
-                  { width: `${progressPercent}%`, backgroundColor: phaseInfo.badgeColor },
+                  styles.gaugeFill,
+                  { width: `${gaugeFillPct}%`, backgroundColor: chanceAccent },
                 ]}
               />
             </View>
-            <View style={styles.progressLabels}>
-              <Text style={[styles.progressLabelText, { color: colors.textMuted }]}>1. Gün</Text>
-              <Text style={[styles.progressLabelText, { color: phaseInfo.badgeColor, fontFamily: Fonts.sansSemiBold }]}>
-                {progressPercent}%
-              </Text>
-              <Text style={[styles.progressLabelText, { color: colors.textMuted }]}>{cycleLengthNum}. Gün</Text>
+            <View style={styles.gaugeLabels}>
+              <Text style={[styles.gaugeLabelText, { color: colors.textMuted }]}>%1 Çok düşük</Text>
+              <Text style={[styles.gaugeLabelText, { color: colors.textMuted }]}>%16 Orta</Text>
+              <Text style={[styles.gaugeLabelText, { color: colors.textMuted }]}>%33 Zirve</Text>
             </View>
           </View>
 
-          {/* Feedback banner */}
-          {showStartFeedback && (
-            <View style={[styles.feedbackBanner, { backgroundColor: Colors.success + '18' }]}>
-              <Ionicons name="checkmark-circle-outline" size={16} color={Colors.success} />
-              <Text style={{ color: Colors.success, fontFamily: Fonts.sansSemiBold, fontSize: 13 }}>Regl başlangıcınız kaydedildi</Text>
-            </View>
-          )}
+          <Text style={[styles.chanceBody, { color: colors.text }]}>
+            {todayInsight.chanceExplanation}
+          </Text>
 
-          {/* Same Day Action Notification pill */}
-          {lastActionDate === todayStr && !showStartFeedback && (
-            <View style={[styles.todayActionPill, { backgroundColor: colors.inputBg }]}>
-              <Ionicons name="checkmark-outline" size={14} color={colors.primary} />
-              <Text style={[styles.todayActionPillText, { color: colors.textSecondary }]}>
-                {lastActionType === 'started'
-                  ? 'Bugün adet başlangıcı kaydedildi (1. Gün)'
-                  : 'Bugün adet tamamlandı olarak kaydedildi'}
-              </Text>
+          <View style={[styles.bioBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+            <View style={styles.bioHeaderRow}>
+              <Ionicons name="information-circle-outline" size={16} color={chanceAccent} />
+              <Text style={[styles.bioTitle, { color: colors.text }]}>Neden bu oranda?</Text>
             </View>
-          )}
-
-          <Pressable
-            style={[
-              styles.startPeriodBtn,
-              { backgroundColor: (periodStartedToday || isInPeriod) ? Colors.floTeal : Colors.period },
-              (actionLoading || startMutation.isPending) && styles.startPeriodBtnDisabled,
-            ]}
-            onPress={handleStartPeriod}
-            disabled={actionLoading || startMutation.isPending}
-          >
-            <Ionicons name={(periodStartedToday || isInPeriod) ? 'checkmark-circle-outline' : 'water-outline'} size={18} color="#fff" />
-            <Text style={styles.startPeriodBtnText}>
-              {actionLoading || startMutation.isPending
-                ? 'İşleniyor...'
-                : (periodStartedToday || isInPeriod)
-                  ? 'Regl bitti olarak işaretle'
-                  : 'Bugün regl başladı'}
+            <Text style={[styles.bioText, { color: colors.textSecondary }]}>
+              {todayInsight.biologicalReason}
             </Text>
-          </Pressable>
-        </View>
-
-        {/* 3 Quick Stat Metric Cards */}
-        <View style={styles.statsRow}>
-          <View style={[styles.statChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="repeat-outline" size={16} color={Colors.period} />
-            <Text style={[styles.statChipValue, { color: colors.text }]}>{avgCycleLength} Gün</Text>
-            <Text style={[styles.statChipLabel, { color: colors.textMuted }]}>Ortalama Döngü</Text>
           </View>
 
-          <View style={[styles.statChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="water-outline" size={16} color={Colors.floPink} />
-            <Text style={[styles.statChipValue, { color: colors.text }]}>{periodLengthNum} Gün</Text>
-            <Text style={[styles.statChipLabel, { color: colors.textMuted }]}>Regl Süresi</Text>
+          <View style={[styles.tomorrowRow, { borderTopColor: colors.border }]}>
+            <Ionicons name="arrow-forward-circle-outline" size={17} color={colors.primary} />
+            <Text style={[styles.tomorrowText, { color: colors.textSecondary }]}>
+              <Text style={{ fontFamily: Fonts.sansBold, color: colors.text }}>Yarın: </Text>
+              {todayInsight.tomorrowHint}
+            </Text>
+          </View>
+        </RevealView>
+
+        {/* 3 Sleek Metric Cards */}
+        <RevealView delay={110} style={styles.statsRow}>
+          <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="sync-outline" size={16} color={colors.primary} />
+            </View>
+            <Text style={[styles.statValue, { color: colors.text }]}>{avgCycleLength} gün</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Ortalama döngü</Text>
           </View>
 
-          <View style={[styles.statChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="leaf-outline" size={16} color={colors.floTeal} />
-            <Text style={[styles.statChipValue, { color: colors.text }]}>{formatDateTr(currentCycle?.ovulationDate as string)}</Text>
-            <Text style={[styles.statChipLabel, { color: colors.textMuted }]}>Tahmini ovülasyon</Text>
+          <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="hourglass-outline" size={16} color={colors.primary} />
+            </View>
+            <Text style={[styles.statValue, { color: colors.text }]}>{periodLengthNum} gün</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Regl süresi</Text>
           </View>
-        </View>
 
-        {/* Daily Cycle Phase Wellness Card */}
-        <View style={[styles.wellnessCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.wellnessHeader}>
-            <View style={[styles.wellnessIconBox, { backgroundColor: phaseInfo.badgeColor + '20' }]}>
-              <Ionicons name={phaseInfo.icon} size={18} color={phaseInfo.badgeColor} />
+          <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.floTealLight }]}>
+              <Ionicons name="sparkles-outline" size={16} color={colors.floTeal} />
+            </View>
+            <Text style={[styles.statValue, { color: colors.text }]}>
+              {formatDateTr(currentCycle?.ovulationDate as string)}
+            </Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>Yumurtlama</Text>
+          </View>
+        </RevealView>
+
+        {/* Plain-Turkish Phase Explanation Card */}
+        <RevealView
+          delay={130}
+          style={[styles.phaseExplainCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <View style={styles.phaseExplainHeader}>
+            <View style={[styles.phaseExplainIcon, { backgroundColor: phaseMeta.bg }]}>
+              <Ionicons name={phaseMeta.icon} size={19} color={phaseMeta.color} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.wellnessTitle, { color: colors.text }]}>Günün döngü rehberi</Text>
-              <Text style={[styles.wellnessSubtitle, { color: phaseInfo.badgeColor }]}>{phaseInfo.hormone}</Text>
+              <Text style={[styles.phaseExplainTitle, { color: colors.text }]}>
+                {todayInsight.phaseTitle}
+              </Text>
+              <Text style={[styles.phaseExplainHormone, { color: phaseMeta.color }]}>
+                {todayInsight.hormoneSummary}
+              </Text>
             </View>
           </View>
-          <Text style={[styles.wellnessTip, { color: colors.textSecondary }]}>
-            {phaseInfo.tip}
+          <Text style={[styles.phaseExplainBody, { color: colors.textSecondary }]}>
+            {todayInsight.phasePlainDefinition}
           </Text>
-        </View>
+          <View style={[styles.careTipBox, { backgroundColor: colors.inputBg }]}>
+            <Ionicons name="nutrition-outline" size={15} color={colors.floTeal} />
+            <Text style={[styles.careTipText, { color: colors.textSecondary }]}>
+              {todayInsight.bodyCareTip}
+            </Text>
+          </View>
+        </RevealView>
 
-        {/* Calendar */}
-        <View style={[styles.calCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        {/* Interactive Monthly Calendar + Day Inspector */}
+        <RevealView
+          delay={155}
+          style={[styles.calCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
           <View style={styles.calHeader}>
-            <Pressable onPress={prevMonth} style={[styles.calNavBtn, { backgroundColor: colors.inputBg }]}>
+            <Pressable
+              onPress={prevMonth}
+              style={[styles.calNavBtn, { backgroundColor: colors.inputBg }]}
+            >
               <Ionicons name="chevron-back" size={18} color={colors.text} />
             </Pressable>
-            <Text style={[styles.calMonth, { color: colors.text }]}>{monthName?.charAt(0)?.toLocaleUpperCase('tr-TR')}{monthName?.slice(1)}</Text>
-            <Pressable onPress={nextMonth} style={[styles.calNavBtn, { backgroundColor: colors.inputBg }]}>
+            <View style={{ alignItems: 'center' }}>
+              <Text style={[styles.calMonth, { color: colors.text }]}>
+                {monthName.charAt(0).toLocaleUpperCase('tr-TR')}
+                {monthName.slice(1)}
+              </Text>
+              <Text style={[styles.calHint, { color: colors.textMuted }]}>
+                Olasılık için bir güne dokun
+              </Text>
+            </View>
+            <Pressable
+              onPress={nextMonth}
+              style={[styles.calNavBtn, { backgroundColor: colors.inputBg }]}
+            >
               <Ionicons name="chevron-forward" size={18} color={colors.text} />
             </Pressable>
           </View>
+
           <View style={styles.dayNamesRow}>
-            {DAY_NAMES.map(d => <Text key={d} style={[styles.dayName, { color: colors.textMuted }]}>{d}</Text>)}
+            {DAY_NAMES.map((d) => (
+              <Text key={d} style={[styles.dayName, { color: colors.textMuted }]}>
+                {d}
+              </Text>
+            ))}
           </View>
+
           <View style={styles.calGrid}>
-            {Array.from({ length: startDow }).map((_, i) => <View key={`e${i}`} style={styles.calCell} />)}
+            {Array.from({ length: startDow }).map((_, i) => (
+              <View key={`e${i}`} style={styles.calCell} />
+            ))}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
               const dateStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               const type = calMap.get(dateStr);
-              const bg = getColor(type);
+              const bg = getDayBg(type);
               const isToday = dateStr === todayStr;
+              const isSelected = dateStr === selectedDateStr;
               const hasBg = type === 'period' || type === 'fertile' || type === 'ovulation';
 
               return (
-                <View key={day} style={styles.calCell}>
-                  <View style={[
-                    styles.calDay,
-                    { backgroundColor: bg },
-                    isToday && styles.calToday,
-                    isToday && !type && { borderColor: colors.primary, borderWidth: 2 },
-                  ]}>
-                    <Text style={[
-                      styles.calDayText,
-                      { color: hasBg ? '#fff' : type === 'predicted' ? colors.primary : colors.text },
-                      (hasBg || isToday) && { fontFamily: Fonts.sansBold },
-                      isToday && !hasBg && { color: colors.primary },
-                    ]}>{day}</Text>
+                <Pressable
+                  key={day}
+                  style={styles.calCell}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setSelectedDateStr(dateStr);
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.calDay,
+                      { backgroundColor: bg },
+                      isToday && !hasBg && { borderColor: colors.primary, borderWidth: 1.6 },
+                      isSelected && {
+                        borderColor: hasBg ? colors.text : colors.primary,
+                        borderWidth: 2.2,
+                        transform: [{ scale: 1.07 }],
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calDayText,
+                        {
+                          color: hasBg
+                            ? '#FFFFFF'
+                            : type === 'predicted'
+                              ? colors.primary
+                              : colors.text,
+                        },
+                        (hasBg || isToday || isSelected) && { fontFamily: Fonts.sansBold },
+                        isToday && !hasBg && { color: colors.primary },
+                      ]}
+                    >
+                      {day}
+                    </Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
           </View>
-          {/* Legend */}
-          <View style={styles.legend}>
-            <LegendDot color={colors.primary} label="Regl" />
-            <LegendDot color={colors.floTeal} label="Doğurgan" />
-            <LegendDot color={Colors.pregnancy} label="Yumurtlama" />
-            <LegendDot color={colors.primary + '60'} label="Tahmini" />
-          </View>
-        </View>
 
-        {/* Action Buttons */}
+          <View style={styles.legend}>
+            <LegendDot color={colors.primary} label="Regl" textColor={colors.textMuted} />
+            <LegendDot color={colors.floTeal} label="Doğurgan" textColor={colors.textMuted} />
+            <LegendDot color={Colors.pregnancy} label="Yumurtlama" textColor={colors.textMuted} />
+            <LegendDot color={colors.primary + '55'} label="Tahmini" textColor={colors.textMuted} />
+          </View>
+
+          {/* Selected Day Inspector Drawer inside Calendar Card */}
+          <View
+            style={[
+              styles.inspectorBox,
+              { backgroundColor: colors.inputBg, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.inspectorTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.inspectorDate, { color: colors.text }]}>
+                  {selectedDateFormatted}
+                </Text>
+                <Text style={[styles.inspectorSub, { color: colors.textMuted }]}>
+                  Döngü {selectedDayInsight.cycleDay}. günü · {selectedDayInsight.phaseShortTitle} evre
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.inspectorPctPill,
+                  {
+                    backgroundColor:
+                      tierColor(selectedDayInsight.chanceTier, colors) + '20',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.inspectorPctText,
+                    { color: tierColor(selectedDayInsight.chanceTier, colors) },
+                  ]}
+                >
+                  ~%{selectedDayInsight.conceptionPercent}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.inspectorDesc, { color: colors.textSecondary }]}>
+              {selectedDayInsight.chanceLabel}: {selectedDayInsight.chanceExplanation}
+            </Text>
+          </View>
+        </RevealView>
+
+        {/* Primary Action Row */}
         <View style={styles.actionRow}>
-          <Pressable
+          <SpringCard
+            delay={170}
             style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/period/symptoms')}
           >
             <View style={[styles.actionIconBox, { backgroundColor: colors.accentLight }]}>
               <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Semptom ekle</Text>
-            <Text style={[styles.actionSub, { color: colors.textMuted }]}>Ruh hali, ağrı, akıntı</Text>
-          </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.actionLabel, { color: colors.text }]}>Semptom ekle</Text>
+              <Text style={[styles.actionSub, { color: colors.textMuted }]}>Ağrı, ruh hali, su</Text>
+            </View>
+          </SpringCard>
 
-          <Pressable
+          <SpringCard
+            delay={195}
             style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => router.push('/period/history')}
           >
             <View style={[styles.actionIconBox, { backgroundColor: colors.floTealLight }]}>
               <Ionicons name="time-outline" size={20} color={colors.floTeal} />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.text }]}>Döngü geçmişi</Text>
-            <Text style={[styles.actionSub, { color: colors.textMuted }]}>Geçmiş dönemler</Text>
-          </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.actionLabel, { color: colors.text }]}>Döngü geçmişi</Text>
+              <Text style={[styles.actionSub, { color: colors.textMuted }]}>Önceki kayıtlar</Text>
+            </View>
+          </SpringCard>
         </View>
 
-        {/* Rehber ve araçlar — tüm 6 rehbere erişim */}
+        {/* Clinical Guides Grid */}
         <Text style={[styles.sectionHeading, { color: colors.text }]}>Rehber ve araçlar</Text>
         <View style={styles.toolsGrid}>
           {[
-            { title: 'Doğurganlık', icon: 'flower-outline', route: '/period/fertility-guide', color: colors.floTeal },
+            { title: 'Doğurganlık', icon: 'rose-outline', route: '/period/fertility-guide', color: colors.floTeal },
             { title: 'BBT grafiği', icon: 'thermometer-outline', route: '/period/bbt-chart', color: colors.primary },
-            { title: 'PMS rehberi', icon: 'sunny-outline', route: '/period/pms-guide', color: Colors.pregnancy },
-            { title: 'PCOS rehberi', icon: 'medkit-outline', route: '/period/pcos-guide', color: colors.primaryDark },
-            { title: 'Akıntı rehberi', icon: 'water-outline', route: '/period/discharge-guide', color: colors.floTeal },
-            { title: 'Korunma', icon: 'shield-checkmark-outline', route: '/period/contraception-guide', color: '#7D6A58' },
+            { title: 'PMS rehberi', icon: 'partly-sunny-outline', route: '/period/pms-guide', color: Colors.pregnancy },
+            { title: 'PCOS rehberi', icon: 'fitness-outline', route: '/period/pcos-guide', color: colors.primaryDark },
+            { title: 'Akıntı rehberi', icon: 'beaker-outline', route: '/period/discharge-guide', color: colors.floTeal },
+            { title: 'Korunma', icon: 'shield-checkmark-outline', route: '/period/contraception-guide', color: colors.accent },
           ].map((t, idx) => (
-            <Pressable
-              key={idx}
+            <SpringCard
+              key={t.route}
+              delay={Math.min(205 + idx * 25, 340)}
               style={[styles.toolCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => {
-                triggerHaptic('selection');
-                router.push(t.route as any);
-              }}
+              onPress={() => router.push(t.route as any)}
             >
-              <View style={[styles.toolIcon, { backgroundColor: t.color + '18' }]}>
+              <View style={[styles.toolIcon, { backgroundColor: t.color + '1D' }]}>
                 <Ionicons name={t.icon as any} size={18} color={t.color} />
               </View>
-              <Text style={[styles.toolTitle, { color: colors.text }]} numberOfLines={2}>{t.title}</Text>
-            </Pressable>
+              <Text style={[styles.toolTitle, { color: colors.text }]} numberOfLines={2}>
+                {t.title}
+              </Text>
+            </SpringCard>
           ))}
         </View>
 
-        <MedicalDisclaimer variant="fertility" style={{ marginHorizontal: 4, marginTop: 8 }} />
-        <View style={{ height: 28 }} />
+        <MedicalDisclaimer variant="fertility" style={{ marginHorizontal: 2, marginTop: 6 }} />
+        <View style={{ height: 34 }} />
 
-        {/* Date Picker Modal for Past Period Date */}
         <DatePickerModal
           visible={showDatePicker}
           onClose={() => setShowDatePicker(false)}
           onSelect={handleLogCustomDate}
           selectedDate={new Date()}
           maxDate={new Date()}
-          accentColor={Colors.period}
+          accentColor={colors.primary}
         />
       </ScrollView>
     </View>
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function LegendDot({
+  color,
+  label,
+  textColor,
+}: {
+  color: string;
+  label: string;
+  textColor: string;
+}) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-      <Text style={{ fontSize: 11, color: '#888', fontWeight: '500' }}>{label}</Text>
+      <Text style={{ fontSize: 11.5, color: textColor, fontFamily: Fonts.sansMedium }}>
+        {label}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  headerTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 21, letterSpacing: -0.2 },
+  scroll: { paddingHorizontal: 18 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 10,
+  },
+  headerCenter: { flex: 1, alignItems: 'center' },
+  headerKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  headerTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 21,
+    letterSpacing: -0.2,
+    includeFontPadding: false,
+  },
   iconBtn: {
-    width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
+  heroCard: {
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
+  heroArtworkStrip: {
+    height: 82,
+    width: '100%',
+    overflow: 'hidden',
+  },
+  heroArtworkImg: { width: '100%', height: '100%', opacity: 0.88 },
+  heroDialWrap: {
+    paddingHorizontal: 18,
+    paddingBottom: 20,
+    marginTop: -26,
+    alignItems: 'center',
+  },
+  progressSection: { width: '100%', marginTop: 14 },
+  progressTrack: { height: 8, borderRadius: 4, width: '100%', overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 },
+  progressMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 7,
+  },
+  progressLabel: { fontFamily: Fonts.sansMedium, fontSize: 11 },
+  progressCenterLabel: { fontFamily: Fonts.sansBold, fontSize: 11.5 },
+  feedbackPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    marginTop: 12,
+  },
+  feedbackPillText: { fontFamily: Fonts.sansSemiBold, fontSize: 12.5 },
 
-  statusCard: {
-    borderRadius: 24, padding: 22, alignItems: 'center', marginBottom: 16, borderWidth: 1,
+  chanceCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 16,
+    gap: 12,
   },
-  phaseBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, marginBottom: 14,
+  chanceTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    marginBottom: 3,
   },
-  phaseBadgeText: { fontFamily: Fonts.sansSemiBold, fontSize: 12 },
-  flowerCircle: {
-    width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 8,
+  chanceHeadline: { fontFamily: Fonts.serifSemiBold, fontSize: 21, letterSpacing: -0.2 },
+  percentBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    minWidth: 82,
   },
-  cycleDay: { fontFamily: Fonts.serifSemiBold, fontSize: 26, marginTop: 2, letterSpacing: -0.3 },
-  nextPeriod: { fontFamily: Fonts.sansRegular, fontSize: 13.5, marginTop: 4 },
+  percentNumber: { fontFamily: Fonts.serifSemiBold, fontSize: 24, includeFontPadding: false },
+  percentSub: { fontFamily: Fonts.sansMedium, fontSize: 10, marginTop: 1 },
+  gaugeWrap: { gap: 6 },
+  gaugeTrack: { height: 9, borderRadius: 5, width: '100%', overflow: 'hidden' },
+  gaugeFill: { height: '100%', borderRadius: 5 },
+  gaugeLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+  gaugeLabelText: { fontFamily: Fonts.sansMedium, fontSize: 10.5 },
+  chanceBody: { fontFamily: Fonts.sansMedium, fontSize: 13.8, lineHeight: 21 },
+  bioBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    gap: 6,
+  },
+  bioHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bioTitle: { fontFamily: Fonts.sansBold, fontSize: 13 },
+  bioText: { fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19.5 },
+  tomorrowRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  tomorrowText: { flex: 1, fontFamily: Fonts.sansRegular, fontSize: 13, lineHeight: 19 },
 
-  progressContainer: { width: '100%', marginTop: 16, marginBottom: 2 },
-  progressBarTrack: { height: 7, borderRadius: 4, width: '100%', overflow: 'hidden' },
-  progressBarFill: { height: '100%', borderRadius: 4 },
-  progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  progressLabelText: { fontFamily: Fonts.sansMedium, fontSize: 11 },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  statCard: {
+    flex: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  statIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  statValue: { fontFamily: Fonts.sansBold, fontSize: 14 },
+  statLabel: { fontFamily: Fonts.sansMedium, fontSize: 10.5, textAlign: 'center' },
 
-  feedbackBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginTop: 12,
+  phaseExplainCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 16,
+    gap: 11,
   },
-  todayActionPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, marginTop: 12,
+  phaseExplainHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  phaseExplainIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  todayActionPillText: { fontFamily: Fonts.sansMedium, fontSize: 12 },
-
-  startPeriodBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    width: '100%', height: 50, borderRadius: 14, marginTop: 18,
+  phaseExplainTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  phaseExplainHormone: { fontFamily: Fonts.sansSemiBold, fontSize: 12, marginTop: 1 },
+  phaseExplainBody: { fontFamily: Fonts.sansRegular, fontSize: 13.8, lineHeight: 20.5 },
+  careTipBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    borderRadius: 14,
+    padding: 12,
   },
-  startPeriodBtnDisabled: { opacity: 0.65 },
-  startPeriodBtnText: { fontFamily: Fonts.sansSemiBold, color: '#fff', fontSize: 14.5 },
-
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  statChip: {
-    flex: 1, paddingVertical: 13, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1,
-    alignItems: 'center', gap: 3,
-  },
-  statChipValue: { fontFamily: Fonts.sansBold, fontSize: 14, marginTop: 2 },
-  statChipLabel: { fontFamily: Fonts.sansMedium, fontSize: 10.5, textAlign: 'center' },
-
-  wellnessCard: {
-    borderRadius: 20, padding: 18, borderWidth: 1, marginBottom: 16,
-  },
-  wellnessHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  wellnessIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  wellnessTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 15.5 },
-  wellnessSubtitle: { fontFamily: Fonts.sansMedium, fontSize: 11.5, marginTop: 1 },
-  wellnessTip: { fontFamily: Fonts.sansRegular, fontSize: 13.5, lineHeight: 20 },
+  careTipText: { flex: 1, fontFamily: Fonts.sansMedium, fontSize: 12.8, lineHeight: 19 },
 
   calCard: {
-    borderRadius: 22, padding: 18, marginBottom: 16, borderWidth: 1,
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
   },
-  calHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  calNavBtn: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  calMonth: { fontFamily: Fonts.serifSemiBold, fontSize: 17 },
+  calHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  calNavBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calMonth: { fontFamily: Fonts.serifSemiBold, fontSize: 18 },
+  calHint: { fontFamily: Fonts.sansRegular, fontSize: 11, marginTop: 1 },
   dayNamesRow: { flexDirection: 'row', marginBottom: 8 },
   dayName: { flex: 1, textAlign: 'center', fontFamily: Fonts.sansSemiBold, fontSize: 11.5 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: { width: '14.28%', alignItems: 'center', marginBottom: 6 },
-  calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  calToday: { borderWidth: 1.5, borderColor: Colors.primary },
-  calDayText: { fontFamily: Fonts.sansMedium, fontSize: 13 },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 14, flexWrap: 'wrap' },
+  calCell: { width: '14.28%', alignItems: 'center', marginBottom: 7 },
+  calDay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDayText: { fontFamily: Fonts.sansMedium, fontSize: 13.5 },
+  legend: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 14,
+    marginTop: 10,
+    marginBottom: 14,
+    flexWrap: 'wrap',
+  },
+  inspectorBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 7,
+  },
+  inspectorTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  inspectorDate: { fontFamily: Fonts.sansBold, fontSize: 13.5, textTransform: 'capitalize' },
+  inspectorSub: { fontFamily: Fonts.sansMedium, fontSize: 12, marginTop: 1 },
+  inspectorPctPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  inspectorPctText: { fontFamily: Fonts.sansBold, fontSize: 14 },
+  inspectorDesc: { fontFamily: Fonts.sansRegular, fontSize: 12.8, lineHeight: 19 },
 
-  actionRow: { flexDirection: 'row', gap: 12, marginBottom: 18 },
+  actionRow: { flexDirection: 'row', gap: 10, marginBottom: 18 },
   actionCard: {
-    flex: 1, padding: 16, borderRadius: 20, alignItems: 'center', gap: 4, borderWidth: 1,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
   },
-  actionIconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  actionLabel: { fontFamily: Fonts.sansSemiBold, fontSize: 14 },
-  actionSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, textAlign: 'center' },
+  actionIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
+  actionSub: { fontFamily: Fonts.sansRegular, fontSize: 11.5, marginTop: 1 },
 
-  disclaimer: { fontFamily: Fonts.sansRegular, fontSize: 11.5, textAlign: 'center', lineHeight: 16, marginHorizontal: 20 },
-  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 18, marginBottom: 12, marginTop: 4 },
-  toolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  toolCard: { width: '31%', minWidth: 100, padding: 14, borderRadius: 16, borderWidth: 1, alignItems: 'center', gap: 7 },
-  toolIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  toolTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5, textAlign: 'center' },
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 80, gap: 12 },
-  emptyText: { fontFamily: Fonts.sansRegular, fontSize: 15 },
-  startBtn: {
-    paddingHorizontal: 26, height: 48, borderRadius: 14, marginTop: 8, justifyContent: 'center',
+  sectionHeading: { fontFamily: Fonts.serifSemiBold, fontSize: 19, marginBottom: 12 },
+  toolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
+  toolCard: {
+    width: '31%',
+    minWidth: 100,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 8,
   },
-  startBtnText: { fontFamily: Fonts.sansSemiBold, color: '#fff', fontSize: 15 },
+  toolIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolTitle: { fontFamily: Fonts.sansSemiBold, fontSize: 11.5, textAlign: 'center' },
+
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    gap: 12,
+  },
+  emptyIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: { fontFamily: Fonts.serifSemiBold, fontSize: 22, textAlign: 'center' },
+  emptyText: { fontFamily: Fonts.sansRegular, fontSize: 14, textAlign: 'center', lineHeight: 21 },
 });

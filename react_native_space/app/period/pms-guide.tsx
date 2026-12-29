@@ -25,11 +25,11 @@ export default function PmsGuideScreen() {
       subtitle="Adet öncesi süreci daha konforlu yönetmek için sade öneriler"
     >
       <IllustratedBanner
-        image={AppImages.artWellnessTea}
+        image={AppImages.artPmsComfort}
+        height={156}
         kicker="Kendinize alan açın"
         title="Sakinlik, ısı ve dengeli beslenme"
         subtitle="Bu günlerde bedenin dinlenme ihtiyacı doğaldır"
-        height={146}
       />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>

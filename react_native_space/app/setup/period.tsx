@@ -5,14 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
-import { AppImages } from '@/src/theme/images';
 import { periodControllerSetup } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { finishOnboarding } from '@/src/utils/onboarding';
 import { isMaleUser } from '@/src/utils/gender';
-import { EditorialScreen, IllustratedBanner } from '@/src/components/ScreenShell';
+import { EditorialScreen, EditorialHeroCard } from '@/src/components/ScreenShell';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function PeriodSetupScreen() {
@@ -59,12 +58,12 @@ export default function PeriodSetupScreen() {
       title="Son regl tarihiniz"
       subtitle="Tahminler bu tarihe göre hazırlanır. Emin değilseniz yaklaşık bir gün seçebilirsiniz."
     >
-      <IllustratedBanner
-        image={AppImages.onboardCycle}
+      <EditorialHeroCard
+        icon="water-outline"
+        tone="primary"
         kicker="Kişisel takvim"
         title="Döngünüzü kendi ritminizle takip edin"
         subtitle="İstediğiniz zaman tarih ve süre bilgilerini güncelleyebilirsiniz"
-        height={150}
       />
 
       <RevealView delay={40} style={styles.fieldSection}>

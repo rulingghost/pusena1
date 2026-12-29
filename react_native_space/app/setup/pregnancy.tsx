@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
-import { AppImages } from '@/src/theme/images';
 import { pregnancyControllerCreate } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
@@ -17,7 +16,7 @@ import {
 } from '@/src/utils/dateOnly';
 import { finishOnboarding } from '@/src/utils/onboarding';
 import { isMaleUser } from '@/src/utils/gender';
-import { EditorialScreen, IllustratedBanner } from '@/src/components/ScreenShell';
+import { EditorialScreen, EditorialHeroCard } from '@/src/components/ScreenShell';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function PregnancySetupScreen() {
@@ -62,8 +61,9 @@ export default function PregnancySetupScreen() {
       title="Son adet tarihiniz"
       subtitle="Hafta ve tahmini doğum günü bu bilgiye göre hesaplanır."
     >
-      <IllustratedBanner
-        image={AppImages.onboardPregnancy}
+      <EditorialHeroCard
+        icon="leaf-outline"
+        tone="teal"
         kicker="Yeni başlangıç"
         title={`${currentWeek}. hafta gebelik`}
         subtitle={`Tahmini doğum: ${dueDate.toLocaleDateString('tr-TR', {
@@ -71,7 +71,6 @@ export default function PregnancySetupScreen() {
           month: 'long',
           year: 'numeric',
         })}`}
-        height={164}
       />
 
       <RevealView delay={50} style={styles.fieldSection}>

@@ -9,6 +9,7 @@ import { Fonts } from '@/src/theme/typography';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useUsersControllerUpdateProfile } from '@/src/api/generated/api';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
+import { userGender } from '@/src/utils/gender';
 import { EditorialScreen } from '@/src/components/ScreenShell';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
@@ -24,11 +25,14 @@ export default function EditProfileScreen() {
   const { user, refreshUser, updateUser } = useAuth();
   const updateMutation = useUsersControllerUpdateProfile();
 
+  const ug = userGender(user);
+  const initialGender = ug === 'male' || ug === 'female' ? ug : null;
+
   const [name, setName] = useState(user?.name ?? '');
   const [nickname, setNickname] = useState(user?.nickname ?? '');
   const [biography, setBiography] = useState(user?.biography ?? '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
-  const [gender, setGender] = useState<string | null>((user as { gender?: string } | null)?.gender ?? null);
+  const [gender, setGender] = useState<string | null>(initialGender);
   const [birthYear, setBirthYear] = useState<string>(
     (user as { birthYear?: number } | null)?.birthYear
       ? String((user as { birthYear?: number }).birthYear)
@@ -84,7 +88,8 @@ export default function EditProfileScreen() {
       return;
     }
 
-    if (!gender) {
+    const finalGender = initialGender ?? gender;
+    if (!finalGender) {
       Alert.alert('Cinsiyet gerekli', 'Çift eşleşmesi ve içerik kişiselleştirmesi için cinsiyetinizi seçin.');
       return;
     }
@@ -92,7 +97,7 @@ export default function EditProfileScreen() {
       name: name.trim(),
       nickname: nickname.trim() || undefined,
       biography: biography.trim() || undefined,
-      gender,
+      gender: finalGender,
       ...(validYear ? { birthYear: parsedYear } : {}),
     };
     if (avatarUrl === null) payload.avatarUrl = null;
@@ -109,7 +114,7 @@ export default function EditProfileScreen() {
             nickname: nickname.trim() || undefined,
             biography: biography.trim() || undefined,
             avatarUrl: nextAvatar ?? undefined,
-            gender,
+            gender: finalGender,
           } as any);
           refreshUser();
           void queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
@@ -235,35 +240,63 @@ export default function EditProfileScreen() {
           <Text style={[styles.charCount, { color: colors.textMuted }]}>{biography?.length ?? 0}/300</Text>
 
           <Text style={[styles.label, { color: colors.textSecondary }]}>Cinsiyet</Text>
-          <View style={styles.genderRow}>
-            {GENDER_OPTIONS.map((g) => {
-              const active = gender === g.key;
-              return (
-                <Pressable
-                  key={g.key}
-                  onPress={() => {
-                    triggerHaptic('light');
-                    setGender(active ? null : g.key);
-                  }}
-                  style={[
-                    styles.genderChip,
-                    {
-                      borderColor: active ? colors.primary : colors.border,
-                      backgroundColor: active ? colors.primary + '14' : colors.background,
-                    },
-                  ]}
-                >
-                  <Ionicons name={g.icon} size={17} color={active ? colors.primary : colors.textMuted} />
-                  <Text style={[styles.genderText, { color: active ? colors.primary : colors.text }]}>
-                    {g.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[styles.helperText, { color: colors.textMuted }]}>
-            Partner rehberi ve öneriler buna göre kişiselleştirilir.
-          </Text>
+          {initialGender ? (
+            <View
+              style={[
+                styles.lockedGenderCard,
+                { backgroundColor: colors.background, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.lockedIconWrap, { backgroundColor: colors.primary + '16' }]}>
+                <Ionicons
+                  name={initialGender === 'male' ? 'male-outline' : 'female-outline'}
+                  size={18}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.lockedGenderVal, { color: colors.text }]}>
+                  {initialGender === 'male' ? 'Erkek' : 'Kadın'}
+                </Text>
+                <Text style={[styles.lockedGenderNote, { color: colors.textMuted }]}>
+                  Takip modüllerinin ve sağlık kayıtlarının tutarlılığı için cinsiyet seçimi kilitlidir; sonradan değiştirilemez.
+                </Text>
+              </View>
+              <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} />
+            </View>
+          ) : (
+            <>
+              <View style={styles.genderRow}>
+                {GENDER_OPTIONS.map((g) => {
+                  const active = gender === g.key;
+                  return (
+                    <Pressable
+                      key={g.key}
+                      onPress={() => {
+                        triggerHaptic('light');
+                        setGender(g.key);
+                      }}
+                      style={[
+                        styles.genderChip,
+                        {
+                          borderColor: active ? colors.primary : colors.border,
+                          backgroundColor: active ? colors.primary + '14' : colors.background,
+                        },
+                      ]}
+                    >
+                      <Ionicons name={g.icon} size={17} color={active ? colors.primary : colors.textMuted} />
+                      <Text style={[styles.genderText, { color: active ? colors.primary : colors.text }]}>
+                        {g.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                Cinsiyet seçimi kaydedildikten sonra hesap güvenliği için kilitlenir.
+              </Text>
+            </>
+          )}
 
           <Text style={[styles.label, { color: colors.textSecondary }]}>Doğum yılı</Text>
           <View style={[styles.inputBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
@@ -433,5 +466,31 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     marginTop: 18,
+  },
+  lockedGenderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 13,
+    borderRadius: 15,
+    borderWidth: 1,
+    marginBottom: 6,
+  },
+  lockedIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockedGenderVal: {
+    fontSize: 14.5,
+    fontFamily: Fonts.sansBold,
+  },
+  lockedGenderNote: {
+    fontSize: 11.5,
+    fontFamily: Fonts.sansRegular,
+    lineHeight: 16,
+    marginTop: 2,
   },
 });

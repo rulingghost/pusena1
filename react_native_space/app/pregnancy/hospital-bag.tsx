@@ -117,11 +117,11 @@ export default function HospitalBagScreen() {
       subtitle={`${completedCount} / ${totalCount} tamamlandı · %${percent}`}
     >
       <IllustratedBanner
-        image={AppImages.authWelcome}
+        image={AppImages.artHospitalBag}
+        height={152}
         kicker="Sakin hazırlık"
         title="Eksiksiz bir hastane çantası"
         subtitle={bagStageCopy(week)}
-        height={138}
       />
 
       <RevealView delay={25}>

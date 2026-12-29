@@ -102,11 +102,11 @@ export default function DueDateCalculatorScreen() {
       subtitle="Farklı başlangıç tarihlerine göre hesaplayın"
     >
       <IllustratedBanner
-        image={AppImages.onboardPregnancy}
+        image={AppImages.artPregnancyWeeks}
+        height={152}
         kicker="Geri sayım"
         title="Buluşma gününüze birlikte bakalım"
         subtitle="SAT, gebe kalma veya 5. gün embriyo transferine göre hesap"
-        height={144}
       />
 
       <RevealView delay={30}>

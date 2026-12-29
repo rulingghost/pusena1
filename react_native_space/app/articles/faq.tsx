@@ -86,11 +86,11 @@ export default function FaqScreen() {
       subtitle="Hekim onaylı yanıtlar ve doğru bilinen yanlışlar"
     >
       <IllustratedBanner
-        image={AppImages.artWellnessTea}
+        image={AppImages.artFaqWisdom}
+        height={148}
         kicker="Uzman notları"
         title="Merak ettiklerinize sade yanıtlar"
         subtitle="Günlük döngü, gebelik ve beslenme üzerine derlenmiş bilgiler"
-        height={138}
       />
 
       <EditorialPillTabs

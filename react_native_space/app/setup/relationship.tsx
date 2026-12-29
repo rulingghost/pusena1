@@ -5,14 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
-import { AppImages } from '@/src/theme/images';
 import { relationshipControllerCreate } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { DatePickerModal } from '@/src/components/DatePickerModal';
 import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { finishOnboarding } from '@/src/utils/onboarding';
-import { EditorialScreen, IllustratedBanner } from '@/src/components/ScreenShell';
+import { EditorialScreen, EditorialHeroCard } from '@/src/components/ScreenShell';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function RelationshipSetupScreen() {
@@ -72,12 +71,12 @@ export default function RelationshipSetupScreen() {
       subtitle="İsteğe bağlı olarak özel tarihinizi ve partner kodunuzu ekleyin."
       keyboardAware
     >
-      <IllustratedBanner
-        image={AppImages.onboardPartner}
+      <EditorialHeroCard
+        icon="heart-outline"
+        tone="primary"
         kicker="Birlikte"
         title="Özel anlar ve notlar tek yerde"
         subtitle="Sayaçlar, ortak takvim ve küçük günlük dokunuşlar"
-        height={152}
       />
 
       <RevealView delay={40} style={styles.fieldSection}>

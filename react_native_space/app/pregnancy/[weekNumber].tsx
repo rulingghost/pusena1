@@ -32,11 +32,11 @@ export default function WeekDetailScreen() {
       {data ? (
         <View style={{ gap: 12 }}>
           <IllustratedBanner
-            image={AppImages.onboardPregnancy}
+        image={AppImages.artPregnancyWeeks}
+        height={156}
             kicker={`${wn}. hafta gelişimi`}
             title={data.title ?? `${wn}. hafta`}
             subtitle={data.babySize ? `Tahmini boyut: ${data.babySize}` : undefined}
-            height={152}
           />
 
           <RevealView delay={30}>

@@ -88,11 +88,11 @@ export default function DailyQuestionsScreen() {
       keyboardAware
     >
       <IllustratedBanner
-        image={AppImages.onboardPartner}
+        image={AppImages.artCoupleNotes}
+        height={152}
         kicker={today.category}
         title="Bugünü birlikte düşünelim"
         subtitle="İki taraf da yanıt verdiğinde cevaplar görünür olur"
-        height={146}
       />
 
       <RevealView delay={30}>
