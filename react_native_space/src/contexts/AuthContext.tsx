@@ -7,6 +7,11 @@ import { queryClient, resetQueryClientForUserChange } from '@/src/api/queryClien
 import { stopPartnerLocationShare } from '@/src/location/backgroundShare';
 import { setMediaAuthToken } from '@/src/utils/mediaUrl';
 import { getSecureItem, setSecureItem } from '@/src/utils/secureStorage';
+import {
+  getBootSnapshot,
+  getHydratedQueryUserId,
+  markQueryHydratedForUser,
+} from '@/src/utils/bootCache';
 import type { UserResponseDto } from '@/src/api/generated/schemas';
 
 const USER_CACHE_KEY = 'cached_auth_user';
@@ -70,19 +75,29 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserResponseDto | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialBoot = getBootSnapshot();
+  const [user, setUser] = useState<UserResponseDto | null>(
+    initialBoot.hydrated && initialBoot.token ? initialBoot.cachedUser : null,
+  );
+  const [isLoading, setIsLoading] = useState(!initialBoot.hydrated);
 
   const loadUser = useCallback(async () => {
     try {
-      const [token, cached] = await Promise.all([
-        getSecureItem('auth_token'),
-        AsyncStorage.getItem(USER_CACHE_KEY),
-      ]);
+      const snap = getBootSnapshot();
+      const [token, cached] = snap.hydrated
+        ? [snap.token, snap.cachedUser ? JSON.stringify(snap.cachedUser) : null]
+        : await Promise.all([
+            getSecureItem('auth_token'),
+            AsyncStorage.getItem(USER_CACHE_KEY),
+          ]);
       const prevCached = safeParseUser(cached);
-      if (prevCached) {
-        // Önbellekteki kullanıcıyı hemen göster, doğrulamayı arkada yap.
+      if (token && prevCached) {
         setCurrentCacheUserId(prevCached.id);
+        setMediaAuthToken(token);
+        if (getHydratedQueryUserId() !== prevCached.id) {
+          await hydrateQueryCache(queryClient, prevCached.id);
+          markQueryHydratedForUser(prevCached.id);
+        }
         setUser(prevCached);
         setIsLoading(false);
       }
@@ -91,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearPersistSaveTimer();
         await resetQueryClientForUserChange();
         setCurrentCacheUserId(null);
+        markQueryHydratedForUser(null);
         setUser(null);
         await cacheUser(null);
         setIsLoading(false);
@@ -119,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await resetQueryClientForUserChange();
           await clearAuthTokens();
           setCurrentCacheUserId(null);
+          markQueryHydratedForUser(null);
           await cacheUser(null);
           setUser(null);
         }

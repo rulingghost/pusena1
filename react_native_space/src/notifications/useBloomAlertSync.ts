@@ -36,8 +36,12 @@ export function useBloomAlertSync(enabled: boolean) {
     const nextPeriodRaw = (period as any)?.currentCycle?.nextPeriodDate ?? (period as any)?.nextPeriodDate;
     const nextPeriod = nextPeriodRaw ? new Date(nextPeriodRaw) : null;
 
-    syncBloomAlerts({ prefs, specialDates, dueDate: due, nextPeriod, userId: user?.id })
-      .then(() => syncDailyQuestionAlert(!!coupleQ?.today?.myAnswer))
-      .catch(() => {});
+    const timer = setTimeout(() => {
+      syncBloomAlerts({ prefs, specialDates, dueDate: due, nextPeriod, userId: user?.id })
+        .then(() => syncDailyQuestionAlert(!!coupleQ?.today?.myAnswer))
+        .catch(() => {});
+    }, 650);
+
+    return () => clearTimeout(timer);
   }, [enabled, settings, dates, pregnancy, period, coupleQ?.today?.myAnswer, user?.id]);
 }

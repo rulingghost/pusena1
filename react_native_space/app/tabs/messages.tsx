@@ -313,35 +313,6 @@ export default function MessagesScreen() {
 
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
-    // Check if the question asks specifically about personal conception probability or urgent symptoms
-    const lowerQ = trimmed.toLocaleLowerCase('tr-TR');
-    const preferLocalClinicalEngine =
-      lowerQ.includes('gebe kalma') ||
-      lowerQ.includes('hamile kalma') ||
-      lowerQ.includes('yüzde kaç') ||
-      lowerQ.includes('yuzde kac') ||
-      lowerQ.includes('kegel') ||
-      lowerQ.includes('pelvik');
-
-    if (preferLocalClinicalEngine) {
-      const local = buildHealthGuideReply(trimmed, buildLocalContext(recentHistory));
-      setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `guide-${Date.now()}`,
-            sender: 'assistant',
-            text: local.text,
-            options: local.options,
-            timestamp: 'Şimdi',
-          },
-        ]);
-        setIsSending(false);
-        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 120);
-      }, 220);
-      return;
-    }
-
     try {
       const payload = {
         question: trimmed,
@@ -352,7 +323,6 @@ export default function MessagesScreen() {
       const replyText = String(msg?.text ?? '').trim();
       const isWeakOrCanned =
         !replyText ||
-        replyText.length < 70 ||
         WEAK_BACKEND_SIGNATURES.some((sig) => replyText.includes(sig));
 
       if (isWeakOrCanned) {
@@ -413,10 +383,15 @@ export default function MessagesScreen() {
         <View style={styles.avatarRow}>
           <BrandLogo size={36} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.headerTitle, { color: colors.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.84}
+            >
               {insight?.title || 'Pusena rehberi'}
             </Text>
-            <Text style={[styles.headerSubtitle, { color: colors.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.headerSubtitle, { color: colors.textMuted }]} numberOfLines={2}>
               {liveCycleInsight ? `${liveCycleInsight.cycleDay}. gün · ${liveCycleInsight.phaseShortTitle}` : insight?.phaseName || 'Sağlık ve yaşam rehberi'}
             </Text>
           </View>

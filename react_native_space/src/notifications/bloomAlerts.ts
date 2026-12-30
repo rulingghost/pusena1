@@ -15,6 +15,7 @@ export interface MedItem {
   dosage: string;
   times: string[];
   takenOn?: Record<string, string>;
+  paused?: boolean;
 }
 
 export interface AlertTarget {
@@ -185,20 +186,25 @@ export async function loadMedications(userId?: string | null): Promise<MedItem[]
     const raw = await AsyncStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as any[];
-    return (parsed || []).map((m) => {
-      const times: string[] = Array.isArray(m.times)
-        ? m.times
-        : m.time
-          ? [String(m.time)]
-          : ['09:00'];
-      return {
-        id: String(m.id),
-        name: String(m.name || 'İlaç'),
-        dosage: String(m.dosage || ''),
-        times: times.filter(Boolean),
-        takenOn: m.takenOn && typeof m.takenOn === 'object' ? m.takenOn : {},
-      } as MedItem;
-    });
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m) => m && typeof m === 'object')
+      .map((m, idx) => {
+        const rawTimes: string[] = Array.isArray(m.times)
+          ? m.times.map(String)
+          : m.time
+            ? [String(m.time)]
+            : ['09:00'];
+        const cleanTimes = [...new Set(rawTimes.map((t) => t.trim()).filter((t) => parseTime(t) !== null))].sort();
+        return {
+          id: String(m.id || `med-${idx}-${Date.now()}`),
+          name: String(m.name || 'İlaç').trim() || 'İlaç',
+          dosage: String(m.dosage || '1 adet').trim() || '1 adet',
+          times: cleanTimes.length > 0 ? cleanTimes : ['09:00'],
+          takenOn: m.takenOn && typeof m.takenOn === 'object' && !Array.isArray(m.takenOn) ? m.takenOn : {},
+          paused: Boolean(m.paused),
+        } as MedItem;
+      });
   } catch {
     return [];
   }
@@ -206,7 +212,11 @@ export async function loadMedications(userId?: string | null): Promise<MedItem[]
 
 export async function saveMedications(items: MedItem[], userId?: string | null) {
   const key = userId ? `wellness_${userId}_medications` : MEDS_KEY;
-  await AsyncStorage.setItem(key, JSON.stringify(items));
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    /* ignore storage write error */
+  }
 }
 
 export async function syncBloomAlerts(params: {
@@ -216,71 +226,76 @@ export async function syncBloomAlerts(params: {
   nextPeriod?: Date | null;
   userId?: string | null;
 }) {
-  const ok = await ensureNotificationPermission();
-  if (!ok) return { scheduled: 0, permission: false };
-  await ensureAndroidChannel();
-  await cancelBloomScheduled();
+  try {
+    const ok = await ensureNotificationPermission();
+    if (!ok) return { scheduled: 0, permission: false };
+    await ensureAndroidChannel().catch(() => {});
+    await cancelBloomScheduled().catch(() => {});
 
-  const offsets = (params.prefs.reminderOffsets || [30, 7, 3, 1]).filter((n) =>
-    ALARM_OFFSETS.includes(n as AlarmOffset),
-  );
+    const offsets = (params.prefs.reminderOffsets || [30, 7, 3, 1]).filter((n) =>
+      ALARM_OFFSETS.includes(n as AlarmOffset),
+    );
 
-  if (params.prefs.medicationReminder) {
-    const meds = await loadMedications(params.userId);
-    for (const med of meds) {
-      for (const t of med.times) {
-        const parsed = parseTime(t);
-        if (!parsed) continue;
-        await scheduleDaily(
-          `bloom-med-${med.id}-${parsed.hour}-${parsed.minute}`,
-          `${med.name} saati`,
-          `${med.dosage || 'Doz'} — hatırlatma alarmı (${t})`,
-          parsed.hour,
-          parsed.minute,
-        );
+    if (params.prefs.medicationReminder) {
+      const meds = await loadMedications(params.userId);
+      for (const med of meds) {
+        if (med.paused) continue;
+        for (const t of med.times) {
+          const parsed = parseTime(t);
+          if (!parsed) continue;
+          await scheduleDaily(
+            `bloom-med-${med.id}-${parsed.hour}-${parsed.minute}`,
+            `${med.name} saati`,
+            `${med.dosage || 'Doz'} — hatırlatma alarmı (${t})`,
+            parsed.hour,
+            parsed.minute,
+          ).catch(() => {});
+        }
       }
     }
-  }
 
-  if (params.prefs.countdownReminder && params.dueDate) {
-    for (const offset of offsets) {
-      await scheduleAt(
-        `bloom-due-${offset}`,
-        `Tahmini doğuma ${offset} gün`,
-        'Kalan gün hatırlatması. Bu bir tıbbi uyarı değildir.',
-        atMidnightBefore(params.dueDate, offset),
-      );
-    }
-  }
-
-  // Regl uyarısı "geri sayım" tercihine bağlı değil; kendi anahtarı ile çalışır.
-  if (params.prefs.periodReminder && params.nextPeriod) {
-    for (const offset of PERIOD_OFFSETS) {
-      const copy = periodCopy(offset);
-      await scheduleAt(
-        `bloom-period-${offset}`,
-        copy.title,
-        copy.body,
-        atMidnightBefore(params.nextPeriod, offset, 10),
-      );
-    }
-  }
-
-  if (params.prefs.specialDateReminder && params.specialDates) {
-    for (const ev of params.specialDates) {
+    if (params.prefs.countdownReminder && params.dueDate) {
       for (const offset of offsets) {
         await scheduleAt(
-          `bloom-date-${ev.id}-${offset}`,
-          `${ev.title} — ${offset} gün kaldı`,
-          'Özel gün alarmı. Telefon saati uygulamasına yazılmaz; Pusena bildirimi olarak çalar.',
-          atMidnightBefore(ev.date, offset),
-        );
+          `bloom-due-${offset}`,
+          `Tahmini doğuma ${offset} gün`,
+          'Kalan gün hatırlatması. Bu bir tıbbi uyarı değildir.',
+          atMidnightBefore(params.dueDate, offset),
+        ).catch(() => {});
       }
     }
-  }
 
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  return { scheduled: scheduled.filter((n) => String(n.identifier).startsWith('bloom-')).length, permission: true };
+    // Regl uyarısı "geri sayım" tercihine bağlı değil; kendi anahtarı ile çalışır.
+    if (params.prefs.periodReminder && params.nextPeriod) {
+      for (const offset of PERIOD_OFFSETS) {
+        const copy = periodCopy(offset);
+        await scheduleAt(
+          `bloom-period-${offset}`,
+          copy.title,
+          copy.body,
+          atMidnightBefore(params.nextPeriod, offset, 10),
+        ).catch(() => {});
+      }
+    }
+
+    if (params.prefs.specialDateReminder && params.specialDates) {
+      for (const ev of params.specialDates) {
+        for (const offset of offsets) {
+          await scheduleAt(
+            `bloom-date-${ev.id}-${offset}`,
+            `${ev.title} — ${offset} gün kaldı`,
+            'Özel gün alarmı. Telefon saati uygulamasına yazılmaz; Pusena bildirimi olarak çalar.',
+            atMidnightBefore(ev.date, offset),
+          ).catch(() => {});
+        }
+      }
+    }
+
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+    return { scheduled: scheduled.filter((n) => String(n.identifier).startsWith('bloom-')).length, permission: true };
+  } catch {
+    return { scheduled: 0, permission: false };
+  }
 }
 
 /**
@@ -291,35 +306,44 @@ export async function syncMedicationAlertsOnly(
   meds: MedItem[],
   enabled = true,
 ): Promise<{ scheduled: number; permission: boolean }> {
-  const ok = await ensureNotificationPermission();
-  if (!ok) return { scheduled: 0, permission: false };
-  await ensureAndroidChannel();
+  try {
+    const ok = await ensureNotificationPermission();
+    if (!ok) return { scheduled: 0, permission: false };
+    await ensureAndroidChannel().catch(() => {});
 
-  const existing = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(
-    existing
-      .filter((n) => String(n.identifier || '').startsWith('bloom-med-'))
-      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
-  );
+    const existing = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+    await Promise.all(
+      existing
+        .filter((n) => String(n.identifier || '').startsWith('bloom-med-'))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+    );
 
-  let count = 0;
-  if (enabled) {
-    for (const med of meds) {
-      for (const t of med.times) {
-        const parsed = parseTime(t);
-        if (!parsed) continue;
-        await scheduleDaily(
-          `bloom-med-${med.id}-${parsed.hour}-${parsed.minute}`,
-          `${med.name} saati`,
-          `${med.dosage || 'Doz'} — günlük hatırlatma (${t})`,
-          parsed.hour,
-          parsed.minute,
-        );
-        count += 1;
+    let count = 0;
+    if (enabled) {
+      for (const med of meds) {
+        if (med.paused) continue;
+        for (const t of med.times) {
+          const parsed = parseTime(t);
+          if (!parsed) continue;
+          try {
+            await scheduleDaily(
+              `bloom-med-${med.id}-${parsed.hour}-${parsed.minute}`,
+              `${med.name} saati`,
+              `${med.dosage || 'Doz'} — günlük hatırlatma (${t})`,
+              parsed.hour,
+              parsed.minute,
+            );
+            count += 1;
+          } catch {
+            /* skip individual OS scheduling failure */
+          }
+        }
       }
     }
+    return { scheduled: count, permission: true };
+  } catch {
+    return { scheduled: 0, permission: false };
   }
-  return { scheduled: count, permission: true };
 }
 
 function todayKey() {

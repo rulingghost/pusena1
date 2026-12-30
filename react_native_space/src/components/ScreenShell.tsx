@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { getEmbossedSlab, getRaisedMedallion } from '@/src/theme/embossed';
 import { FloatingArt, RevealView, triggerHaptic } from '@/src/components/MotionKit';
 
 /**
@@ -59,7 +60,7 @@ export function EditorialScreen({
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const handleBack = () => {
     triggerHaptic('selection');
@@ -117,10 +118,10 @@ export function EditorialScreen({
             onPress={handleBack}
             style={({ pressed }) => [
               styles.backBtn,
+              getRaisedMedallion(colors, isDark, 42),
               {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                opacity: pressed ? 0.72 : 1,
+                opacity: pressed ? 0.8 : 1,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
               },
             ]}
             hitSlop={8}
@@ -132,21 +133,31 @@ export function EditorialScreen({
 
         <View style={styles.titleBlock}>
           {kicker ? (
-            <Text style={[styles.kicker, { color: colors.primary }]} numberOfLines={1}>
+            <Text
+              style={[styles.kicker, { color: colors.primary }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {kicker}
             </Text>
           ) : null}
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.84}
+          >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={3}>
               {subtitle}
             </Text>
           ) : null}
         </View>
 
-        {rightAction ? <View style={styles.rightSlot}>{rightAction}</View> : !hideBack ? <View style={{ width: 40 }} /> : null}
+        {rightAction ? <View style={styles.rightSlot}>{rightAction}</View> : null}
       </RevealView>
 
       {wrapped}
@@ -246,11 +257,12 @@ export function EditorialHeroCard({
         end={{ x: 1, y: 1 }}
         style={[
           styles.heroGradientCard,
-          { borderColor: isDark ? accent + '3D' : accent + '30' },
+          getEmbossedSlab(colors, isDark, 26),
+          { borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF' },
         ]}
       >
-        <View style={[styles.heroIconMedallion, { backgroundColor: accent + '22' }]}>
-          <Ionicons name={icon} size={24} color={accent} />
+        <View style={getRaisedMedallion(colors, isDark, 48, accent + '20')}>
+          <Ionicons name={icon} size={22} color={accent} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           {kicker ? (
@@ -358,6 +370,8 @@ export function EditorialPillTabs<T extends string>({
                 },
               ]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
             >
               {item.label}
             </Text>

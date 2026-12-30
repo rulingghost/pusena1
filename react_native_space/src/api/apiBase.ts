@@ -61,17 +61,21 @@ export function getDefaultApiBase(): string {
   return BUILT_IN_BASE;
 }
 
-/** Uygulama açılışında bir kez çağrılır. */
-export async function loadApiBase(): Promise<string> {
-  const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+/** BootCache preloader tarafından okunan kayıtlı sunucu adresini senkron uygular. */
+export function applyLoadedApiBase(saved?: string | null): string {
   const normalized = saved ? normalizeApiBase(saved) : '';
   // Ev ağı adresi başka şehirde çalışmaz; yok say.
   overrideBase = normalized && !isPrivateHost(normalized) ? normalized : '';
   const base = getApiBase();
-  // Render'ın uykudaki örneğini erkenden uyandırır; açılışı bekletmemesi için
-  // beklenmeden arka planda çalıştırılır ve Render'ın soğuk açılışı (30-40sn) bitene kadar bağlantıyı açık tutar.
-  pingApiBase(base, 35000).catch(() => {});
+  // Serverless örneğini açılışı bloklamadan arka planda ısıtır.
+  pingApiBase(base, 8000).catch(() => {});
   return base;
+}
+
+/** Uygulama açılışında bir kez çağrılır. */
+export async function loadApiBase(): Promise<string> {
+  const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+  return applyLoadedApiBase(saved);
 }
 
 export async function setApiBase(raw: string): Promise<string> {
@@ -85,14 +89,14 @@ export async function setApiBase(raw: string): Promise<string> {
 }
 
 /** Adres gerçekten cevap veriyor mu? */
-export async function pingApiBase(base: string, timeoutMs = 10000): Promise<boolean> {
+export async function pingApiBase(base: string, timeoutMs = 8000): Promise<boolean> {
   const target = normalizeApiBase(base);
   if (!target) return false;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${target}/health`, { method: 'GET', signal: controller.signal });
+    const res = await fetch(`${target}/api/health`, { method: 'GET', signal: controller.signal });
     return res.ok;
   } catch {
     return false;

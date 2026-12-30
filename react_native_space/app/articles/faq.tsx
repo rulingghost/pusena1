@@ -38,6 +38,16 @@ interface MythItem {
   explanation: string;
 }
 
+const FAKE_DOCTOR_RE =
+  /\b(Dr\.|Doç\.|Prof\.|Uzm\.|Op\.|Psk\.|Dyt\.)|Tıp [Kk]urulu|Uzman incelemeli|Buket Tunç|Zeynep Kaya|Melis Erdem|Selin Demir|Derya Güneş|Selin Yıldız|Selin Yılmaz|Nazlı Ateş|Ceyda Aksoy|Emre Aydın|Deniz Arı/i;
+
+function cleanDoctorLabel(raw?: string): string {
+  if (!raw || FAKE_DOCTOR_RE.test(raw)) {
+    return 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)';
+  }
+  return raw;
+}
+
 export default function FaqScreen() {
   const { colors } = useTheme();
   const [mainTab, setMainTab] = useState<'faq' | 'myths'>('faq');
@@ -83,12 +93,12 @@ export default function FaqScreen() {
     <EditorialScreen
       kicker="Sağlık kütüphanesi"
       title="Sık sorulanlar ve gerçekler"
-      subtitle="Hekim onaylı yanıtlar ve doğru bilinen yanlışlar"
+      subtitle="Bilimsel kaynaklara dayalı sade yanıtlar ve doğru bilinen yanlışlar"
     >
       <IllustratedBanner
         image={AppImages.artFaqWisdom}
         height={148}
-        kicker="Uzman notları"
+        kicker="Sağlık rehberi"
         title="Merak ettiklerinize sade yanıtlar"
         subtitle="Günlük döngü, gebelik ve beslenme üzerine derlenmiş bilgiler"
       />
@@ -238,7 +248,7 @@ export default function FaqScreen() {
                               color={colors.floTeal}
                             />
                             <Text style={[styles.doctorText, { color: colors.floTeal }]}>
-                              {faq.doctor}
+                              {cleanDoctorLabel(faq.doctor)}
                             </Text>
                           </View>
                         </View>

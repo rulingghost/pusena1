@@ -275,8 +275,29 @@
         </div>
 
         <button type="submit" id="submitBtn" class="btn-submit">Hesabımı ve Tüm Verilerimi Kalıcı Olarak Sil</button>
-        <div id="statusMsg" class="status-msg"></div>
       </form>
+
+      <div id="googleDivider" style="display:flex;align-items:center;gap:12px;margin:20px 0;">
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+        <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;">veya Google hesabınla</span>
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+      </div>
+
+      <div id="googleDeleteArea">
+        <button type="button" id="googleVerifyBtn" style="width:100%;background:#FFFFFF;color:#1F2937;border:1.5px solid var(--border);padding:13px 18px;font-size:14.5px;font-weight:700;border-radius:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
+          Google ile Doğrula ve Hesabı Sil
+        </button>
+      </div>
+
+      <div id="googleConfirmBox" style="display:none;background:var(--danger-light);border:1px solid #FCA5A5;border-radius:14px;padding:16px;margin-top:16px;">
+        <p style="font-size:13.5px;color:#991B1B;margin-bottom:12px;">
+          <strong>Google doğrulaması başarılı:</strong> <span id="verifiedEmailText"></span> hesabını ve tüm verilerini veritabanından kalıcı olarak silmek istiyor musun?
+        </p>
+        <button type="button" id="confirmGoogleDeleteBtn" class="btn-submit">Onaylıyorum, Bu Hesabı Kalıcı Olarak Sil</button>
+      </div>
+
+      <div id="statusMsg" class="status-msg"></div>
     </div>
 
     <div class="footer-links">
@@ -289,6 +310,90 @@
     const form = document.getElementById('deleteForm');
     const submitBtn = document.getElementById('submitBtn');
     const statusMsg = document.getElementById('statusMsg');
+    const googleDivider = document.getElementById('googleDivider');
+    const googleDeleteArea = document.getElementById('googleDeleteArea');
+    const googleVerifyBtn = document.getElementById('googleVerifyBtn');
+    const googleConfirmBox = document.getElementById('googleConfirmBox');
+    const verifiedEmailText = document.getElementById('verifiedEmailText');
+    const confirmGoogleDeleteBtn = document.getElementById('confirmGoogleDeleteBtn');
+
+    function formatError(data, fallback) {
+      if (!data) return fallback;
+      if (Array.isArray(data.message)) return data.message.join(' ');
+      if (typeof data.message === 'string' && data.message.trim()) return data.message;
+      return fallback;
+    }
+
+    function showStatus(msg, type) {
+      statusMsg.className = 'status-msg ' + type;
+      statusMsg.style.display = 'block';
+      statusMsg.innerText = msg;
+    }
+
+    function hideStatus() {
+      statusMsg.className = 'status-msg';
+      statusMsg.style.display = 'none';
+    }
+
+    function hideAllControls() {
+      form.style.display = 'none';
+      googleDivider.style.display = 'none';
+      googleDeleteArea.style.display = 'none';
+      googleConfirmBox.style.display = 'none';
+    }
+
+    // Handle redirect back from Google OAuth verification
+    const params = new URLSearchParams(window.location.search);
+    const deleteToken = params.get('delete_token');
+    const verifiedEmail = params.get('email');
+    const oauthError = params.get('error');
+
+    if (oauthError) {
+      showStatus(oauthError, 'error');
+    } else if (deleteToken) {
+      verifiedEmailText.innerText = verifiedEmail || 'Doğrulanan Pusena hesabı';
+      googleConfirmBox.style.display = 'block';
+      googleDeleteArea.style.display = 'none';
+    }
+
+    googleVerifyBtn.addEventListener('click', () => {
+      const redirectUri = window.location.origin + '/delete-account';
+      window.location.href = '/api/auth/google?mode=web_delete&redirect_uri=' + encodeURIComponent(redirectUri);
+    });
+
+    confirmGoogleDeleteBtn.addEventListener('click', async () => {
+      if (!deleteToken) return;
+      if (!confirm('Pusena hesabınız ve tüm verileriniz veritabanından kalıcı olarak silinecek. Emin misiniz?')) {
+        return;
+      }
+      confirmGoogleDeleteBtn.disabled = true;
+      confirmGoogleDeleteBtn.innerText = 'Hesap siliniyor...';
+      hideStatus();
+
+      try {
+        const reason = document.getElementById('reason').value;
+        const note = document.getElementById('note').value.trim();
+        const res = await fetch('/api/auth/web-delete-account-google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deleteToken, reason, note: note || undefined })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          hideAllControls();
+          window.history.replaceState({}, document.title, '/delete-account');
+          showStatus('✅ Hesabınız ve tüm ilişkili verileriniz veritabanından kalıcı olarak silindi.', 'success');
+        } else {
+          showStatus(formatError(data, 'Hesap silinemedi. Lütfen tekrar doğrulayın.'), 'error');
+          confirmGoogleDeleteBtn.disabled = false;
+          confirmGoogleDeleteBtn.innerText = 'Onaylıyorum, Bu Hesabı Kalıcı Olarak Sil';
+        }
+      } catch (err) {
+        showStatus('Sunucuya bağlanılamadı. Lütfen internet bağlantınızı kontrol edin.', 'error');
+        confirmGoogleDeleteBtn.disabled = false;
+        confirmGoogleDeleteBtn.innerText = 'Onaylıyorum, Bu Hesabı Kalıcı Olarak Sil';
+      }
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -302,7 +407,7 @@
         return;
       }
 
-      if (!confirm('Pusena hesabınız ve tüm sağlık verileriniz kalıcı olarak silinecek. Emin misiniz?')) {
+      if (!confirm('Pusena hesabınız ve tüm sağlık verileriniz veritabanından kalıcı olarak silinecek. Emin misiniz?')) {
         return;
       }
 
@@ -320,10 +425,10 @@
         const data = await res.json().catch(() => ({}));
 
         if (res.ok) {
-          form.style.display = 'none';
-          showStatus('✅ Hesabınız ve tüm ilişkili verileriniz başarıyla kalıcı olarak silindi. Pusena ailesine katıldığınız için teşekkür ederiz.', 'success');
+          hideAllControls();
+          showStatus('✅ Hesabınız ve tüm ilişkili verileriniz veritabanından kalıcı olarak silindi. Pusena ailesine katıldığınız için teşekkür ederiz.', 'success');
         } else {
-          showStatus(data.message || 'Hesap silinemedi. Lütfen bilgilerinizi kontrol edin.', 'error');
+          showStatus(formatError(data, 'Hesap silinemedi. Lütfen bilgilerinizi kontrol edin.'), 'error');
           submitBtn.disabled = false;
           submitBtn.innerText = 'Hesabımı ve Tüm Verilerimi Kalıcı Olarak Sil';
         }
@@ -333,16 +438,6 @@
         submitBtn.innerText = 'Hesabımı ve Tüm Verilerimi Kalıcı Olarak Sil';
       }
     });
-
-    function showStatus(msg, type) {
-      statusMsg.className = 'status-msg ' + type;
-      statusMsg.innerText = msg;
-    }
-
-    function hideStatus() {
-      statusMsg.className = 'status-msg';
-      statusMsg.style.display = 'none';
-    }
   </script>
 </body>
 </html>

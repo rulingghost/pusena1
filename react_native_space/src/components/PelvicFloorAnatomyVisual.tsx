@@ -1,19 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  G,
-  Line,
-  LinearGradient as SvgGradient,
-  Path,
-  Stop,
-  Text as SvgText,
-} from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/src/theme/useTheme';
 import { Fonts } from '@/src/theme/typography';
+import { AppImages } from '@/src/theme/images';
+import {
+  CLAY_PORCELAIN_BG,
+  getEmbossedPillButton,
+  getEmbossedSlab,
+  getRaisedMedallion,
+  getRecessedWell,
+} from '@/src/theme/embossed';
+import { SeamlessClayVisual } from '@/src/components/SeamlessClayVisual';
 import { triggerHaptic } from '@/src/components/MotionKit';
 
 interface PelvicFloorAnatomyVisualProps {
@@ -25,9 +23,10 @@ interface PelvicFloorAnatomyVisualProps {
 }
 
 /**
- * Respectful, crystal-clear sagittal medical illustration of the pelvic floor hammock
- * showing exactly WHICH muscle group lifts during a Kegel contraction (and where it sits
- * relative to the pubic bone, coccyx, bladder, uterus, and rectum).
+ * Tactile 3D matte-clay anatomical cutaway of the pelvic floor hammock sling.
+ * Smoothly cross-fades between two sculpted 3D clay states (relaxed <-> lifted)
+ * blended seamlessly onto a porcelain card surface with live upward lift motion,
+ * glowing halo, and embossed anatomical callout badges.
  */
 export function PelvicFloorAnatomyVisual({
   phase,
@@ -38,310 +37,253 @@ export function PelvicFloorAnatomyVisual({
   const { colors, isDark } = useTheme();
   const liftAnim = useRef(new Animated.Value(0)).current;
   const glowAnim = useRef(new Animated.Value(0)).current;
+  const arrowLoop = useRef(new Animated.Value(0)).current;
 
   const isLifted = phase === 'squeeze';
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(liftAnim, {
+      Animated.spring(liftAnim, {
         toValue: isLifted ? 1 : 0,
-        duration: isLifted ? 700 : 850,
-        easing: Easing.inOut(Easing.cubic),
+        tension: 48,
+        friction: 9,
         useNativeDriver: true,
       }),
       Animated.timing(glowAnim, {
         toValue: isLifted ? 1 : 0,
-        duration: 500,
+        duration: 520,
         easing: Easing.inOut(Easing.sin),
         useNativeDriver: true,
       }),
     ]).start();
   }, [glowAnim, isLifted, liftAnim]);
 
-  const hammockTranslateY = liftAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -13],
-  });
-  const hammockScaleY = liftAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.72],
-  });
-  const arrowOpacity = glowAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.18, 0.96],
-  });
-  const arrowTranslateY = liftAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [6, -6],
-  });
-
-  const boneColor = isDark ? '#D7CFC9' : '#DFD5CC';
-  const boneStroke = isDark ? '#9E938C' : '#B9ABA0';
-  const organBladder = isDark ? 'rgba(116, 179, 206, 0.34)' : 'rgba(92, 162, 196, 0.25)';
-  const organUterus = isDark ? 'rgba(218, 128, 152, 0.36)' : 'rgba(205, 108, 134, 0.24)';
-  const organBowel = isDark ? 'rgba(167, 151, 136, 0.32)' : 'rgba(155, 136, 120, 0.22)';
-  const labelColor = isDark ? '#E8E0DA' : '#4C3D42';
-  const lineColor = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(90,70,78,0.34)';
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(arrowLoop, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(arrowLoop, {
+          toValue: 0,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [arrowLoop]);
 
   const muscleColor = isLifted ? colors.primary : colors.floTeal;
+  const badgeFloatY = arrowLoop.interpolate({
+    inputRange: [0, 1],
+    outputRange: isLifted ? [2, -5] : [-2, 3],
+  });
+  const haloScale = glowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.92, 1.08],
+  });
+  const haloOpacity = glowAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.12, 0.38],
+  });
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.cardElevated, borderColor: colors.border },
-      ]}
-    >
+    <View style={[styles.container, getEmbossedSlab(colors, isDark, 28)]}>
+      {/* Header Row */}
       <View style={styles.headerRow}>
+        <View
+          style={getRaisedMedallion(
+            colors,
+            isDark,
+            40,
+            isLifted ? colors.primary : colors.floTeal,
+          )}
+        >
+          <Ionicons
+            name={isLifted ? 'arrow-up' : 'body-outline'}
+            size={18}
+            color="#FFFFFF"
+          />
+        </View>
+
         <View style={{ flex: 1 }}>
           <Text style={[styles.kicker, { color: muscleColor }]}>
-            ANATOMİK KAS HARİTASI (YAN KESİT)
+            3D ANATOMİK KAS MODELİ (YAN KESİT)
           </Text>
           <Text style={[styles.title, { color: colors.text }]}>
             {isLifted
-              ? 'Pelvik taban yukarı ve içeri toplanıyor'
+              ? 'Hamak kası yukarı ve içeri toplanıyor'
               : phase === 'relax'
-                ? 'Pelvik taban aşağı doğru tamamen gevşiyor'
-                : 'Çalışan kas: Pelvik taban hamak kası'}
+                ? 'Kas tamamen aşağı doğru gevşiyor'
+                : 'Pelvik taban hamak kasını keşfet'}
           </Text>
         </View>
-        {!isActive && onTogglePreview && (
-          <Pressable
-            onPress={() => {
-              triggerHaptic('selection');
-              onTogglePreview();
-            }}
-            style={[
-              styles.previewBtn,
-              {
-                backgroundColor: previewActive ? colors.primary : colors.accentLight,
-                borderColor: previewActive ? colors.primaryDark : colors.border,
-              },
-            ]}
-          >
-            <Ionicons
-              name={previewActive ? 'stop-outline' : 'play-outline'}
-              size={14}
-              color={previewActive ? '#FFFFFF' : colors.primary}
-            />
-            <Text
-              style={[
-                styles.previewBtnText,
-                { color: previewActive ? '#FFFFFF' : colors.primary },
-              ]}
-            >
-              {previewActive ? 'Durdur' : 'Önizle'}
-            </Text>
-          </Pressable>
-        )}
       </View>
 
-      {/* Interactive Anatomical Stage */}
+      {/* Seamless 3D Clay Stage */}
       <View
         style={[
-          styles.stage,
-          { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(247,241,238,0.85)' },
+          styles.stageFrame,
+          getRecessedWell(colors, isDark, isLifted, 24),
         ]}
       >
-        <Svg width="100%" height={206} viewBox="0 0 340 206">
-          <Defs>
-            <SvgGradient id="pelvicBg" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={muscleColor} stopOpacity="0.06" />
-              <Stop offset="100%" stopColor={muscleColor} stopOpacity="0.16" />
-            </SvgGradient>
-          </Defs>
+        {/* Warm breathing aura beneath the lifted sling */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.auraGlow,
+            {
+              backgroundColor: isLifted ? colors.primary : colors.floTeal,
+              opacity: haloOpacity,
+              transform: [{ scale: haloScale }],
+            },
+          ]}
+        />
 
-          {/* Soft pelvic cavity silhouette */}
-          <Path
-            d="M 62 46 Q 170 28 278 46 L 266 156 Q 170 184 74 156 Z"
-            fill="url(#pelvicBg)"
+        {/* Dual-frame cross-fading 3D clay sculpture */}
+        <SeamlessClayVisual
+          source={AppImages.clayPelvicRelaxed}
+          activeSource={AppImages.clayPelvicLifted}
+          isActiveState={isLifted}
+          width={296}
+          height={232}
+          surfaceColor="transparent"
+          borderRadius={22}
+          motion="lift"
+          animate={isActive || previewActive}
+          duration={2400}
+          showContactShadow
+          isDark={isDark}
+          innerScale={1.16}
+        />
+
+        {/* Floating Embossed Anatomical Badges */}
+        <View
+          style={[
+            styles.calloutBadge,
+            styles.badgeFront,
+            {
+              backgroundColor: isDark ? colors.cardElevated : 'rgba(255,255,255,0.92)',
+              borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View style={[styles.dot, { backgroundColor: '#5897B8' }]} />
+          <Text style={[styles.badgeText, { color: colors.text }]}>Mesane & Kasık</Text>
+        </View>
+
+        <View
+          style={[
+            styles.calloutBadge,
+            styles.badgeCenter,
+            {
+              backgroundColor: isDark ? colors.cardElevated : 'rgba(255,255,255,0.92)',
+              borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View style={[styles.dot, { backgroundColor: '#C86D86' }]} />
+          <Text style={[styles.badgeText, { color: colors.text }]}>Rahim</Text>
+        </View>
+
+        <View
+          style={[
+            styles.calloutBadge,
+            styles.badgeBack,
+            {
+              backgroundColor: isDark ? colors.cardElevated : 'rgba(255,255,255,0.92)',
+              borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View style={[styles.dot, { backgroundColor: '#9B8675' }]} />
+          <Text style={[styles.badgeText, { color: colors.text }]}>Bağırsak & Kuyruk</Text>
+        </View>
+
+        {/* Live Muscle Direction Indicator Pill */}
+        <Animated.View
+          style={[
+            styles.directionPill,
+            {
+              backgroundColor: isLifted ? colors.primary : colors.floTeal,
+              transform: [{ translateY: badgeFloatY }],
+            },
+          ]}
+        >
+          <Ionicons
+            name={isLifted ? 'chevron-up-circle' : 'chevron-down-circle'}
+            size={15}
+            color="#FFFFFF"
           />
-
-          {/* Bladder (Mesane - Front) */}
-          <Ellipse
-            cx="116"
-            cy="108"
-            rx="24"
-            ry="20"
-            fill={organBladder}
-            stroke={isDark ? '#89C5DF' : '#5897B8'}
-            strokeWidth={1.5}
-          />
-          <Line x1="102" y1="90" x2="72" y2="50" stroke={lineColor} strokeWidth={1} strokeDasharray="3 3" />
-          <SvgText x="26" y="46" fontSize="10.5" fontWeight="600" fill={labelColor}>
-            Mesane
-          </SvgText>
-
-          {/* Uterus (Rahim - Center) */}
-          <Path
-            d="M 164 68 C 146 68 142 94 154 114 C 158 122 162 128 164 134 C 166 128 170 122 174 114 C 186 94 182 68 164 68 Z"
-            fill={organUterus}
-            stroke={isDark ? '#E89EB2' : '#C86D86'}
-            strokeWidth={1.6}
-          />
-          <Line x1="164" y1="68" x2="164" y2="34" stroke={lineColor} strokeWidth={1} strokeDasharray="3 3" />
-          <SvgText x="148" y="26" fontSize="10.5" fontWeight="600" fill={labelColor}>
-            Rahim
-          </SvgText>
-
-          {/* Rectum (Bağırsak - Rear) */}
-          <Path
-            d="M 206 72 Q 222 104 212 146"
-            stroke={isDark ? '#C3B1A1' : '#9B8675'}
-            strokeWidth={18}
-            strokeLinecap="round"
-            fill="none"
-            opacity={0.45}
-          />
-          <Path
-            d="M 206 72 Q 222 104 212 146"
-            stroke={organBowel}
-            strokeWidth={14}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Line x1="216" y1="86" x2="254" y2="52" stroke={lineColor} strokeWidth={1} strokeDasharray="3 3" />
-          <SvgText x="256" y="48" fontSize="10.5" fontWeight="600" fill={labelColor}>
-            Bağırsak
-          </SvgText>
-
-          {/* Pubic Bone (Kasık kemiği - Front anchor) */}
-          <G>
-            <Path
-              d="M 62 128 Q 74 124 80 140 Q 74 156 60 150 Q 52 142 62 128 Z"
-              fill={boneColor}
-              stroke={boneStroke}
-              strokeWidth={1.6}
-            />
-            <SvgText x="14" y="168" fontSize="9.5" fontWeight="600" fill={labelColor}>
-              Kasık kemiği
-            </SvgText>
-            <Line x1="48" y1="158" x2="64" y2="146" stroke={lineColor} strokeWidth={1} />
-          </G>
-
-          {/* Coccyx / Tailbone (Kuyruk sokumu - Back anchor) */}
-          <G>
-            <Path
-              d="M 264 126 Q 278 134 270 150 Q 258 154 254 142 Q 254 130 264 126 Z"
-              fill={boneColor}
-              stroke={boneStroke}
-              strokeWidth={1.6}
-            />
-            <SvgText x="242" y="168" fontSize="9.5" fontWeight="600" fill={labelColor}>
-              Kuyruk sokumu
-            </SvgText>
-            <Line x1="274" y1="158" x2="266" y2="148" stroke={lineColor} strokeWidth={1} />
-          </G>
-
-          {/* Bottom Muscle Label */}
-          <SvgText
-            x="170"
-            y="196"
-            fontSize="11"
-            fontWeight="700"
-            textAnchor="middle"
-            fill={muscleColor}
-          >
+          <Text style={styles.directionText}>
             {isLifted
-              ? '▲ Pelvik taban kası: Sıkılı ve yukarıda'
-              : '▼ Pelvik taban kası (hamak): Gevşek ve rahat'}
-          </SvgText>
-        </Svg>
-
-        {/* Animated Living Pelvic Floor Hammock Sling overlay */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.hammockOverlay,
-            {
-              transform: [{ translateY: hammockTranslateY }, { scaleY: hammockScaleY }],
-            },
-          ]}
-        >
-          <Svg width="100%" height={206} viewBox="0 0 340 206">
-            {/* Soft muscle glow */}
-            <Path
-              d="M 74 146 Q 170 184 260 146"
-              stroke={muscleColor}
-              strokeWidth={isLifted ? 16 : 12}
-              strokeOpacity={isLifted ? 0.34 : 0.20}
-              strokeLinecap="round"
-              fill="none"
-            />
-            {/* Main active hammock sling band */}
-            <Path
-              d="M 74 146 Q 170 184 260 146"
-              stroke={muscleColor}
-              strokeWidth={7.5}
-              strokeLinecap="round"
-              fill="none"
-            />
-            {/* Muscle fiber texture dashes */}
-            <Path
-              d="M 88 151 Q 170 181 246 151"
-              stroke="#FFFFFF"
-              strokeWidth={1.6}
-              strokeDasharray="6 6"
-              strokeOpacity={0.75}
-              strokeLinecap="round"
-              fill="none"
-            />
-            <Circle cx="76" cy="146" r="4" fill={muscleColor} />
-            <Circle cx="258" cy="146" r="4" fill={muscleColor} />
-          </Svg>
-        </Animated.View>
-
-        {/* Animated upward lift force arrows */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.hammockOverlay,
-            {
-              opacity: arrowOpacity,
-              transform: [{ translateY: arrowTranslateY }],
-            },
-          ]}
-        >
-          <Svg width="100%" height={206} viewBox="0 0 340 206">
-            {[128, 170, 212].map((x) => (
-              <G key={x}>
-                <Line
-                  x1={x}
-                  y1={164}
-                  x2={x}
-                  y2={140}
-                  stroke={muscleColor}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                />
-                <Path
-                  d={`M ${x - 5} 146 L ${x} 139 L ${x + 5} 146`}
-                  stroke={muscleColor}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                />
-              </G>
-            ))}
-          </Svg>
+              ? 'Pelvik taban kası: Sıkılı · Yukarıda'
+              : 'Pelvik taban kası: Gevşek · Rahat'}
+          </Text>
         </Animated.View>
       </View>
 
-      {/* Clear visual legend: WHICH muscles to squeeze vs keep relaxed */}
+      {/* Interactive Live Preview 3D Pill Button */}
+      {!isActive && onTogglePreview && (
+        <Pressable
+          onPress={() => {
+            triggerHaptic('selection');
+            onTogglePreview();
+          }}
+          style={({ pressed }) => [
+            styles.previewPill,
+            getEmbossedPillButton(
+              previewActive ? colors.primary : colors.cardElevated,
+              previewActive ? colors.primaryDark : colors.border,
+              isDark,
+            ),
+            pressed && { transform: [{ translateY: 2 }, { scale: 0.985 }] },
+          ]}
+        >
+          <Ionicons
+            name={previewActive ? 'stop-circle-outline' : 'play-circle-outline'}
+            size={18}
+            color={previewActive ? '#FFFFFF' : colors.primary}
+          />
+          <Text
+            style={[
+              styles.previewText,
+              { color: previewActive ? '#FFFFFF' : colors.text },
+            ]}
+          >
+            {previewActive ? 'Canlı hareketi durdur' : 'Sıkma / gevşetme hareketini canlı izle'}
+          </Text>
+        </Pressable>
+      )}
+
+      {/* Embossed Guidance Wells: What to squeeze vs relax */}
       <View style={styles.checkRow}>
-        <View style={[styles.checkPill, { backgroundColor: colors.floTealLight }]}>
-          <Ionicons name="checkmark-circle" size={16} color={colors.floTeal} />
+        <View style={[styles.checkWell, getRecessedWell(colors, isDark, false, 18)]}>
+          <View style={getRaisedMedallion(colors, isDark, 28, colors.floTeal)}>
+            <Ionicons name="checkmark" size={15} color="#FFFFFF" />
+          </View>
           <Text style={[styles.checkText, { color: colors.text }]}>
-            <Text style={{ fontFamily: Fonts.sansBold }}>Çalışan: </Text>
-            Kasık kemiği ile kuyruk sokumu arası iç hamak kası
+            <Text style={{ fontFamily: Fonts.sansBold }}>Çalışan kas: </Text>
+            Kasık kemiği ile kuyruk sokumu arasındaki iç hamak kası (idrara çıkarken durdurmaya benzer yumuşak çekiş).
           </Text>
         </View>
-        <View style={[styles.checkPill, { backgroundColor: colors.danger + '14' }]}>
-          <Ionicons name="close-circle" size={16} color={colors.danger} />
+
+        <View style={[styles.checkWell, getRecessedWell(colors, isDark, false, 18)]}>
+          <View style={getRaisedMedallion(colors, isDark, 28, colors.danger)}>
+            <Ionicons name="close" size={15} color="#FFFFFF" />
+          </View>
           <Text style={[styles.checkText, { color: colors.text }]}>
             <Text style={{ fontFamily: Fonts.sansBold }}>Sıkma: </Text>
-            Karın, kalça, uyluk ve nefesini kesinlikle sıkma
+            Karın, kalça, iç uyluk ve nefesini kesinlikle kasma; sakin nefesle eşleştir.
           </Text>
         </View>
       </View>
@@ -351,16 +293,14 @@ export function PelvicFloorAnatomyVisual({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
-    gap: 12,
+    padding: 18,
+    marginBottom: 18,
+    gap: 14,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   kicker: {
     fontFamily: Fonts.sansBold,
@@ -370,45 +310,101 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Fonts.serifSemiBold,
-    fontSize: 16.5,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 22,
   },
-  previewBtn: {
-    flexDirection: 'row',
+  stageFrame: {
+    height: 266,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  previewBtnText: {
-    fontFamily: Fonts.sansBold,
-    fontSize: 12,
-  },
-  stage: {
-    borderRadius: 18,
+    justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
-    height: 206,
   },
-  hammockOverlay: {
+  auraGlow: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
+    width: 190,
+    height: 110,
+    borderRadius: 60,
+    bottom: 48,
   },
-  checkRow: {
-    gap: 8,
-  },
-  checkPill: {
+  calloutBadge: {
+    position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderTopWidth: 1,
+    borderBottomWidth: 2,
+    borderTopColor: '#FFFFFF',
+    borderBottomColor: '#E2D4C8',
+    shadowColor: '#8C7062',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  badgeFront: { top: 14, left: 10 },
+  badgeCenter: { top: 10, alignSelf: 'center' },
+  badgeBack: { top: 14, right: 10 },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  badgeText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 9.8,
+    color: '#3A2C30',
+  },
+  directionPill: {
+    position: 'absolute',
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 6.5,
+    borderRadius: 999,
+    borderTopWidth: 1,
+    borderBottomWidth: 2.5,
+    borderTopColor: 'rgba(255,255,255,0.35)',
+    borderBottomColor: 'rgba(0,0,0,0.18)',
+    shadowColor: '#2B161C',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  directionText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11.2,
+    color: '#FFFFFF',
+  },
+  previewPill: {
+    height: 46,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+    paddingHorizontal: 16,
+  },
+  previewText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 12.8,
+  },
+  checkRow: {
+    gap: 9,
+  },
+  checkWell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 13,
+    paddingVertical: 10,
   },
   checkText: {
     flex: 1,

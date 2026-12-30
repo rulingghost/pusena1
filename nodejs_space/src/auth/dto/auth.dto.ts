@@ -119,6 +119,22 @@ export class WebDeleteAccountDto {
   note?: string;
 }
 
+export class WebDeleteAccountGoogleDto {
+  @ApiProperty({ description: 'Google doğrulamasından dönen tek kullanımlık silme belirteci' })
+  @IsString()
+  deleteToken: string;
+
+  @ApiProperty({ required: false, description: 'Hesap silme nedeni' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiProperty({ required: false, description: 'Ek açıklama veya not' })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
 export class AppleFullNameDto {
   @ApiProperty({ required: false })
   @IsOptional()

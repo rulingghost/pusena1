@@ -39,3 +39,5 @@ supabase/.branches
 google-services.json
 GoogleService-Info.plist
 nodejs_space/storage/
+*.apk
+vercel_deploy/

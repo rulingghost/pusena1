@@ -303,9 +303,28 @@ export function SpringButton({
           styles.springBtnBase,
           {
             backgroundColor: bg,
-            borderColor: variant === 'secondary' ? colors.border : 'transparent',
-            borderWidth: variant === 'secondary' ? 1 : 0,
-            borderBottomWidth: has3DLip ? (variant === 'primary' ? 3.5 : 2.5) : 0,
+            borderTopWidth: has3DLip ? 1.5 : 0,
+            borderTopColor:
+              variant === 'primary'
+                ? 'rgba(255,255,255,0.42)'
+                : isDark
+                  ? 'rgba(255,255,255,0.18)'
+                  : '#FFFFFF',
+            borderLeftWidth: has3DLip ? 1 : 0,
+            borderRightWidth: has3DLip ? 1 : 0,
+            borderLeftColor:
+              variant === 'primary'
+                ? 'rgba(255,255,255,0.16)'
+                : isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : '#F6EFE8',
+            borderRightColor:
+              variant === 'primary'
+                ? 'rgba(0,0,0,0.06)'
+                : isDark
+                  ? 'rgba(0,0,0,0.22)'
+                  : '#ECE0D4',
+            borderBottomWidth: has3DLip ? (variant === 'primary' ? 4.5 : 3.5) : 0,
             borderBottomColor: bottomLip,
             opacity: disabled ? 0.56 : 1,
           },
@@ -328,8 +347,8 @@ export function SpringButton({
 }
 
 /**
- * Tactile spring card with proper flex/margin hoisting so horizontal row cards
- * (`flex: 1, flexDirection: 'row'`) never collapse or stretch vertically.
+ * Tactile spring card with proper flex/margin hoisting and subtle 3D embossed bevel
+ * so horizontal row cards (`flex: 1, flexDirection: 'row'`) never collapse or stretch vertically.
  */
 export function SpringCard({
   children,
@@ -344,8 +363,23 @@ export function SpringCard({
   style?: StyleProp<ViewStyle>;
   haptic?: 'light' | 'selection';
 }) {
+  const { isDark } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const { outerStyle, innerStyle } = splitWrapperStyle(style);
+
+  const embossedCardDepth: ViewStyle = {
+    borderTopWidth: innerStyle.borderTopWidth ?? 1.5,
+    borderTopColor: innerStyle.borderTopColor ?? (isDark ? 'rgba(255,255,255,0.14)' : '#FFFFFF'),
+    borderBottomWidth: innerStyle.borderBottomWidth ?? 3.5,
+    borderBottomColor: innerStyle.borderBottomColor ?? (isDark ? '#0B080A' : '#DED0C3'),
+    shadowColor: isDark ? '#000000' : '#8C7062',
+    shadowOpacity: isDark ? 0.3 : 0.11,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  };
+
+  const mergedInner = { ...embossedCardDepth, ...innerStyle };
 
   const onPressIn = () => {
     if (!onPress) return;
@@ -365,12 +399,12 @@ export function SpringCard({
 
   const content = onPress ? (
     <Animated.View style={[delay > 0 ? undefined : outerStyle, { transform: [{ scale }] }]}>
-      <Pressable onPress={handlePress} onPressIn={onPressIn} onPressOut={onPressOut} style={innerStyle}>
+      <Pressable onPress={handlePress} onPressIn={onPressIn} onPressOut={onPressOut} style={mergedInner}>
         {children}
       </Pressable>
     </Animated.View>
   ) : (
-    <View style={[delay > 0 ? undefined : outerStyle, innerStyle]}>{children}</View>
+    <View style={[delay > 0 ? undefined : outerStyle, mergedInner]}>{children}</View>
   );
 
   if (delay > 0) {
@@ -831,7 +865,7 @@ export function ThemePickerSheet({
   onClose: () => void;
   onSelectTheme?: (id: LivingThemeId) => void;
 }) {
-  const { colors, isDark, livingThemeId, setLivingTheme } = useTheme();
+  const { colors, isDark, themeMode, setThemeMode, livingThemeId, setLivingTheme } = useTheme();
 
   const pick = (id: LivingThemeId) => {
     if (id === livingThemeId) {
@@ -848,16 +882,78 @@ export function ThemePickerSheet({
       visible={visible}
       onClose={onClose}
       title="Canlı temalar"
-      subtitle="Arka planda hareket eden suluboya atmosferini seç"
+      subtitle="Açık/koyu görünüm ve el boyaması atmosferini seç"
     >
+      {/* Inline Açık / Koyu / Sistem toggle */}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: colors.inputBg,
+          borderRadius: 14,
+          padding: 4,
+          gap: 4,
+          marginBottom: 14,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        {(
+          [
+            { mode: 'light', label: 'Açık', icon: 'sunny-outline' },
+            { mode: 'dark', label: 'Koyu', icon: 'moon-outline' },
+            { mode: 'system', label: 'Sistem', icon: 'phone-portrait-outline' },
+          ] as const
+        ).map((opt) => {
+          const active = themeMode === opt.mode;
+          return (
+            <Pressable
+              key={opt.mode}
+              onPress={() => {
+                if (themeMode === opt.mode) return;
+                triggerHaptic('selection');
+                setThemeMode(opt.mode);
+              }}
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                paddingVertical: 8,
+                borderRadius: 10,
+                backgroundColor: active ? colors.cardElevated : 'transparent',
+                borderWidth: active ? 1 : 0,
+                borderColor: active ? colors.border : 'transparent',
+              }}
+            >
+              <Ionicons
+                name={opt.icon}
+                size={14}
+                color={active ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={{
+                  fontFamily: active ? Fonts.sansBold : Fonts.sansMedium,
+                  fontSize: 12.5,
+                  color: active ? colors.text : colors.textSecondary,
+                }}
+              >
+                {opt.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 11, paddingBottom: 16 }}
-        style={{ maxHeight: 430 }}
+        style={{ maxHeight: 390 }}
       >
         {LIVING_THEME_LIST.map((theme) => {
           const active = livingThemeId === theme.id;
           const palette = isDark ? theme.dark : theme.light;
+          const showPearlescent = theme.id === 'moonlight' && !isDark;
           return (
             <Pressable
               key={theme.id}
@@ -865,55 +961,78 @@ export function ThemePickerSheet({
               style={[
                 styles.themeRowCard,
                 {
-                  backgroundColor: colors.card,
-                  borderColor: active ? palette.primary : colors.border,
+                  backgroundColor: palette.cardElevated,
+                  borderColor: active ? palette.primary : palette.border,
                   borderWidth: active ? 2 : 1,
                 },
               ]}
             >
-              <View style={styles.themeThumbWrap}>
-                <Image
-                  source={theme.backgroundImage}
-                  style={[
-                    styles.themeThumbImg,
-                    {
-                      opacity: isDark
-                        ? theme.id === 'moonlight'
-                          ? 0.92
-                          : 0.56
-                        : theme.id === 'moonlight'
-                          ? 0.4
-                          : 1,
-                    },
-                  ]}
-                  resizeMode="cover"
-                />
+              <View style={[styles.themeThumbWrap, { backgroundColor: palette.background }]}>
+                {showPearlescent ? (
+                  <LinearGradient
+                    colors={['#E6ECFA', '#F2EFF9', '#DCE5F8']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : (
+                  <Image
+                    source={theme.backgroundImage}
+                    style={[
+                      styles.themeThumbImg,
+                      {
+                        opacity: isDark
+                          ? theme.id === 'moonlight'
+                            ? 0.92
+                            : 0.36
+                          : 0.92,
+                      },
+                    ]}
+                    resizeMode="cover"
+                  />
+                )}
                 <LinearGradient
-                  colors={['transparent', isDark ? 'rgba(10,12,20,0.45)' : 'rgba(20,16,18,0.28)']}
+                  colors={['transparent', isDark ? 'rgba(8,10,18,0.52)' : 'rgba(20,16,24,0.22)']}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={[styles.themeIconDot, { backgroundColor: isDark ? palette.cardElevated : 'rgba(255,255,255,0.9)' }]}>
-                  <Ionicons name={theme.iconName} size={15} color={palette.primary} />
+                <View style={[styles.themeIconDot, { backgroundColor: palette.cardElevated }]}>
+                  <Ionicons name={theme.iconName} size={14} color={palette.primary} />
                 </View>
               </View>
 
-              <View style={{ flex: 1, marginLeft: 14 }}>
+              <View style={{ flex: 1, marginLeft: 13 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                  <Text style={[styles.themeRowName, { color: colors.text }]}>{theme.name}</Text>
+                  <Text style={[styles.themeRowName, { color: palette.text }]}>{theme.name}</Text>
                   {active && (
                     <View style={[styles.activePill, { backgroundColor: palette.primary }]}>
                       <Text style={styles.activePillText}>Seçili</Text>
                     </View>
                   )}
                 </View>
-                <Text style={[styles.themeRowDesc, { color: colors.textSecondary }]}>
+                <Text style={[styles.themeRowDesc, { color: palette.textSecondary }]} numberOfLines={2}>
                   {theme.tagline}
                 </Text>
+                {/* Theme palette swatch dots */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+                  {[palette.background, palette.cardElevated, palette.primary, palette.accent].map(
+                    (sw, sIdx) => (
+                      <View
+                        key={sIdx}
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: 7,
+                          backgroundColor: sw,
+                          borderWidth: 1,
+                          borderColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.14)',
+                        }}
+                      />
+                    ),
+                  )}
+                </View>
               </View>
               <Ionicons
                 name={active ? 'checkmark-circle' : 'ellipse-outline'}
                 size={21}
-                color={active ? palette.primary : colors.textMuted}
+                color={active ? palette.primary : palette.textMuted}
               />
             </Pressable>
           );

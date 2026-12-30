@@ -22,7 +22,14 @@ export class AssistantController {
   @ApiOperation({ summary: 'Yapay zekâ sağlık asistanı ile sohbet' })
   @ApiOkResponse({ type: AssistantResponseDto })
   async chat(@Request() req: any, @Body() dto: ChatAssistantDto): Promise<AssistantResponseDto> {
-    return this.assistantService.respondToUser(req.user.id, dto.question || '', dto.history || []) as Promise<AssistantResponseDto>;
+    const rawOidc = req?.headers?.['x-vercel-oidc-token'];
+    const vercelOidcToken = typeof rawOidc === 'string' && rawOidc.trim() ? rawOidc.trim() : undefined;
+    return this.assistantService.respondToUser(
+      req.user.id,
+      dto.question || '',
+      dto.history || [],
+      vercelOidcToken,
+    ) as Promise<AssistantResponseDto>;
   }
 
   @Post('report')

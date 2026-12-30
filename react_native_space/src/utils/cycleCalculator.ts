@@ -244,3 +244,173 @@ export function computeInsightForCalendarDate(params: {
     periodLength,
   });
 }
+
+export type TimelineMilestoneType =
+  | 'period_start'
+  | 'period_day'
+  | 'period_end'
+  | 'fertile_start'
+  | 'ovulation_peak'
+  | 'fertile_window'
+  | 'pms_window'
+  | 'regular';
+
+export interface TimelineDayItem {
+  offset: number;
+  dateKey: string;
+  dayNum: number;
+  dayName: string;
+  monthShort: string;
+  fullDateTr: string;
+  relativeLabel: string;
+  isToday: boolean;
+  isPeriod: boolean;
+  isFertile: boolean;
+  isOvulationPeak: boolean;
+  milestoneType: TimelineMilestoneType;
+  milestoneTitle: string;
+  milestoneBadge: string;
+  insight: CycleDayInsight;
+}
+
+const TR_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const TR_MONTH_SHORT = [
+  'Oca',
+  'Şub',
+  'Mar',
+  'Nis',
+  'May',
+  'Haz',
+  'Tem',
+  'Ağu',
+  'Eyl',
+  'Eki',
+  'Kas',
+  'Ara',
+];
+
+function pad2(n: number) {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+/**
+ * Generates a predictive multi-week timeline around today (default -3..+30 days)
+ * dynamically recalculated whenever period starts or ends.
+ */
+export function buildCycleTimelineDays(params: {
+  currentCycleDay: number;
+  cycleLength?: number;
+  periodLength?: number;
+  isPeriodActive?: boolean;
+  rangeBefore?: number;
+  rangeAfter?: number;
+}): TimelineDayItem[] {
+  const cycleLength = Math.max(21, Math.min(45, Math.round(params.cycleLength || 28)));
+  const periodLength = Math.max(2, Math.min(10, Math.round(params.periodLength || 5)));
+  const currentCycleDay = Math.max(1, Math.round(params.currentCycleDay || 1));
+  const rangeBefore = params.rangeBefore ?? 3;
+  const rangeAfter = params.rangeAfter ?? 30;
+
+  const base = new Date();
+  const todayMidnight = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const items: TimelineDayItem[] = [];
+
+  for (let offset = -rangeBefore; offset <= rangeAfter; offset++) {
+    const dt = new Date(todayMidnight);
+    dt.setDate(todayMidnight.getDate() + offset);
+
+    const rawCycleDay = currentCycleDay + offset;
+    const projectedCycleDay = (((rawCycleDay - 1) % cycleLength) + cycleLength) % cycleLength + 1;
+    const isCurrentCyclePeriod =
+      offset === 0 && typeof params.isPeriodActive === 'boolean'
+        ? params.isPeriodActive
+        : projectedCycleDay <= periodLength;
+
+    const insight = computeCycleDayInsight({
+      cycleDay: projectedCycleDay,
+      cycleLength,
+      periodLength,
+      isPeriodActive: offset === 0 ? params.isPeriodActive : undefined,
+    });
+
+    const isPeriod = isCurrentCyclePeriod;
+    const isOvulationPeak = projectedCycleDay === insight.ovulationDay;
+    const isFertile =
+      !isPeriod &&
+      projectedCycleDay >= insight.fertileStartDay &&
+      projectedCycleDay <= insight.fertileEndDay;
+
+    let milestoneType: TimelineMilestoneType = 'regular';
+    let milestoneTitle = insight.phaseTitle;
+    let milestoneBadge = insight.phaseShortTitle;
+
+    if (projectedCycleDay === 1) {
+      milestoneType = 'period_start';
+      milestoneTitle =
+        offset > 0 ? 'Tahmini yeni regl başlangıcı' : 'Regl başlangıcı (1. gün)';
+      milestoneBadge = offset > 0 ? 'Yeni regl' : 'Başlangıç';
+    } else if (projectedCycleDay === periodLength) {
+      milestoneType = 'period_end';
+      milestoneTitle = offset >= 0 ? 'Tahmini regl bitiş günü' : 'Regl bitiş günü';
+      milestoneBadge = 'Regl bitişi';
+    } else if (isPeriod) {
+      milestoneType = 'period_day';
+      milestoneTitle = `Reglin ${projectedCycleDay}. günü`;
+      milestoneBadge = `Regl ${projectedCycleDay}.g`;
+    } else if (isOvulationPeak) {
+      milestoneType = 'ovulation_peak';
+      milestoneTitle = 'Doğurganlığın en yüksek olduğu gün (Yumurtlama)';
+      milestoneBadge = 'Zirve · %33';
+    } else if (projectedCycleDay === insight.fertileStartDay) {
+      milestoneType = 'fertile_start';
+      milestoneTitle = 'Doğurgan dönem başlangıcı';
+      milestoneBadge = 'Doğurgan başlar';
+    } else if (isFertile) {
+      milestoneType = 'fertile_window';
+      milestoneTitle = 'Yüksek doğurganlık penceresi';
+      milestoneBadge = `Doğurgan ~%${insight.conceptionPercent}`;
+    } else if (projectedCycleDay >= cycleLength - 3) {
+      milestoneType = 'pms_window';
+      milestoneTitle = 'Tahmini regl öncesi (PMS) dönemi';
+      milestoneBadge = 'PMS dönemi';
+    }
+
+    const relativeLabel =
+      offset === 0
+        ? 'Bugün'
+        : offset === 1
+          ? 'Yarın'
+          : offset === -1
+            ? 'Dün'
+            : offset > 0
+              ? `${offset} gün sonra`
+              : `${Math.abs(offset)} gün önce`;
+
+    const fullDateTr = dt.toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      weekday: 'long',
+    });
+
+    items.push({
+      offset,
+      dateKey: `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`,
+      dayNum: dt.getDate(),
+      dayName: TR_DAY_SHORT[dt.getDay()],
+      monthShort: TR_MONTH_SHORT[dt.getMonth()],
+      fullDateTr,
+      relativeLabel,
+      isToday: offset === 0,
+      isPeriod,
+      isFertile,
+      isOvulationPeak,
+      milestoneType,
+      milestoneTitle,
+      milestoneBadge,
+      insight,
+    });
+  }
+
+  return items;
+}
+

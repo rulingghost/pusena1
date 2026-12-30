@@ -195,10 +195,20 @@ export default function ProfileScreen() {
             )}
           </View>
           <View style={{ flex: 1, marginLeft: 14 }}>
-            <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.userName, { color: colors.text }]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+            >
               {user?.name || 'Pusena kullanıcısı'}
             </Text>
-            <Text style={[styles.userEmail, { color: colors.textMuted }]} numberOfLines={1}>
+            <Text
+              style={[styles.userEmail, { color: colors.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+            >
               {user?.email}
             </Text>
             <View style={[styles.genderPill, { backgroundColor: colors.inputBg }]}>
@@ -243,25 +253,32 @@ export default function ProfileScreen() {
                   style={[
                     styles.themeGalleryCard,
                     {
-                      backgroundColor: colors.cardElevated,
-                      borderColor: active ? palette.primary : colors.border,
+                      backgroundColor: palette.cardElevated,
+                      borderColor: active ? palette.primary : palette.border,
                       borderWidth: active ? 2 : 1,
                     },
                   ]}
                 >
-                  <View style={styles.themeGalleryPreview}>
-                    <Image
-                      source={theme.backgroundImage}
-                      style={[
-                        StyleSheet.absoluteFill,
-                        { opacity: isDark ? (theme.id === 'moonlight' ? 0.9 : 0.45) : theme.id === 'moonlight' ? 0.35 : 0.96 },
-                      ]}
-                      resizeMode="cover"
-                    />
+                  <View style={[styles.themeGalleryPreview, { backgroundColor: palette.background }]}>
+                    {theme.id === 'moonlight' && !isDark ? (
+                      <LinearGradient
+                        colors={['#E6ECFA', '#F2EFF9', '#DCE5F8']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                    ) : (
+                      <Image
+                        source={theme.backgroundImage}
+                        style={[
+                          StyleSheet.absoluteFill,
+                          { opacity: isDark ? (theme.id === 'moonlight' ? 0.92 : 0.34) : 0.94 },
+                        ]}
+                        resizeMode="cover"
+                      />
+                    )}
                     <LinearGradient
                       colors={[
-                        isDark ? 'rgba(14,14,18,0.12)' : 'rgba(255,255,255,0.08)',
-                        isDark ? 'rgba(14,14,18,0.58)' : 'rgba(20,16,18,0.28)',
+                        isDark ? 'rgba(10,12,20,0.08)' : 'rgba(255,255,255,0.04)',
+                        isDark ? 'rgba(10,12,20,0.52)' : 'rgba(20,16,24,0.22)',
                       ]}
                       style={StyleSheet.absoluteFill}
                     />
@@ -275,10 +292,10 @@ export default function ProfileScreen() {
                     )}
                   </View>
                   <View style={styles.themeGalleryBody}>
-                    <Text style={[styles.themeGalleryName, { color: colors.text }]} numberOfLines={1}>
+                    <Text style={[styles.themeGalleryName, { color: palette.text }]} numberOfLines={1}>
                       {theme.name}
                     </Text>
-                    <Text style={[styles.themeGallerySub, { color: colors.textMuted }]} numberOfLines={2}>
+                    <Text style={[styles.themeGallerySub, { color: palette.textSecondary }]} numberOfLines={2}>
                       {theme.tagline}
                     </Text>
                   </View>

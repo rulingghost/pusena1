@@ -15,11 +15,12 @@ import {
   IllustratedBanner,
 } from '@/src/components/ScreenShell';
 import { AnimatedExerciseFigure } from '@/src/components/ExerciseAnimations';
+import { getEmbossedSlab, getRaisedMedallion, getRecessedWell } from '@/src/theme/embossed';
 import { RevealView, triggerHaptic } from '@/src/components/MotionKit';
 import { MedicalDisclaimer } from '@/src/components/MedicalDisclaimer';
 
 export default function CycleFitnessScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { user } = useAuth();
   const male = isMaleUser(user);
 
@@ -93,17 +94,12 @@ export default function CycleFitnessScreen() {
         />
       </RevealView>
 
-      {/* Plain-Turkish "Bu evre ne demek?" Definition Card */}
+      {/* Plain-Turkish "Bu evre ne demek?" Embossed Definition Card */}
       <RevealView delay={55}>
-        <View
-          style={[
-            styles.definitionCard,
-            { backgroundColor: colors.cardElevated, borderColor: colors.border },
-          ]}
-        >
+        <View style={[styles.definitionCard, getEmbossedSlab(colors, isDark, 26)]}>
           <View style={styles.defHeader}>
-            <View style={[styles.defBadge, { backgroundColor: colors.accentLight }]}>
-              <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+            <View style={getRaisedMedallion(colors, isDark, 40, colors.accentLight)}>
+              <Ionicons name="sparkles-outline" size={17} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.defKicker, { color: colors.primary }]}>BUGÜNKÜ EVREN NEDİR?</Text>
@@ -117,7 +113,7 @@ export default function CycleFitnessScreen() {
             {currentPhase.plainDefinition}
           </Text>
 
-          <View style={[styles.hormoneBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+          <View style={[styles.hormoneBox, getRecessedWell(colors, isDark, false, 18)]}>
             <Text style={[styles.hormoneLabel, { color: colors.text }]}>Neden bugün bu tempo?</Text>
             <Text style={[styles.hormoneDesc, { color: colors.textSecondary }]}>
               {currentPhase.hormone}
@@ -126,7 +122,7 @@ export default function CycleFitnessScreen() {
         </View>
       </RevealView>
 
-      {/* Animated Human-Figure Exercise Cards */}
+      {/* Animated 3D Clay Sculpture Exercise Cards */}
       <RevealView delay={95}>
         <EditorialSectionHeader
           title="Bugün önerilen hareketler"
@@ -144,14 +140,12 @@ export default function CycleFitnessScreen() {
               }}
               style={[
                 styles.workoutCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isExpanded ? colors.primary : colors.border,
-                },
+                getEmbossedSlab(colors, isDark, 26),
+                isExpanded && { borderTopColor: colors.primary, borderBottomColor: colors.primaryDark },
               ]}
             >
               <View style={styles.workoutTopRow}>
-                <AnimatedExerciseFigure type={w.animType} size={84} />
+                <AnimatedExerciseFigure type={w.animType} size={102} />
 
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={styles.workoutMetaRow}>
@@ -161,7 +155,7 @@ export default function CycleFitnessScreen() {
                         {w.minutes}
                       </Text>
                     </View>
-                    <Text style={[styles.targetAreaText, { color: colors.floTeal }]} numberOfLines={1}>
+                    <Text style={[styles.targetAreaText, { color: colors.floTeal }]} numberOfLines={2}>
                       {w.targetArea}
                     </Text>
                   </View>
@@ -185,7 +179,7 @@ export default function CycleFitnessScreen() {
               {isExpanded && (
                 <View style={[styles.stepsBox, { borderTopColor: colors.border }]}>
                   <View style={styles.bigDemoWrap}>
-                    <AnimatedExerciseFigure type={w.animType} size={124} />
+                    <AnimatedExerciseFigure type={w.animType} size={156} />
                     <Text style={[styles.bigDemoCaption, { color: colors.textMuted }]}>
                       Hareket akışını sakin nefesle eşleştir
                     </Text>
@@ -193,7 +187,7 @@ export default function CycleFitnessScreen() {
 
                   {w.steps.map((st, sIdx) => (
                     <View key={sIdx} style={styles.stepRow}>
-                      <View style={[styles.stepNumCircle, { backgroundColor: colors.floTealLight }]}>
+                      <View style={getRaisedMedallion(colors, isDark, 26, colors.floTealLight)}>
                         <Text style={[styles.stepNumText, { color: colors.floTeal }]}>
                           {sIdx + 1}
                         </Text>

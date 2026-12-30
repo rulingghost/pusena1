@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pusena",
     "slug": "pusena-app",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -107,7 +107,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pusena.app",
-      "versionCode": 19,
+      "versionCode": 20,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -179,14 +179,18 @@
       "./plugins/withCustomStrings"
     ],
     "scheme": "pusenaapp",
+    "runtimeVersion": "exposdk:54.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/63b2014e-a9bf-435e-82c0-3e3bbd12abfd"
+    },
     "extra": {
       "productionApiUrl": "https://pusena-api.vercel.app",
       "apiUrl": "https://pusena-api.vercel.app",
       "supabaseUrl": {},
+      "router": {},
       "eas": {
-        "projectId": "7bc418e6-d281-4c29-b935-84447480d52e"
-      },
-      "router": {}
+        "projectId": "63b2014e-a9bf-435e-82c0-3e3bbd12abfd"
+      }
     },
     "owner": "rulingghost"
   }

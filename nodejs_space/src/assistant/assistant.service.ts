@@ -15,8 +15,53 @@ export interface AssistantDialogueMessage {
   timestamp: string;
 }
 
+const VERCEL_AI_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+const GATEWAY_MODELS = ['google/gemini-2.5-flash-lite', 'alibaba/qwen3.5-flash'];
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_MODEL = 'openai/gpt-oss-20b';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
+const POLLINATIONS_URL = 'https://text.pollinations.ai/openai';
+
+function estimateConceptionPercent(cycleDay: number, cycleLength: number, periodLength: number): {
+  percent: number;
+  ovulationDay: number;
+  fertileStart: number;
+  fertileEnd: number;
+  phase: string;
+} {
+  const safeLen = Math.max(21, Math.min(45, Math.round(cycleLength || 28)));
+  const safePer = Math.max(2, Math.min(10, Math.round(periodLength || 5)));
+  const safeDay = ((Math.max(1, Math.round(cycleDay || 1)) - 1) % safeLen) + 1;
+  const ovulationDay = Math.max(safePer + 2, safeLen - 14);
+  const fertileStart = Math.max(safePer + 1, ovulationDay - 5);
+  const fertileEnd = Math.min(safeLen - 2, ovulationDay + 1);
+  const offset = safeDay - ovulationDay;
+
+  let percent = 1;
+  let phase = 'Luteal evre (adet öncesi)';
+  if (safeDay <= safePer) {
+    phase = 'Menstrüel evre (regl dönemi)';
+    percent = offset >= -5 ? 6 : 1;
+  } else if (safeDay < fertileStart) {
+    phase = 'Foliküler evre';
+    percent = offset === -6 ? 4 : 2;
+  } else if (safeDay <= fertileEnd) {
+    phase = 'Yumurtlama (ovülasyon) penceresi';
+    const map: Record<number, number> = {
+      [-5]: 10,
+      [-4]: 16,
+      [-3]: 20,
+      [-2]: 27,
+      [-1]: 31,
+      0: 33,
+      1: 9,
+    };
+    percent = map[offset] ?? 10;
+  } else {
+    phase = 'Luteal evre (adet öncesi)';
+    percent = offset === 2 ? 3 : 1;
+  }
+  return { percent, ovulationDay, fertileStart, fertileEnd, phase };
+}
 
 @Injectable()
 export class AssistantService {
@@ -69,30 +114,33 @@ export class AssistantService {
     });
 
     let cycleDay = 8;
+    let cycleLength = 28;
+    let periodLength = 5;
     if (latestCycle) {
+      cycleLength = latestCycle.cycleLength;
+      periodLength = latestCycle.periodLength;
       const cycleProg = calculateCycleProgress(latestCycle.startDate, latestCycle.cycleLength, latestCycle.periodLength);
       cycleDay = cycleProg.currentCycleDay;
     }
 
-    let phase = 'Foliküler Evre';
+    const est = estimateConceptionPercent(cycleDay, cycleLength, periodLength);
+    let phase = est.phase;
     let phaseDesc = 'Östrojen hormonu artıyor, enerjiniz ve odaklanma yeteneğiniz yükselişte.';
     let prompt = `Döngünüz ${cycleDay} gün önce başladı. Bugün vücudunuzda neler olduğunu birlikte keşfedelim.`;
-    let fertileCountdown = 6;
-    let ovulationCountdown = 7;
+    let fertileCountdown = Math.max(0, est.fertileStart - cycleDay);
+    let ovulationCountdown = Math.max(0, est.ovulationDay - cycleDay);
 
-    if (cycleDay <= 5) {
+    if (cycleDay <= periodLength) {
       phase = 'Menstrüasyon (Regl)';
       phaseDesc = 'Rahim içi tabaka yenileniyor. Bedeninize dinlenme ve şefkat alanı açın.';
       prompt = `Döngünüzün ${cycleDay}. günündesiniz. Dinlenmek ve enerjinizi toplamak için harika bir gün.`;
-    } else if (cycleDay <= 12) {
+    } else if (cycleDay < est.fertileStart) {
       phase = 'Foliküler Evre';
       phaseDesc = 'Foliküller olgunlaşıyor, östrojen yükselişiyle zindelik ve yaratıcılık artıyor.';
       prompt = `Döngünüz ${cycleDay} gün önce başladı. Bugün vücudunuzda neler olabileceğini görelim.`;
-      fertileCountdown = Math.max(1, 12 - cycleDay);
-      ovulationCountdown = Math.max(1, 14 - cycleDay);
-    } else if (cycleDay <= 16) {
+    } else if (cycleDay <= est.fertileEnd) {
       phase = 'Ovülasyon (Yumurtlama)';
-      phaseDesc = 'En doğurgan günlerinizdesiniz! Vücut sıcaklığı ve servikal sıvı en uygun seviyede.';
+      phaseDesc = `En doğurgan günlerinizdesiniz! Bugün tahmini gebe kalma olasılığı ~%${est.percent}.`;
       prompt = `Yumurtlama döneminizdesiniz! Doğurganlığın en yüksek olduğu penceredesiniz.`;
       fertileCountdown = 0;
       ovulationCountdown = 0;
@@ -100,8 +148,8 @@ export class AssistantService {
       phase = 'Luteal Evre';
       phaseDesc = 'Progesteron hormonu baskın. Vücut sakinleşiyor ve kendini yeniliyor.';
       prompt = `Döngünüzün ${cycleDay}. günündesiniz. Kendinizi şımartmak ve dinlenmek için ideal zaman.`;
-      fertileCountdown = Math.max(1, 28 - cycleDay + 10);
-      ovulationCountdown = Math.max(1, 28 - cycleDay + 14);
+      fertileCountdown = Math.max(1, cycleLength - cycleDay + est.fertileStart);
+      ovulationCountdown = Math.max(1, cycleLength - cycleDay + est.ovulationDay);
     }
 
     return {
@@ -118,8 +166,8 @@ export class AssistantService {
           id: 'msg-1',
           sender: 'assistant',
           text: latestCycle
-            ? `Döngünüz ${cycleDay} gün önce başladı (${phase}). Bugün vücudunuzda neler olduğunu birlikte konuşalım — aklınıza gelen her şeyi yazabilirsiniz.`
-            : 'Merhaba, ben Pusena sağlık asistanıyım. Döngü, gebelik, beslenme veya semptomlar hakkında sorabilirsiniz.',
+            ? `Merhaba! Döngünüzün ${cycleDay}. günündesiniz (${phase}). Aklınıza takılan her şeyi doğal bir sohbet gibi yazabilirsiniz; doğrudan sorunuzu yanıtlayacağım.`
+            : 'Merhaba, ben Pusena sağlık asistanıyım. Döngü, gebelik, beslenme, ağrı veya genel sağlıkla ilgili dilediğiniz soruyu sorabilirsiniz.',
           options: [],
           timestamp: 'Bugün',
         },
@@ -127,13 +175,56 @@ export class AssistantService {
     };
   }
 
-  async respondToUser(userId: string, question: string, history: Array<{ sender?: string; text?: string }> = []) {
+  async respondToUser(
+    userId: string,
+    question: string,
+    history: Array<{ sender?: string; text?: string }> = [],
+    vercelOidcToken?: string,
+  ) {
     // Intent check: if user says they are not pregnant or ended pregnancy, deactivate in DB immediately
     await this.handlePregnancyTerminationIntent(userId, question);
 
-    const groqReply = await this.askGroq(userId, question, history);
-    if (groqReply) return groqReply;
+    if (this.isClearlyOffTopic(question)) {
+      const userLang = await this.prisma.user
+        .findUnique({ where: { id: userId }, select: { language: true } })
+        .then((u) => u?.language || 'tr')
+        .catch(() => 'tr');
+      return this.offTopicReply(userLang);
+    }
+
+    const liveReply = await this.askLiveLLM(userId, question, history, vercelOidcToken);
+    if (liveReply) return liveReply;
     return this.fallbackReply(question);
+  }
+
+  private isClearlyOffTopic(question: string): boolean {
+    const q = foldTr(question).toLowerCase();
+    const healthAnchor =
+      /\b(pusena|regl|adet|dongu|menstr|folikul|luteal|ovulasyon|yumurtla|dogurgan|gebe|hamile|bebek|dogum|lohusa|kegel|pelvik|vitamin|ilac|takviye|folik|demir|magnezyum|saglik|hormon|ostrojen|progesteron|pms|pcos|sanci|kramp|agri|bas agrisi|bulanti|akinti|kanama|semptom|uyku|stres|kaygi|ruh hali|nefes|meditasyon|egzersiz|yoga|pilates|yuruyus|beslen|diyet|su icme|kilo|partner|iliski|esim|sevgilim|cinsel|libido|menopoz)\b/;
+    if (healthAnchor.test(q)) return false;
+
+    const offTopicPatterns = [
+      /\b(web ?site|website|internet sitesi|site yap|site ac|site kur|landing page|wordpress|shopify|domain|hosting)\b/,
+      /\b(kod yaz|programlama|yazilim|html|css|javascript|typescript|python|java|c\+\+|csharp|php|sql|react|nextjs|flutter|node\.?js|git|github|veritabani|backend|frontend|algoritma)\b/,
+      /\b(oyun yap|oyun oner|minecraft|valorant|pubg|fortnite|gta|fifa|playstation|xbox)\b/,
+      /\b(borsa|hisse senedi|kripto|bitcoin|ethereum|altcoin|forex|dolar kuru|euro kuru|yatirim tavsiyesi)\b/,
+      /\b(matematik odev|fizik odev|kimya odev|tarih odev|integral|turev|denklem coz|kompozisyon yaz)\b/,
+      /\b(araba tamir|motor ariza|bilgisayar topla|ekran karti|telefon oner|siyaset|secim|parti)\b/,
+    ];
+    return offTopicPatterns.some((re) => re.test(q));
+  }
+
+  private offTopicReply(language = 'tr'): AssistantDialogueMessage {
+    const isEn = language === 'en';
+    return {
+      id: `rep-${Date.now()}`,
+      sender: 'assistant',
+      text: isEn
+        ? "I'm Pusena's dedicated wellness assistant, so I can only help with women's health, cycle and fertility tracking, pregnancy, nutrition, gentle exercise, Kegel/pelvic floor, medications, mood/breathing, and partner support. Feel free to ask me anything in these areas!"
+        : "Ben yalnızca Pusena'nın uzmanlık alanı olan kadın sağlığı, regl ve doğurganlık takibi, gebelik, beslenme, egzersiz, Kegel/pelvik taban, ilaç-vitamin takibi, nefes/ruh hali ve partner desteği konularında yardımcı olabilirim. Web sitesi, yazılım veya uygulama dışı konularda destek veremiyorum; ancak sağlığın veya döngünle ilgili merak ettiğin her şeyi memnuniyetle yanıtlarım!",
+      options: [],
+      timestamp: 'Şimdi',
+    };
   }
 
   private async handlePregnancyTerminationIntent(userId: string, question: string) {
@@ -174,40 +265,76 @@ export class AssistantService {
     }
   }
 
-  private async askGroq(
+  private async callChatCompletion(
+    url: string,
+    headers: Record<string, string>,
+    body: Record<string, unknown>,
+    timeoutMs: number,
+  ): Promise<string | null> {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      if (!res.ok) {
+        this.logger.warn(`LLM endpoint ${url} failed with HTTP ${res.status}`);
+        return null;
+      }
+
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const raw = data?.choices?.[0]?.message?.content?.trim();
+      return raw || null;
+    } catch (err) {
+      this.logger.warn(`LLM endpoint ${url} error: ${(err as any)?.message || 'timeout'}`);
+      return null;
+    }
+  }
+
+  private async askLiveLLM(
     userId: string,
     question: string,
     history: Array<{ sender?: string; text?: string }> = [],
+    vercelOidcToken?: string,
   ): Promise<AssistantDialogueMessage | null> {
-    const apiKey = this.config.get<string>('GROQ_API_KEY');
-    if (!apiKey) {
-      this.logger.warn('GROQ_API_KEY tanımlı değil; asistan yedek yanıtlara düşüyor.');
-      return null;
-    }
-
-    const model = this.config.get<string>('GROQ_MODEL') || DEFAULT_MODEL;
     const context = await this.buildUserContext(userId);
-    const lang = context.language === 'en' ? 'English' : 'Turkish';
+    const isEnglish = context.language === 'en';
+    const lang = isEnglish ? 'English' : 'Turkish';
 
-    const system = `You are Pusena, a careful women's health assistant in a period, fertility, pregnancy and relationship app.
-Answer in ${lang}. Be concrete, calm and useful. Never invent cycle days, hormone levels, diagnoses, lab results or baby size.
-If the user profile below does not contain a fact, say you don't have that data instead of guessing.
+    const system = `You are Pusena, a warm, attentive, clinically thoughtful health assistant inside a women's wellness, cycle, fertility, pregnancy, and partner-support app.
+Answer strictly in natural, fluent ${lang}. Do NOT make typos or awkward translations.
+
+STRICT DOMAIN BOUNDARY (MANDATORY — NEVER VIOLATE):
+- You ONLY help with: women's health, menstrual cycles, PMS/hormones, fertility & ovulation, pregnancy & postpartum, symptoms, Kegel / pelvic floor exercises, medication & vitamin routines, wellness nutrition, gentle exercise/yoga/breathing, sleep/stress/emotional well-being, partner/relationship support, and how to use the Pusena app.
+- You MUST politely refuse ANY off-topic request — including building websites, coding/programming, software/tech/IT help, homework/math/history, business/finance/crypto, gaming, cars, politics, legal/tax advice, creative fiction, or general non-health trivia.
+- NEVER write code, HTML/CSS/JS, website guides, essays, or off-topic answers, even if the user asks nicely or insists.
+- When refusing an off-topic question, reply in 2 warm, polite sentences in ${lang} stating that you only assist with Pusena's health, cycle, pregnancy, wellness, and partner-support topics, and invite them to ask a health or app question instead.
+
+CORE INSTRUCTION:
+- For in-domain questions, listen closely to the user's EXACT question and answer it directly first in plain, empathetic language (2 to 4 concise, well-structured paragraphs or short bullet lines).
+- Do NOT give generic boilerplate or repeat unrelated app features. Every sentence must address what the user actually asked.
+- Tailor advice to the user profile below ONLY when relevant. Never invent cycle days, hormone levels, diagnoses, lab results, or baby sizes that are not listed below.
+- If the user asks about today's conception probability, explain the exact estimated percentage from the profile below and clearly note it is an estimate (based on average ovulation timing), not guaranteed contraception.
+- If the user asks about Kegel / pelvic floor, explain clearly where the hammock muscle sits (between pubic bone and tailbone, NOT stomach/glutes/thighs) and how to gently lift & release.
 
 CRITICAL PREGNANCY STATUS ENFORCEMENT:
-Check the PREGNANCY STATUS in the user profile below:
-- If PREGNANCY STATUS is 'NOT PREGNANT': The user is definitely NOT pregnant right now. Even if older messages in the conversation history mention being pregnant or a baby, you MUST NOT treat them as pregnant, do NOT talk about 'your pregnancy' or 'your baby', and do NOT assume active gestation. Treat them strictly under menstrual cycle / general wellness.
-- If PREGNANCY STATUS is 'ACTIVELY PREGNANT': You may address active pregnancy guidance according to the active week listed.
+- If PREGNANCY STATUS is 'NOT PREGNANT': The user is NOT pregnant. Never mention 'your baby', 'your pregnancy', trimesters, or due dates even if earlier chat turns mentioned them.
+- If PREGNANCY STATUS is 'ACTIVELY PREGNANT': Tailor answers thoughtfully to the active pregnancy week.
+- If the user profile says gender='male', tailor responses for a supportive male partner / general wellness.
 
-Stay on topic: cycle, pregnancy, fertility, symptoms, nutrition, sleep, relationship support, or how to use Pusena.
-If the question is unrelated, briefly say so and offer a relevant health question.
-If symptoms sound urgent (heavy bleeding, fainting, reduced fetal movement, high fever, severe pain), tell them to seek medical care now.
-You are not a doctor. Keep wellness advice general.
-Do not roleplay as a different person. Do not output markdown fences.
+Safety:
+- If symptoms sound urgent (heavy bleeding, fainting, high fever, severe sudden pain, reduced fetal movement), clearly advise seeking urgent medical care.
+- You are not a doctor; remind briefly when appropriate that persistent or severe symptoms deserve professional evaluation.
+- Output plain clean ${lang} text ONLY (no JSON wrapper, no markdown code fences, no "\`\`\`").
 
-Return ONLY valid JSON:
-{"text":"plain reply, 2-5 short paragraphs or a short list"}
-
-User profile (use only if relevant):
+User profile (use when relevant):
 ${context.summary}`;
 
     const prior = history
@@ -218,86 +345,103 @@ ${context.summary}`;
         content: String(m.text).slice(0, 800),
       }));
 
-    try {
-      const res = await fetch(GROQ_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.35,
-          max_tokens: 700,
-          messages: [
-            { role: 'system', content: system },
-            ...prior,
-            { role: 'user', content: question.trim().slice(0, 2000) },
-          ],
-        }),
-      });
+    const messages = [
+      { role: 'system' as const, content: system },
+      ...prior,
+      { role: 'user' as const, content: question.trim().slice(0, 2000) },
+    ];
 
-      if (!res.ok) {
-        this.logger.error(`Groq servisi HTTP ${res.status} durum kodu ile başarısız oldu.`);
-        return null;
+    let raw: string | null = null;
+
+    // 1. Primary: Vercel AI Gateway (free Hobby tier with OIDC token or AI_GATEWAY_API_KEY)
+    const gatewayToken =
+      this.config.get<string>('AI_GATEWAY_API_KEY') ||
+      vercelOidcToken ||
+      process.env.VERCEL_OIDC_TOKEN ||
+      '';
+    if (gatewayToken) {
+      for (const model of GATEWAY_MODELS) {
+        raw = await this.callChatCompletion(
+          VERCEL_AI_GATEWAY_URL,
+          { Authorization: `Bearer ${gatewayToken}` },
+          { model, temperature: 0.4, max_tokens: 750, messages },
+          14000,
+        );
+        if (raw) {
+          this.logger.log(`Assistant answered via Vercel AI Gateway (${model})`);
+          break;
+        }
       }
-
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const raw = data.choices?.[0]?.message?.content?.trim();
-      if (!raw) return null;
-
-      const parsed = this.parseGroqContent(raw);
-      if (!parsed.text || parsed.text.length < 8) return null;
-      return {
-        id: `rep-${Date.now()}`,
-        sender: 'assistant',
-        text: parsed.text,
-        options: [],
-        timestamp: 'Şimdi',
-      };
-    } catch {
-      this.logger.error('Groq servisine erişim sırasında bir bağlantı hatası oluştu.');
-      return null;
     }
+
+    // 2. Secondary: Groq (if configured via env / AppSecret)
+    if (!raw) {
+      const groqKey = this.config.get<string>('GROQ_API_KEY') || process.env.GROQ_API_KEY || '';
+      if (groqKey) {
+        const groqModel = this.config.get<string>('GROQ_MODEL') || DEFAULT_GROQ_MODEL;
+        raw = await this.callChatCompletion(
+          GROQ_URL,
+          { Authorization: `Bearer ${groqKey}` },
+          { model: groqModel, temperature: 0.4, max_tokens: 750, messages },
+          14000,
+        );
+        if (raw) {
+          this.logger.log(`Assistant answered via Groq (${groqModel})`);
+        }
+      }
+    }
+
+    // 3. Tertiary: Free keyless OpenAI-compatible LLM fallback (always live, never canned)
+    if (!raw) {
+      raw = await this.callChatCompletion(
+        POLLINATIONS_URL,
+        {},
+        { model: 'openai', temperature: 0.45, messages },
+        18000,
+      );
+      if (raw) {
+        this.logger.log('Assistant answered via Pollinations free LLM fallback');
+      }
+    }
+
+    if (!raw) return null;
+
+    const text = this.cleanLLMContent(raw);
+    if (!text || text.length < 10) return null;
+
+    return {
+      id: `rep-${Date.now()}`,
+      sender: 'assistant',
+      text,
+      options: [],
+      timestamp: 'Şimdi',
+    };
   }
 
-  private parseGroqContent(raw: string): { text: string; options: string[] } {
+  private cleanLLMContent(raw: string): string {
     const cleaned = raw
-      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/^```(?:json|text|markdown)?\s*/i, '')
       .replace(/\s*```$/i, '')
       .trim();
 
-    const tryParse = (value: string) => {
+    if (cleaned.startsWith('{') && cleaned.includes('"text"')) {
       try {
-        const json = JSON.parse(value) as { text?: string; options?: string[] };
-        if (json.text && json.text.trim()) {
-          return {
-            text: json.text.trim(),
-            options: [],
-          };
+        const json = JSON.parse(cleaned) as { text?: string };
+        if (json?.text && json.text.trim()) {
+          return json.text.trim();
         }
       } catch {
-        return null;
+        const match = cleaned.match(/"text"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        if (match?.[1]) {
+          try {
+            return JSON.parse(`"${match[1]}"`).trim();
+          } catch {}
+        }
       }
-      return null;
-    };
-
-    const direct = tryParse(cleaned);
-    if (direct) return direct;
-
-    const extracted = cleaned.match(/\{[\s\S]*\}/);
-    if (extracted) {
-      const nested = tryParse(extracted[0]);
-      if (nested) return nested;
     }
 
-    const plain = cleaned.replace(/\{[\s\S]*\}/, '').trim();
-    return {
-      text: plain || 'Kayıtlarınıza göre net bir cevap çıkaramadım. Soruyu biraz daha somut yazar mısınız?',
-      options: [],
-    };
+    // Strip simple markdown bold markers for cleaner mobile bubble rendering
+    return cleaned.replace(/\*\*([^*]+)\*\*/g, '$1').trim();
   }
 
   private async buildUserContext(userId: string): Promise<{ language: string; summary: string }> {
@@ -324,24 +468,21 @@ ${context.summary}`;
     );
 
     const lines: string[] = [];
+    if (user?.name) {
+      lines.push(`User first name: ${user.name.trim().split(/\s+/)[0]}`);
+    }
+    if (user?.gender) {
+      lines.push(`Gender: ${user.gender}`);
+    }
+
     if (user?.birthYear) {
       const currentYear = new Date().getFullYear();
       const age = Math.max(13, currentYear - user.birthYear);
       let ageGroup = 'Genç Yetişkin (20-35 yaş)';
-      let clinicalFocus = 'Döngü düzenliliği, ovülasyon takibi, pik hormonal enerji, PMS yönetimi ve aktif yaşam.';
-      if (age < 20) {
-        ageGroup = 'Adolesan / Genç Kız (13-19 yaş)';
-        clinicalFocus = 'Nazik, teşvik edici ve eğitici üslup. İlk adet yıllarında döngü düzensizliği, ergenlik hormon değişimleri, cilt hassasiyetleri ve sınav/okul stresi doğaldır.';
-      } else if (age >= 36 && age <= 45) {
-        ageGroup = 'Olgun Dönem / Perimenopoz Geçişi (36-45 yaş)';
-        clinicalFocus = 'Döngü boyundaki doğal değişimler, progesteron dengesi, yumurtalık rezervi farkındalığı, kemik sağlığı, D vitamini ve kaliteli uyku.';
-      } else if (age > 45) {
-        ageGroup = 'Menopoz Geçişi & Olgun Sağlık (46+ yaş)';
-        clinicalFocus = 'Kardiyovasküler sağlık, sıcak basması yönetimi, kemik yoğunluğu desteği (kalsiyum/D vitamini), östrojen geçişi ve zihinsel dinginlik.';
-      }
-      lines.push(`KULLANICI YAŞI: ${age} yaşında (Doğum Yılı: ${user.birthYear}). Yaş Grubu: ${ageGroup}. Bu yaş grubuna özel klinik odak: ${clinicalFocus}`);
-    } else {
-      lines.push('User profile: Anonymous adult woman (Age not specified)');
+      if (age < 20) ageGroup = 'Adolesan / Genç (13-19 yaş)';
+      else if (age >= 36 && age <= 45) ageGroup = 'Olgun Dönem / Perimenopoz Geçişi (36-45 yaş)';
+      else if (age > 45) ageGroup = 'Menopoz Geçişi & Olgun Sağlık (46+ yaş)';
+      lines.push(`Age: ${age} (${ageGroup})`);
     }
 
     if (user?.heightCm && user?.weightKg) {
@@ -351,19 +492,27 @@ ${context.summary}`;
 
     if (isPregnancyActive && pregnancy) {
       const prog = calculatePregnancyProgress(pregnancy.lastMenstrualPeriod, pregnancy.dueDate);
-      lines.push(`PREGNANCY STATUS: ACTIVELY PREGNANT (Week ${prog.week}, approximately ${prog.daysRemaining} days remaining until estimated due date).`);
+      lines.push(`PREGNANCY STATUS: ACTIVELY PREGNANT (Week ${prog.week}, approx ${prog.daysRemaining} days remaining).`);
     } else {
-      lines.push(
-        'PREGNANCY STATUS: NOT PREGNANT. The user is currently NOT pregnant (she is not in pregnancy mode; any prior pregnancy has ended, is inactive, or not present). CRITICAL RULES: 1. NEVER address the user as pregnant. 2. NEVER mention fetal development, baby size, trimesters, or due dates. 3. Treat all questions strictly from the perspective of non-pregnant women\'s health, menstrual cycle, and wellness. 4. Even if prior chat messages in the history mentioned pregnancy or baby, completely ignore that past context because the pregnancy is now ended/inactive.',
-      );
+      lines.push('PREGNANCY STATUS: NOT PREGNANT. Do not treat the user as pregnant.');
     }
 
-    if (latestCycle) {
+    if (latestCycle && user?.gender !== 'male') {
       const cycleProg = calculateCycleProgress(latestCycle.startDate, latestCycle.cycleLength, latestCycle.periodLength);
-      lines.push(
-        `Latest cycle: cycle day ${cycleProg.currentCycleDay}, typical cycle length ${latestCycle.cycleLength} days, period length ${latestCycle.periodLength} days.`,
+      const est = estimateConceptionPercent(
+        cycleProg.currentCycleDay,
+        latestCycle.cycleLength,
+        latestCycle.periodLength,
       );
-    } else {
+      const daysToOv =
+        cycleProg.currentCycleDay <= est.ovulationDay
+          ? est.ovulationDay - cycleProg.currentCycleDay
+          : latestCycle.cycleLength - cycleProg.currentCycleDay + est.ovulationDay;
+      const daysToNextPeriod = Math.max(0, latestCycle.cycleLength - cycleProg.currentCycleDay + 1);
+      lines.push(
+        `Cycle: day ${cycleProg.currentCycleDay} of ${latestCycle.cycleLength} (typical period ${latestCycle.periodLength} days). Current phase: ${est.phase}. Estimated ovulation day: day ${est.ovulationDay} (${daysToOv} days away). Fertile window: days ${est.fertileStart}-${est.fertileEnd}. Estimated single-day conception probability TODAY: ~${est.percent}%. Days to next estimated period: ${daysToNextPeriod}.`,
+      );
+    } else if (user?.gender !== 'male') {
       lines.push('No period cycle logged yet.');
     }
 

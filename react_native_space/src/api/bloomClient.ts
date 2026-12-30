@@ -758,7 +758,29 @@ export function usePatchNotificationSettings() {
   return useMutation({
     mutationFn: (body: Record<string, unknown>) =>
       customFetch('/api/settings/notifications', { method: 'PATCH', body: JSON.stringify(body) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['/api/settings'] }),
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: ['/api/settings'] });
+      const prev = qc.getQueryData<Record<string, any>>(['/api/settings']);
+      qc.setQueryData<Record<string, any>>(['/api/settings'], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          notifications: {
+            ...(old.notifications || {}),
+            ...body,
+          },
+        };
+      });
+      return { prev };
+    },
+    onError: (_err, _body, ctx) => {
+      if (ctx?.prev) {
+        qc.setQueryData(['/api/settings'], ctx.prev);
+      }
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['/api/settings'] });
+    },
   });
 }
 
@@ -767,7 +789,27 @@ export function usePatchPrivacySettings() {
   return useMutation({
     mutationFn: (body: Record<string, unknown>) =>
       customFetch('/api/settings/privacy', { method: 'PATCH', body: JSON.stringify(body) }),
-    onSuccess: () => {
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: ['/api/settings'] });
+      const prev = qc.getQueryData<Record<string, any>>(['/api/settings']);
+      qc.setQueryData<Record<string, any>>(['/api/settings'], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          privacy: {
+            ...(old.privacy || {}),
+            ...body,
+          },
+        };
+      });
+      return { prev };
+    },
+    onError: (_err, _body, ctx) => {
+      if (ctx?.prev) {
+        qc.setQueryData(['/api/settings'], ctx.prev);
+      }
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['/api/settings'] });
       qc.invalidateQueries({ queryKey: ['/api/community/posts'] });
       qc.invalidateQueries({ queryKey: ['community'] });

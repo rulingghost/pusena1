@@ -36,6 +36,21 @@ export const AppImages = {
   artPcosBalance: require('@/assets/images/art_pcos_balance.jpg'),
   artFaqWisdom: require('@/assets/images/art_faq_wisdom.jpg'),
 
+  // Soft-3D claymorphic sculptural artworks (true alpha-transparent RGBA PNGs)
+  clayPelvicRelaxed: require('@/assets/images/clay_pelvic_relaxed.png'),
+  clayPelvicLifted: require('@/assets/images/clay_pelvic_lifted.png'),
+  clayWelcomeMascot: require('@/assets/images/clay_welcome_mascot.png'),
+  clayLotusOrb: require('@/assets/images/clay_lotus_orb.png'),
+  clayWaterDroplet: require('@/assets/images/clay_water_droplet.png'),
+  clayPoseYoga: require('@/assets/images/clay_pose_yoga.png'),
+  clayPoseWalk: require('@/assets/images/clay_pose_walk.png'),
+  clayPoseBreath: require('@/assets/images/clay_pose_breath.png'),
+  clayPoseCatcow: require('@/assets/images/clay_pose_catcow.png'),
+  clayPoseSquat: require('@/assets/images/clay_pose_squat.png'),
+  clayPoseBridge: require('@/assets/images/clay_pose_bridge.png'),
+  clayPosePilates: require('@/assets/images/clay_pose_pilates.png'),
+  clayPoseStretch: require('@/assets/images/clay_pose_stretch.png'),
+
   // Brand emblem
   pusenaLogo: require('@/assets/images/pusena-logo.png'),
 

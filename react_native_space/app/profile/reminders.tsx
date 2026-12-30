@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,15 @@ const OFFSET_LABELS: Record<number, string> = {
   1: '1 gün önce',
 };
 
+type FlagKey =
+  | 'medicationReminder'
+  | 'countdownReminder'
+  | 'periodReminder'
+  | 'specialDateReminder'
+  | 'pregnancyWeekly';
+
+type FlagState = Record<FlagKey, boolean>;
+
 export default function UnifiedRemindersScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -25,38 +34,92 @@ export default function UnifiedRemindersScreen() {
   useBloomAlertSync(true);
 
   const n = (settings?.notifications || {}) as Record<string, any>;
-  const [offsets, setOffsets] = useState<number[]>([7, 3, 1]);
+  const pendingCountsRef = useRef<Partial<Record<FlagKey | 'reminderOffsets', number>>>({});
+
+  const [flags, setFlags] = useState<FlagState>({
+    medicationReminder: n.medicationReminder !== false,
+    countdownReminder: n.countdownReminder !== false,
+    periodReminder: !!n.periodReminder,
+    specialDateReminder: !!n.specialDateReminder,
+    pregnancyWeekly: !!n.pregnancyWeekly,
+  });
+  const [offsets, setOffsets] = useState<number[]>(
+    Array.isArray(n.reminderOffsets) && n.reminderOffsets.length
+      ? n.reminderOffsets.filter((x: number) => x !== 30)
+      : [7, 3, 1],
+  );
 
   useEffect(() => {
-    if (Array.isArray(n.reminderOffsets) && n.reminderOffsets.length) {
-      setOffsets(n.reminderOffsets.filter((x: number) => x !== 30));
+    if (!settings?.notifications) return;
+    const notif = settings.notifications as Record<string, any>;
+    const pending = pendingCountsRef.current;
+
+    setFlags((prev) => ({
+      medicationReminder: pending.medicationReminder
+        ? prev.medicationReminder
+        : notif.medicationReminder !== false,
+      countdownReminder: pending.countdownReminder
+        ? prev.countdownReminder
+        : notif.countdownReminder !== false,
+      periodReminder: pending.periodReminder ? prev.periodReminder : !!notif.periodReminder,
+      specialDateReminder: pending.specialDateReminder
+        ? prev.specialDateReminder
+        : !!notif.specialDateReminder,
+      pregnancyWeekly: pending.pregnancyWeekly ? prev.pregnancyWeekly : !!notif.pregnancyWeekly,
+    }));
+
+    if (!pending.reminderOffsets && Array.isArray(notif.reminderOffsets)) {
+      setOffsets(notif.reminderOffsets.filter((x: number) => x !== 30));
     }
   }, [settings]);
 
-  const enabled = {
-    med: n.medicationReminder !== false,
-    countdown: n.countdownReminder !== false,
-    period: !!n.periodReminder,
-    special: !!n.specialDateReminder,
-    pregnancy: !!n.pregnancyWeekly,
-  };
-
-  const setFlag = (key: string, val: boolean) => {
+  const setFlag = (key: FlagKey, val: boolean) => {
     triggerHaptic('light');
-    patch.mutate({ [key]: val }, { onError: () => Alert.alert('Hata', 'Ayar kaydedilemedi.') });
+    const prevVal = flags[key];
+    setFlags((prev) => ({ ...prev, [key]: val }));
+    pendingCountsRef.current[key] = (pendingCountsRef.current[key] ?? 0) + 1;
+
+    patch.mutate(
+      { [key]: val },
+      {
+        onError: () => {
+          setFlags((prev) => ({ ...prev, [key]: prevVal }));
+          Alert.alert('Kaydedilemedi', 'Bildirim ayarı sunucuya kaydedilemedi.');
+        },
+        onSettled: () => {
+          const left = (pendingCountsRef.current[key] ?? 1) - 1;
+          pendingCountsRef.current[key] = Math.max(0, left);
+        },
+      },
+    );
   };
 
   const toggleOffset = (day: number) => {
     triggerHaptic('light');
+    const prevOffsets = offsets;
     const next = offsets.includes(day)
       ? offsets.filter((x) => x !== day)
       : [...offsets, day].sort((a, b) => b - a);
     setOffsets(next);
-    patch.mutate({ reminderOffsets: next }, { onError: () => Alert.alert('Hata', 'Alarm süreleri kaydedilemedi.') });
+    pendingCountsRef.current.reminderOffsets = (pendingCountsRef.current.reminderOffsets ?? 0) + 1;
+
+    patch.mutate(
+      { reminderOffsets: next },
+      {
+        onError: () => {
+          setOffsets(prevOffsets);
+          Alert.alert('Kaydedilemedi', 'Alarm süreleri sunucuya kaydedilemedi.');
+        },
+        onSettled: () => {
+          const left = (pendingCountsRef.current.reminderOffsets ?? 1) - 1;
+          pendingCountsRef.current.reminderOffsets = Math.max(0, left);
+        },
+      },
+    );
   };
 
   const rows: {
-    key: string;
+    key: FlagKey;
     title: string;
     hint: string;
     on: boolean;
@@ -67,7 +130,7 @@ export default function UnifiedRemindersScreen() {
       key: 'medicationReminder',
       title: 'İlaç ve vitamin saati',
       hint: 'Seçtiğiniz saatlerde günlük',
-      on: enabled.med,
+      on: flags.medicationReminder,
       color: colors.floTeal,
       icon: 'medkit-outline',
     },
@@ -75,15 +138,15 @@ export default function UnifiedRemindersScreen() {
       key: 'countdownReminder',
       title: 'Kalan gün hatırlatması',
       hint: OFFSET_LABELS[offsets[0]] ? 'Seçili sürelerde doğum ve regl' : 'Yukarıdan süre seçin',
-      on: enabled.countdown,
+      on: flags.countdownReminder,
       color: colors.primary,
       icon: 'hourglass-outline',
     },
     {
       key: 'periodReminder',
       title: 'Regl tahmini',
-      hint: 'Kalan gün bildirimine dahildir',
-      on: enabled.period,
+      hint: 'Yaklaşan regl günlerinde otomatik bildirim',
+      on: flags.periodReminder,
       color: colors.primary,
       icon: 'calendar-outline',
     },
@@ -91,7 +154,7 @@ export default function UnifiedRemindersScreen() {
       key: 'specialDateReminder',
       title: 'Özel günler',
       hint: 'Yıldönümü ve ortak tarihler',
-      on: enabled.special,
+      on: flags.specialDateReminder,
       color: colors.relationship,
       icon: 'heart-outline',
     },
@@ -99,7 +162,7 @@ export default function UnifiedRemindersScreen() {
       key: 'pregnancyWeekly',
       title: 'Haftalık gebelik özeti',
       hint: 'Sunucudan gönderilen haftalık not',
-      on: enabled.pregnancy,
+      on: flags.pregnancyWeekly,
       color: colors.accent,
       icon: 'mail-outline',
     },
@@ -166,9 +229,17 @@ export default function UnifiedRemindersScreen() {
       <RevealView delay={110}>
         <EditorialSectionHeader title="Bildirim türleri" />
         {rows.map((rem) => (
-          <View
+          <Pressable
             key={rem.key}
-            style={[styles.remCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={() => setFlag(rem.key, !rem.on)}
+            style={({ pressed }) => [
+              styles.remCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: rem.on ? rem.color + '44' : colors.border,
+                opacity: pressed ? 0.92 : 1,
+              },
+            ]}
           >
             <View style={[styles.iconCircle, { backgroundColor: rem.color + '18' }]}>
               <Ionicons name={rem.icon} size={20} color={rem.color} />
@@ -183,7 +254,7 @@ export default function UnifiedRemindersScreen() {
               trackColor={{ false: colors.border, true: rem.color }}
               thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
             />
-          </View>
+          </Pressable>
         ))}
       </RevealView>
 

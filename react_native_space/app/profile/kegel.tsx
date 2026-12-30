@@ -15,6 +15,7 @@ import {
 } from '@/src/components/ScreenShell';
 import { PulseRippleButton } from '@/src/components/AnimatedVisuals';
 import { PelvicFloorAnatomyVisual } from '@/src/components/PelvicFloorAnatomyVisual';
+import { getEmbossedSlab } from '@/src/theme/embossed';
 import { CelebrationBurst, RevealView, triggerHaptic } from '@/src/components/MotionKit';
 import { MedicalDisclaimer } from '@/src/components/MedicalDisclaimer';
 
@@ -50,7 +51,7 @@ const PROGRAMS: Record<
 const FEATURE_KEY = 'kegel_sessions';
 
 export default function KegelTrainerScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { user } = useAuth();
   const { data: pregnancy } = usePregnancyControllerGet({
     query: {
@@ -200,13 +201,13 @@ export default function KegelTrainerScreen() {
           image={AppImages.artKegelPelvic}
           kicker="Doğru kas, nazik güç"
           title="Pelvik tabanını tanı"
-          subtitle="Önce aşağıdaki anatomik haritada hangi kasın yukarı kalktığını izle"
+          subtitle="Önce aşağıdaki 3D anatomik modelde hangi kasın yukarı kalktığını izle"
           height={146}
           style={{ marginBottom: 14 }}
         />
       </RevealView>
 
-      {/* Interactive Anatomical Muscle Map — synced live to Squeeze / Relax */}
+      {/* Interactive 3D Clay Anatomical Muscle Map — synced live to Squeeze / Relax */}
       <RevealView delay={45}>
         <PelvicFloorAnatomyVisual
           phase={visualPhase}
@@ -224,12 +225,7 @@ export default function KegelTrainerScreen() {
 
       {/* Active Kegel Trainer Stage */}
       <RevealView delay={95} style={styles.trainerWrap}>
-        <View
-          style={[
-            styles.trainerCard,
-            { backgroundColor: colors.cardElevated, borderColor: colors.border },
-          ]}
-        >
+        <View style={[styles.trainerCard, getEmbossedSlab(colors, isDark, 28)]}>
           <View style={styles.phasePillRow}>
             <View
               style={[

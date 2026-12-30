@@ -7,6 +7,7 @@ import {
   type LivingThemeDefinition,
   type LivingThemeId,
 } from '@/src/theme/livingThemes';
+import { getBootSnapshot } from '@/src/utils/bootCache';
 
 type ThemeMode = 'system' | 'light' | 'dark';
 export type PaletteKind = 'female' | 'male';
@@ -103,15 +104,17 @@ function buildColors(
     floTeal: surface.floTeal,
     floTealLight: surface.floTealLight,
     gradient: surface.gradient,
-    gradientWarm: Colors.gradientWarm,
+    gradientWarm: isDark
+      ? ([surface.primary, surface.accent] as const)
+      : Colors.gradientWarm,
     gradientSoft: surface.gradient,
-    peach: Colors.peach,
-    lavender: isDark ? 'rgba(180, 160, 200, 0.18)' : Colors.lavender,
-    mint: Colors.mint,
-    blush: Colors.blush,
-    lilac: Colors.lilac,
-    roseGold: Colors.roseGold,
-    skyBlue: Colors.skyBlue,
+    peach: isDark ? 'rgba(232, 168, 140, 0.16)' : Colors.peach,
+    lavender: isDark ? 'rgba(180, 160, 215, 0.16)' : Colors.lavender,
+    mint: isDark ? 'rgba(110, 194, 168, 0.16)' : Colors.mint,
+    blush: isDark ? 'rgba(235, 134, 158, 0.16)' : Colors.blush,
+    lilac: isDark ? 'rgba(194, 164, 218, 0.16)' : Colors.lilac,
+    roseGold: isDark ? 'rgba(221, 169, 177, 0.22)' : Colors.roseGold,
+    skyBlue: isDark ? 'rgba(128, 184, 218, 0.16)' : Colors.skyBlue,
   };
 }
 
@@ -131,12 +134,21 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('light');
-  const [paletteKind, setPaletteKindState] = useState<PaletteKind>('female');
-  const [livingThemeId, setLivingThemeState] = useState<LivingThemeId>('sakura');
-  const [hasManualTheme, setHasManualTheme] = useState(false);
+  const initialBoot = getBootSnapshot();
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(initialBoot.themeMode);
+  const [paletteKind, setPaletteKindState] = useState<PaletteKind>(initialBoot.paletteKind);
+  const [livingThemeId, setLivingThemeState] = useState<LivingThemeId>(initialBoot.livingThemeId);
+  const [hasManualTheme, setHasManualTheme] = useState(initialBoot.hasManualTheme);
 
   useEffect(() => {
+    if (getBootSnapshot().hydrated) {
+      const snap = getBootSnapshot();
+      setThemeModeState(snap.themeMode);
+      setPaletteKindState(snap.paletteKind);
+      setLivingThemeState(snap.livingThemeId);
+      setHasManualTheme(snap.hasManualTheme);
+      return;
+    }
     Promise.all([
       AsyncStorage.getItem(THEME_KEY),
       AsyncStorage.getItem('pusena_palette_kind'),

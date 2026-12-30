@@ -10,7 +10,7 @@ import { LanguageProvider } from '@/src/contexts/LanguageContext';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { GenderThemeSync } from '@/src/components/GenderThemeSync';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
-import { loadApiBase } from '@/src/api/apiBase';
+import { preloadBootState } from '@/src/utils/bootCache';
 import { hydrateQueryCache, watchQueryCache } from '@/src/api/queryPersist';
 import { StatusBar, View } from 'react-native';
 import { AppAlertProvider } from '@/src/components/AppAlert';
@@ -23,16 +23,34 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 watchQueryCache(queryClient);
 
-/** Kayıtlı sunucu adresi ve tipografi fontları ilk ekran açılmadan önce yüklenir. */
+/** Kayıtlı sunucu adresi, tema, oturum, önbellek ve fontlar paralel yüklenir (en fazla 1.5sn). */
 function ApiBaseGate({ children }: { children: React.ReactNode }) {
-  const [apiReady, setApiReady] = useState(false);
+  const [bootReady, setBootReady] = useState(false);
+  const [fontTimeout, setFontTimeout] = useState(false);
   const [fontsLoaded, fontError] = useFonts(FontAssets);
 
   useEffect(() => {
-    Promise.all([loadApiBase(), hydrateQueryCache(queryClient)]).finally(() => setApiReady(true));
+    let active = true;
+    const cap = setTimeout(() => {
+      if (active) {
+        setBootReady(true);
+        setFontTimeout(true);
+      }
+    }, 1500);
+
+    preloadBootState(queryClient)
+      .catch(() => {})
+      .finally(() => {
+        if (active) setBootReady(true);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(cap);
+    };
   }, []);
 
-  const ready = apiReady && (fontsLoaded || Boolean(fontError));
+  const ready = bootReady && (fontsLoaded || Boolean(fontError) || fontTimeout);
 
   useEffect(() => {
     if (ready) {
@@ -89,9 +107,9 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <LanguageProvider>
-            <ApiBaseGate>
+        <ApiBaseGate>
+          <ThemeProvider>
+            <LanguageProvider>
               <AuthProvider>
                 <AppAlertProvider>
                   <PartnerLocationSync />
@@ -99,9 +117,9 @@ export default function RootLayout() {
                   <RootNavigator />
                 </AppAlertProvider>
               </AuthProvider>
-            </ApiBaseGate>
-          </LanguageProvider>
-        </ThemeProvider>
+            </LanguageProvider>
+          </ThemeProvider>
+        </ApiBaseGate>
       </QueryClientProvider>
     </ErrorBoundary>
   );

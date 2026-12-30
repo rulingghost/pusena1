@@ -56,6 +56,19 @@ const DEFAULT_CATEGORIES = [
   { id: 'mood', name: 'Ruh hali' },
 ];
 
+const FAKE_ATTRIBUTION_RE =
+  /\b(Dr\.|Doç\.|Prof\.|Uzm\.|Op\.|Psk\.|Dyt\.)|Tıp [Kk]urulu|Uzman incelemeli|Buket Tunç|Zeynep Kaya|Melis Erdem|Selin Demir|Derya Güneş|Selin Yıldız|Selin Yılmaz|Nazlı Ateş|Ceyda Aksoy|Emre Aydın|Deniz Arı/i;
+
+function cleanAuthor(raw?: string): string {
+  if (!raw || FAKE_ATTRIBUTION_RE.test(raw)) return 'Pusena Sağlık Editörleri';
+  return raw;
+}
+
+function cleanReviewedBy(raw?: string): string {
+  if (!raw || FAKE_ATTRIBUTION_RE.test(raw)) return 'Klinik Kaynak Özeti · ACOG & DSÖ Rehberleri';
+  return raw;
+}
+
 const FALLBACK_ARTICLES: ArticleItem[] = [
   {
     id: 'art-1',
@@ -63,8 +76,8 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
     subtitle: 'Foliküler evre regl ile başlar; östrojen yavaşça yükselirken enerji tazelenir',
     category: 'cycle',
     categoryName: 'Döngü ve hormonlar',
-    author: 'Dr. Zeynep Kaya',
-    authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+    author: 'Pusena Sağlık Editörleri',
+    authorTitle: 'Döngü ve Hormon Sağlığı Rehberi',
     readTime: '4 dk',
     hasAudio: false,
     summary: 'Foliküler evre adetin ilk gününde başlar ve yumurtlamaya kadar sürer. Enerji artışı genelde kanama bittikten sonra hissedilir.',
@@ -75,7 +88,7 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
       'Taze sebzeler, yeterli protein ve düzenli su tüketimi bu dönemi destekler. Olağan dışı şikayetlerde hekiminize danışın.',
     ],
     tags: ['Foliküler evre', 'Östrojen', 'Enerji'],
-    reviewedBy: 'Tıp kurulu incelemeli · Dr. Zeynep Kaya',
+    reviewedBy: 'Klinik Kaynak Özeti · ACOG & DSÖ Rehberleri',
   },
   {
     id: 'art-2',
@@ -83,8 +96,8 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
     subtitle: 'Regl öncesi hassas günlerde kendine şefkatli bir akşam rutini',
     category: 'mood',
     categoryName: 'Ruh hali ve uyku',
-    author: 'Uzm. Psk. Deniz Arı',
-    authorTitle: 'Klinik Psikolog',
+    author: 'Pusena Sağlık Editörleri',
+    authorTitle: 'Ruh Hali ve Uyku Rehberi',
     readTime: '4 dk',
     hasAudio: false,
     summary: 'Progesteronun yükseldiği luteal fazda duygusal hassasiyeti anlamak ve uykuyu korumak.',
@@ -94,7 +107,7 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
       'Duyguların yoğunlaşması hormonal geçişin doğal bir parçasıdır.',
     ],
     tags: ['Luteal evre', 'Ruh hali', 'Uyku'],
-    reviewedBy: 'Uzman incelemeli · Uzm. Psk. Deniz Arı',
+    reviewedBy: 'Klinik Kaynak Özeti · ACOG & DSÖ Rehberleri',
   },
   {
     id: 'art-3',
@@ -102,8 +115,8 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
     subtitle: 'Magnezyum, sıcak kompres, nefes ve bitkisel çayların sakinleştirici etkisi',
     category: 'wellness',
     categoryName: 'Beslenme ve yaşam',
-    author: 'Uzm. Dyt. Selin Yılmaz',
-    authorTitle: 'Beslenme Uzmanı',
+    author: 'Pusena Sağlık Editörleri',
+    authorTitle: 'Beslenme ve Yaşam Rehberi',
     readTime: '4 dk',
     hasAudio: false,
     summary: 'Adet öncesi gerginlik ve kasık ağrılarını günlük alışkanlıklarla yatıştırma rehberi.',
@@ -113,7 +126,7 @@ const FALLBACK_ARTICLES: ArticleItem[] = [
       'Kafeini azaltmak, magnezyumdan zengin gıdalar tüketmek ve kısa esneme hareketleri sancıyı hafifletmeye yardımcı olur.',
     ],
     tags: ['PMS', 'Bitki çayı', 'Magnezyum'],
-    reviewedBy: 'Uzman incelemeli · Uzm. Dyt. Selin Yılmaz',
+    reviewedBy: 'Klinik Kaynak Özeti · ACOG & DSÖ Rehberleri',
   },
 ];
 
@@ -312,10 +325,10 @@ export default function ArticlesScreen() {
               <Ionicons name="help-buoy-outline" size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
+              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={2}>
                 Sık sorulanlar
               </Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={1}>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={2}>
                 Hızlı yanıtlar
               </Text>
             </View>
@@ -337,10 +350,10 @@ export default function ArticlesScreen() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={1}>
+              <Text style={[styles.quickResTitle, { color: colors.text }]} numberOfLines={2}>
                 {male ? 'Partner rehberi' : 'Doğurganlık'}
               </Text>
-              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={1}>
+              <Text style={[styles.quickResSub, { color: colors.textMuted }]} numberOfLines={2}>
                 {male ? 'Destek önerileri' : 'Evre rehberi'}
               </Text>
             </View>
@@ -415,7 +428,7 @@ export default function ArticlesScreen() {
                     {articles[0].subtitle}
                   </Text>
                   <View style={styles.featuredMetaRow}>
-                    <Text style={[styles.authorName, { color: colors.text }]}>{articles[0].author}</Text>
+                    <Text style={[styles.authorName, { color: colors.text }]}>{cleanAuthor(articles[0].author)}</Text>
                     <Text style={[styles.readTimeBadge, { color: colors.primary }]}>
                       {articles[0].readTime} okuma
                     </Text>
@@ -457,7 +470,7 @@ export default function ArticlesScreen() {
 
                   <View style={styles.articleFooter}>
                     <Text style={[styles.articleAuthor, { color: colors.textSecondary }]} numberOfLines={1}>
-                      {item.author}
+                      {cleanAuthor(item.author)}
                     </Text>
                     <Pressable hitSlop={10} onPress={() => toggleBookmark(item.id)}>
                       <Ionicons
@@ -481,7 +494,7 @@ export default function ArticlesScreen() {
         visible={Boolean(activeArticle)}
         onClose={() => setActiveArticle(null)}
         title={activeArticle?.categoryName}
-        subtitle={activeArticle ? `${activeArticle.author} · ${activeArticle.readTime}` : undefined}
+        subtitle={activeArticle ? `${cleanAuthor(activeArticle.author)} · ${activeArticle.readTime}` : undefined}
       >
         {activeArticle && (
           <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 500 }}>
@@ -505,7 +518,7 @@ export default function ArticlesScreen() {
               <View style={[styles.reviewedBox, { backgroundColor: colors.accentLight }]}>
                 <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
                 <Text style={[styles.reviewedText, { color: colors.primary }]}>
-                  {activeArticle.reviewedBy}
+                  {cleanReviewedBy(activeArticle.reviewedBy)}
                 </Text>
               </View>
             ) : null}

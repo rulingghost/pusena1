@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "installCommand": "npm install --include=dev --no-audit --no-fund",
+  "buildCommand": "npx prisma generate && (test -n \"$DATABASE_URL\" && npx prisma db push --accept-data-loss --skip-generate && npx ts-node prisma/seed.ts || true) && npm run build",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "{dist/**,public/**,node_modules/.prisma/**,node_modules/@prisma/client/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
+}

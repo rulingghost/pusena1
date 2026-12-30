@@ -24,12 +24,19 @@ import { Colors } from '@/src/theme/colors';
 import { useLanguage } from '@/src/contexts/LanguageContext';
 import { getErrorMessage } from '@/src/api/customFetch';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { SeamlessClayVisual } from '@/src/components/SeamlessClayVisual';
+import {
+  CLAY_PORCELAIN_BG,
+  getEmbossedSlab,
+  getRaisedMedallion,
+  getRecessedWell,
+} from '@/src/theme/embossed';
 import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const { signup } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const router = useRouter();
 
@@ -111,6 +118,8 @@ export default function RegisterScreen() {
     }
   };
 
+  const cardSurface = isDark ? colors.card : CLAY_PORCELAIN_BG;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LivingThemeBackdrop subtle />
@@ -121,48 +130,56 @@ export default function RegisterScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingTop: Math.max(insets.top + 16, 36), paddingBottom: Math.max(insets.bottom + 32, 40) },
+            { paddingTop: Math.max(insets.top + 14, 30), paddingBottom: Math.max(insets.bottom + 32, 40) },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <RevealView delay={20} style={[styles.heroBanner, { borderColor: colors.border, backgroundColor: colors.card }]}>
-            <Image source={AppImages.artFertilityBloom} style={styles.heroImg} resizeMode="cover" />
-            <LinearGradient
-              colors={['rgba(24,14,18,0.08)', 'rgba(24,14,18,0.62)']}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={styles.heroInner}>
-              <View style={styles.logoHalo}>
-                <BrandLogo size={38} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.heroTitle}>
-                  {language === 'en' ? 'Create your account' : 'Hesap Oluştur'}
-                </Text>
-                <Text style={styles.heroSub}>
-                  {language === 'en'
-                    ? 'Your calm personal wellness space.'
-                    : 'Kişisel döngü ve sağlık alanını hazırla.'}
-                </Text>
-              </View>
+          <RevealView
+            delay={40}
+            style={[
+              styles.formCard,
+              getEmbossedSlab(colors, isDark, 34),
+              { backgroundColor: cardSurface },
+            ]}
+          >
+            <View style={{ alignItems: 'center', marginTop: -4 }}>
+              <SeamlessClayVisual
+                source={AppImages.clayWelcomeMascot}
+                size={132}
+                surfaceColor={CLAY_PORCELAIN_BG}
+                borderRadius={66}
+                motion="float"
+                duration={3600}
+                showContactShadow
+                isDark={isDark}
+                innerScale={1.12}
+              />
+              <Text style={[styles.regTitle, { color: colors.text }]}>
+                {language === 'en' ? 'Create your account' : 'Hesap Oluştur'}
+              </Text>
+              <Text style={[styles.regSub, { color: colors.textSecondary }]}>
+                {language === 'en'
+                  ? 'Your calm personal wellness space.'
+                  : 'Kişisel döngü ve özbakım alanını hazırla.'}
+              </Text>
             </View>
-          </RevealView>
 
-          {error ? (
-            <View style={[styles.errorBox, { backgroundColor: Colors.danger + '14', borderColor: Colors.danger + '38' }]}>
-              <Ionicons name="alert-circle" size={18} color={Colors.danger} />
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
+            {error ? (
+              <View style={[styles.errorBox, { backgroundColor: Colors.danger + '14', borderColor: Colors.danger + '38' }]}>
+                <Ionicons name="alert-circle" size={18} color={Colors.danger} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
 
-          <RevealView delay={90} style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>
                 {language === 'en' ? 'Name' : 'Adınız'}
               </Text>
-              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <View style={[styles.inputContainer, getRecessedWell(colors, isDark, false, 999)]}>
+                <View style={getRaisedMedallion(colors, isDark, 36)}>
+                  <Ionicons name="person-outline" size={16} color={colors.textSecondary} />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder={language === 'en' ? 'Your name' : 'Adınız'}
@@ -178,8 +195,10 @@ export default function RegisterScreen() {
 
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.email}</Text>
-              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <View style={[styles.inputContainer, getRecessedWell(colors, isDark, false, 999)]}>
+                <View style={getRaisedMedallion(colors, isDark, 36)}>
+                  <Ionicons name="mail-outline" size={16} color={colors.textSecondary} />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="ornek@eposta.com"
@@ -197,8 +216,10 @@ export default function RegisterScreen() {
 
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>{t.auth.password}</Text>
-              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <View style={[styles.inputContainer, getRecessedWell(colors, isDark, false, 999)]}>
+                <View style={getRaisedMedallion(colors, isDark, 36)}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder={language === 'en' ? 'At least 6 characters' : 'En az 6 karakter'}
@@ -210,7 +231,7 @@ export default function RegisterScreen() {
                   }}
                   secureTextEntry={!showPassword}
                 />
-                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={8} style={{ paddingRight: 4 }}>
                   <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
                 </Pressable>
               </View>
@@ -220,8 +241,10 @@ export default function RegisterScreen() {
               <Text style={[styles.label, { color: colors.textSecondary }]}>
                 {language === 'en' ? 'Age (optional)' : 'Yaşınız (isteğe bağlı)'}
               </Text>
-              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                <Ionicons name="calendar-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <View style={[styles.inputContainer, getRecessedWell(colors, isDark, false, 999)]}>
+                <View style={getRaisedMedallion(colors, isDark, 36)}>
+                  <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder={language === 'en' ? 'e.g. 26' : 'Örn. 26'}
@@ -425,9 +448,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
   },
+  regTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 24,
+    marginTop: 6,
+    letterSpacing: -0.2,
+  },
+  regSub: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.8,
+    marginTop: 2,
+    textAlign: 'center',
+  },
   formCard: {
-    borderRadius: 26,
-    borderWidth: 1,
     padding: 20,
     gap: 14,
   },
@@ -435,20 +468,21 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Fonts.sansSemiBold,
     fontSize: 12.5,
+    paddingLeft: 4,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 15,
-    paddingHorizontal: 14,
-    height: 50,
+    paddingLeft: 8,
+    paddingRight: 14,
+    height: 54,
+    gap: 10,
   },
   inputIcon: { marginRight: 10 },
   input: {
     flex: 1,
-    fontFamily: Fonts.sansRegular,
-    fontSize: 15,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14.5,
   },
   optionRow: {
     flexDirection: 'row',

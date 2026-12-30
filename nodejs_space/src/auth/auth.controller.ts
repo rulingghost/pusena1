@@ -2,7 +2,7 @@ import { Controller, Post, Get, Patch, Delete, Body, Req, Res, Query, UseGuards 
 import { ApiTags, ApiOperation, ApiOkResponse } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { SignupDto, LoginDto, RefreshTokenDto, ForgotPasswordDto, ResetPasswordDto, ChangePasswordDto, SetPasswordDto, DeleteAccountDto, AuthResponseDto, TokensResponseDto, MeResponseDto, ExchangeCodeDto, WebDeleteAccountDto, AppleAuthDto } from './dto/auth.dto';
+import { SignupDto, LoginDto, RefreshTokenDto, ForgotPasswordDto, ResetPasswordDto, ChangePasswordDto, SetPasswordDto, DeleteAccountDto, AuthResponseDto, TokensResponseDto, MeResponseDto, ExchangeCodeDto, WebDeleteAccountDto, WebDeleteAccountGoogleDto, AppleAuthDto } from './dto/auth.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { SuccessResponseDto, SuccessMessageResponseDto } from '../common/dto/success.dto';
 
@@ -93,6 +93,13 @@ export class AuthController {
     return this.authService.webDeleteAccount(dto);
   }
 
+  @Post('auth/web-delete-account-google')
+  @ApiOperation({ summary: 'Google doğrulaması sonrası web üzerinden hesabı kalıcı sil' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  async webDeleteAccountGoogle(@Body() dto: WebDeleteAccountGoogleDto): Promise<SuccessResponseDto> {
+    return this.authService.webDeleteAccountByGoogleToken(dto);
+  }
+
   @Post('auth/exchange-code')
   @ApiOperation({ summary: 'OAuth tek kullanımlık kodunu oturum tokenlarına çevir' })
   @ApiOkResponse({ type: AuthResponseDto })
@@ -108,9 +115,14 @@ export class AuthController {
   }
 
   @Get('auth/google')
-  async googleAuth(@Query('redirect_uri') redirectUri: string, @Res() res: Response): Promise<void> {
+  async googleAuth(
+    @Query('redirect_uri') redirectUri: string,
+    @Query('mode') mode: string | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
     try {
-      const url = this.authService.getGoogleAuthUrl(redirectUri);
+      const normalizedMode = mode === 'reset' || mode === 'web_delete' ? mode : 'login';
+      const url = this.authService.getGoogleAuthUrl(redirectUri, normalizedMode);
       res.redirect(url);
     } catch (err: any) {
       if (redirectUri && this.authService.isAllowedRedirectUri(redirectUri)) {
@@ -130,7 +142,7 @@ export class AuthController {
     try {
       const redirectUrl = await this.authService.handleGoogleCallback(code, state);
       res.redirect(redirectUrl);
-    } catch {
+    } catch (err: any) {
       let safeRedirectUri: string | null = null;
       try {
         const decoded = JSON.parse(Buffer.from(state, 'base64url').toString());
@@ -142,7 +154,7 @@ export class AuthController {
 
       if (safeRedirectUri) {
         const errorUrl = new URL(safeRedirectUri);
-        errorUrl.searchParams.set('error', 'auth_failed');
+        errorUrl.searchParams.set('error', err?.message || 'auth_failed');
         res.redirect(errorUrl.toString());
       } else {
         res.status(400).send('Kimlik doğrulama başarısız oldu veya geçersiz yönlendirme isteği.');

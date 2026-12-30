@@ -35,6 +35,10 @@ export class ArticlesService implements OnModuleInit {
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
   async onModuleInit() {
+    if (process.env.VERCEL) {
+      void this.loadPersistentOverrides();
+      return;
+    }
     await this.loadPersistentOverrides();
   }
 
@@ -61,6 +65,48 @@ export class ArticlesService implements OnModuleInit {
     } catch {}
   }
 
+  private static readonly FAKE_ATTRIBUTION_RE =
+    /\b(Dr\.|Doç\.|Prof\.|Uzm\.|Op\.|Psk\.|Dyt\.)|Tıp [Kk]urulu|Uzman incelemeli|Buket Tunç|Zeynep Kaya|Melis Erdem|Selin Demir|Derya Güneş|Selin Yıldız|Selin Yılmaz|Nazlı Ateş|Ceyda Aksoy|Emre Aydın|Deniz Arı/i;
+
+  private static readonly CATEGORY_AUTHOR_TITLES: Record<string, string> = {
+    cycle: 'Döngü & Hormon Sağlığı Rehberi',
+    fertility: 'Üreme Sağlığı Kaynak Özeti',
+    conception: 'Üreme Sağlığı Kaynak Özeti',
+    pregnancy: 'Gebelik & Anne Sağlığı Rehberi',
+    mood: 'Ruh Hali & Duygusal Denge Rehberi',
+    wellness: 'Beslenme & Yaşam Rehberi',
+    nutrition: 'Beslenme & Yaşam Rehberi',
+    fitness: 'Beden & Hareket Rehberi',
+  };
+
+  private sanitizeAttribution<T extends Record<string, any>>(item: T): T {
+    const out: Record<string, any> = { ...item };
+    const cat = typeof out.category === 'string' ? out.category : '';
+    const defaultTitle =
+      ArticlesService.CATEGORY_AUTHOR_TITLES[cat] ?? 'Beden & Hareket Rehberi';
+
+    if (typeof out.author === 'string' && ArticlesService.FAKE_ATTRIBUTION_RE.test(out.author)) {
+      out.author = 'Pusena Sağlık Editörleri';
+      out.authorTitle = defaultTitle;
+    }
+    if (
+      typeof out.authorTitle === 'string' &&
+      ArticlesService.FAKE_ATTRIBUTION_RE.test(out.authorTitle)
+    ) {
+      out.authorTitle = defaultTitle;
+    }
+    if (
+      typeof out.reviewedBy === 'string' &&
+      ArticlesService.FAKE_ATTRIBUTION_RE.test(out.reviewedBy)
+    ) {
+      out.reviewedBy = 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri';
+    }
+    if (typeof out.doctor === 'string' && ArticlesService.FAKE_ATTRIBUTION_RE.test(out.doctor)) {
+      out.doctor = 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)';
+    }
+    return out as T;
+  }
+
   private applyOverrides(overrides: {
     articles?: Record<string, Partial<ArticleItem>>;
     faqs?: Record<string, any>;
@@ -70,14 +116,18 @@ export class ArticlesService implements OnModuleInit {
       this.overrides.articles = { ...this.overrides.articles, ...overrides.articles };
       for (const [id, patch] of Object.entries(overrides.articles)) {
         const idx = this.articles.findIndex((a) => a.id === id);
-        if (idx !== -1) this.articles[idx] = { ...this.articles[idx], ...patch };
+        if (idx !== -1) {
+          this.articles[idx] = this.sanitizeAttribution({ ...this.articles[idx], ...patch });
+        }
       }
     }
     if (overrides.faqs) {
       this.overrides.faqs = { ...this.overrides.faqs, ...overrides.faqs };
       for (const [id, patch] of Object.entries(overrides.faqs)) {
         const idx = this.faqs.findIndex((f) => f.id === id);
-        if (idx !== -1) this.faqs[idx] = { ...this.faqs[idx], ...patch };
+        if (idx !== -1) {
+          this.faqs[idx] = this.sanitizeAttribution({ ...this.faqs[idx], ...patch });
+        }
       }
     }
     if (overrides.myths) {
@@ -115,8 +165,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Foliküler evre regl ile başlar; östrojen yavaş yükselir',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '4 dk',
       hasAudio: false,
       audioDuration: '5:20',
@@ -128,7 +178,7 @@ export class ArticlesService implements OnModuleInit {
         'Beslenme: yeşil yapraklılar, protein ve sağlıklı yağlar yeterlidir. Tek bir “süper besin” döngüyü değiştirmez. Bilgiler geneldir; şikayetiniz varsa hekime danışın.',
       ],
       tags: ['Foliküler Evre', 'Östrojen', 'Enerji', 'Hormonlar'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-2',
@@ -136,8 +186,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Servikal akıntı, bazal sıcaklık ve vücudun verdiği 5 temel sinyal',
       category: 'fertility',
       categoryName: 'Beden & Cinsellik',
-      author: 'Prof. Dr. Melis Erdem',
-      authorTitle: 'Üreme Sağlığı ve Tüp Bebek Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '5 dk',
       hasAudio: false,
       audioDuration: '6:10',
@@ -149,7 +199,7 @@ export class ArticlesService implements OnModuleInit {
         'Hafif kasık ağrısı (Mittelschmerz) ve koku duyarlılığında artış da diğer yaygın ipuçları arasındadır.'
       ],
       tags: ['Ovülasyon', 'Doğurganlık', 'Akıntı', 'BBT'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-3',
@@ -157,8 +207,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Sağlıklı bir gebelik için döllenmeden en az 3 ay önce bilinmesi gerekenler',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Perinatoloji ve Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Nöral tüp gelişiminden hücre yenilenmesine folik asit ve mikrobesinlerin hayati rolleri.',
@@ -168,7 +218,7 @@ export class ArticlesService implements OnModuleInit {
         'Bununla birlikte D Vitamini, Omega-3 (DHA/EPA), Demir ve Çinko düzeylerinizi kan testiyle kontrol ettirmeniz sürecin konforunu artıracaktır.'
       ],
       tags: ['Folik Asit', 'Gebelik', 'Vitaminler', 'Bebek Sağlığı'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-4',
@@ -176,8 +226,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Progesteron etkisi, kaygı yönetimi ve kendinize şefkat göstermenin yolları',
       category: 'mood',
       categoryName: 'Ruh Hali & Zihin',
-      author: 'Uzm. Psk. Derya Güneş',
-      authorTitle: 'Klinik Psikolog & Çift Terapisti',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Ruh Hali & Duygusal Denge Rehberi',
       readTime: '4 dk',
       hasAudio: false,
       audioDuration: '4:45',
@@ -188,7 +238,7 @@ export class ArticlesService implements OnModuleInit {
         'Bu günlerde yoğun kardiyo yerine nefes çalışmaları, yürüyüş, magnezyum zengini besinler ve ılık banyolar sinir sisteminizi dengeler.'
       ],
       tags: ['PMS', 'Luteal Evre', 'Ruh Hali', 'Magnezyum'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Psk. Derya Güneş',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-5',
@@ -196,8 +246,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Adet döneminden ovülasyona hangi sporu yapmalısınız?',
       category: 'fitness',
       categoryName: 'Beslenme & Egzersiz',
-      author: 'Buket Tunç',
-      authorTitle: 'Kadın Fizyolojisi & Bütünsel Egzersiz Koçu',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Beden & Hareket Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Hormonal ritminize uyum sağlayarak daha fazla kalori yakın, yorgunluğu önleyin ve gücünüzü artırın.',
@@ -209,7 +259,7 @@ export class ArticlesService implements OnModuleInit {
         'Luteal evre: yorgunluk normal olabilir. Yürüyüş, pilates ve kısa antrenman daha sürdürülebilirdir. Bu bir antrenman programı değil, genel eğilimdir.',
       ],
       tags: ['Egzersiz', 'Döngü Senkronizasyonu', 'Pilates', 'Kardiyo'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Buket Tunç',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-6',
@@ -217,8 +267,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Cinsel istek, döngü ihtiyaçları ve duygusal yakınlığı güçlendirmek',
       category: 'fertility',
       categoryName: 'Beden & Cinsellik',
-      author: 'Dr. Ceyda Aksoy',
-      authorTitle: 'Cinsel Sağlık Danışmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '3 dk',
       hasAudio: false,
       audioDuration: '3:50',
@@ -229,7 +279,7 @@ export class ArticlesService implements OnModuleInit {
         'İletişimde "Ben" dili kullanmak ("Bugün biraz halsiz hissediyorum ve sarılmaya ihtiyacım var") ilişkinizde derin bir güven yaratır.'
       ],
       tags: ['İletişim', 'Cinsellik', 'Partner', 'Yakınlık'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Ceyda Aksoy',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-7',
@@ -237,8 +287,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Progesteron yükselişi ve PMS öncesi enerji düşüşünün bilimsel açıklaması',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Dr. Ceyda Aksoy',
-      authorTitle: 'Kadın Sağlığı Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '4 dk',
       hasAudio: false,
       summary: 'Ovülasyondan regle kadar geçen luteal evrede progesteron artışı enerji ve ruh halinizi nasıl etkiler?',
@@ -249,7 +299,7 @@ export class ArticlesService implements OnModuleInit {
         'Demir eksikliği varsa bu dönemde yorgunluk daha belirgin olabilir. Kan testi ile kontrol ettirmek faydalıdır.',
       ],
       tags: ['Luteal Evre', 'PMS', 'Progesteron', 'Yorgunluk'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Ceyda Aksoy',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-8',
@@ -257,8 +307,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Anemi riski, kan tahlili ve beslenme önerileri',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Uzm. Dyt. Selin Yıldız',
-      authorTitle: 'Klinik Beslenme Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Gebelikte kan hacmi artışı demir ihtiyacını yükseltir. Eksiklik belirtilerini tanıyın ve önleyin.',
@@ -269,7 +319,7 @@ export class ArticlesService implements OnModuleInit {
         'Doktorunuzun önerdiği demir takviyesini aç karnına almayın; mide bulantısını artırabilir.',
       ],
       tags: ['Demir', 'Anemi', 'Beslenme', 'Hamilelik'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yıldız',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-9',
@@ -277,8 +327,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Beyaz, sarı, yeşil ve kahverengi akıntıların olası nedenleri',
       category: 'fertility',
       categoryName: 'Beden & Cinsellik',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Akıntı rengi ve kıvamı döngünüzün evresini ve olası sağlık durumlarını yansıtabilir.',
@@ -289,7 +339,7 @@ export class ArticlesService implements OnModuleInit {
         'Kahverengi lekelenme regl öncesi/sonrası veya implantasyon döneminde görülebilir; şiddetli kanama farklıdır.',
       ],
       tags: ['Akıntı', 'Servikal Mukus', 'Sağlık', 'Ovülasyon'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-10',
@@ -297,8 +347,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Kortizol, gecikmiş regl ve amenore hakkında bilmeniz gerekenler',
       category: 'mood',
       categoryName: 'Ruh Hali & Zihin',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Ruh Hali & Duygusal Denge Rehberi',
       readTime: '4 dk',
       hasAudio: false,
       summary: 'Kronik stres hipotalamus-hipofiz-ovaryen ekseni baskılayarak regl gecikmesine neden olabilir.',
@@ -309,7 +359,7 @@ export class ArticlesService implements OnModuleInit {
         'Nefes egzersizi, düzenli uyku, hafif egzersiz ve sosyal destek stres yönetiminde etkilidir.',
       ],
       tags: ['Stres', 'Amenore', 'Döngü', 'Ruh Hali'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-11',
@@ -317,8 +367,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Hangi aktiviteler güvenli, hangilerinden kaçınmalısınız?',
       category: 'fitness',
       categoryName: 'Beslenme & Egzersiz',
-      author: 'Buket Tunç',
-      authorTitle: 'Hamilelik Pilates Eğitmeni',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Beden & Hareket Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Düzenli egzersiz gebelikte enerji, uyku ve doğuma hazırlık açısından faydalıdır; doğru türü seçmek önemlidir.',
@@ -329,7 +379,7 @@ export class ArticlesService implements OnModuleInit {
         'Pelvik taban (Kegel) egzersizleri doğum öncesi ve sonrası için özellikle değerlidir.',
       ],
       tags: ['Egzersiz', 'Hamilelik', 'Pilates', 'Güvenlik'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Buket Tunç',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-12',
@@ -337,8 +387,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Fiziksel iyileşme, emzirme ve duygusal değişimler',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'Lohusalık döneminde vücudunuzun geçirdiği değişimleri anlamak iyileşme sürecini kolaylaştırır.',
@@ -349,7 +399,7 @@ export class ArticlesService implements OnModuleInit {
         'Ağır kaldırmaktan, tampon kullanımından ve cinsel ilişkiden doktor onayına kadar kaçının.',
       ],
       tags: ['Lohusalık', 'Doğum Sonrası', 'Emzirme', 'İyileşme'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-13',
@@ -357,8 +407,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'LH pikini yakalamak, doğru saat seçimi ve sonuçları yorumlama rehberi',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Prof. Dr. Melis Erdem',
-      authorTitle: 'Üreme Sağlığı ve Tüp Bebek Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'Ovülasyon testleri idrardaki LH hormonu artışını ölçerek yumurtlamadan 24-36 saat önce sizi uyarır. Doğru kullanıldığında doğurganlık penceresini netleştirir.',
@@ -372,7 +422,7 @@ export class ArticlesService implements OnModuleInit {
         'Önemli sınır: Pozitif LH testi yumurtlamanın kesin gerçekleştiğini kanıtlamaz, yalnızca tetiklendiğini gösterir. Yumurtlamayı doğrulamak için bazal vücut sıcaklığı takibi veya döngünün 21. günü civarında bakılan progesteron ölçümü kullanılır. Üst üste 3 döngüde hiç pozitif sonuç alamıyorsanız hekiminize başvurun.',
       ],
       tags: ['Ovülasyon Testi', 'LH', 'Doğurganlık Penceresi', 'Gebe Kalma'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-14',
@@ -380,8 +430,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Ovülasyondan test gününe kadar bedeninizde gerçekten neler oluyor?',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Perinatoloji ve Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Yumurtlama ile gebelik testi arasındaki iki hafta, hem fizyolojik hem duygusal olarak yoğun bir dönemdir. Bu süreçte hangi belirtiler anlamlı, hangileri yanıltıcıdır?',
@@ -395,7 +445,7 @@ export class ArticlesService implements OnModuleInit {
         'Duygusal yönetim: Bu iki hafta birçok kişi için döngünün en zorlayıcı kısmıdır. Takvimi sürekli kontrol etmek yerine günlük rutin, nefes çalışmaları, hafif yürüyüş ve partnerle açık iletişim kaygıyı belirgin şekilde azaltır. Testin sonucu ne olursa olsun tek bir döngü, doğurganlığınız hakkında nihai bir bilgi vermez.',
       ],
       tags: ['2WW', 'Luteal Evre', 'İmplantasyon', 'Gebelik Belirtileri'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-15',
@@ -403,8 +453,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Yaşam tarzı, insülin direnci yönetimi ve ovülasyon indüksiyonu',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Prof. Dr. Melis Erdem',
-      authorTitle: 'Üreme Endokrinolojisi Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '8 dk',
       hasAudio: false,
       summary: 'Polikistik over sendromu ovülasyon bozukluğunun en sık nedenidir; ancak doğru tedavi basamaklarıyla PCOS olan kadınların büyük kısmı gebe kalabilir.',
@@ -419,7 +469,7 @@ export class ArticlesService implements OnModuleInit {
         'Umut verici gerçek: PCOS bir kısırlık teşhisi değildir. Düzenli takip, yaşam tarzı düzenlemesi ve gerektiğinde tedavi ile PCOS tanılı kadınların büyük bölümü çocuk sahibi olur.',
       ],
       tags: ['PCOS', 'İnsülin Direnci', 'Ovülasyon İndüksiyonu', 'Doğurganlık'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-16',
@@ -427,8 +477,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Isı, beslenme, uyku ve alışkanlıkların sperm sağlığına etkisi',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Doç. Dr. Emre Aydın',
-      authorTitle: 'Üroloji ve Androloji Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'İnfertilite vakalarının yaklaşık yarısında erkek faktörü rol oynar. Sperm üretimi 72-90 günde tamamlandığı için bugün yapılan değişiklikler 3 ay içinde ölçülebilir fark yaratır.',
@@ -445,7 +495,7 @@ export class ArticlesService implements OnModuleInit {
         'Ne zaman doktora? 12 ay (kadın 35 yaş üzerindeyse 6 ay) korunmasız denemeye rağmen gebelik oluşmadıysa spermiyogram yapılmalıdır. Test öncesi 2-5 gün cinsel perhiz gerekir ve tek bir anormal sonuç kesin tanı değildir; 2-3 hafta arayla tekrar edilir.',
       ],
       tags: ['Sperm Kalitesi', 'Erkek Faktörü', 'Spermiyogram', 'Partner'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Doç. Dr. Emre Aydın',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-17',
@@ -453,8 +503,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Ovülasyonu doğrulamak için en ekonomik ve güvenilir yöntem',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Dr. Ceyda Aksoy',
-      authorTitle: 'Kadın Sağlığı ve Doğurganlık Farkındalığı Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'BBT takibi yumurtlamayı önceden haber vermez ama gerçekleştiğini doğrular ve luteal evre uzunluğunuzu gösterir. Doğru teknikle tutulan bir grafik çok değerli bilgi taşır.',
@@ -469,7 +519,7 @@ export class ArticlesService implements OnModuleInit {
         'Grafiğinizi hekiminize götürün: 2-3 döngülük düzenli tutulmuş bir BBT grafiği; anovülasyon, kısa luteal evre veya düzensiz döngü şüphesinde hekiminizin tanıya ulaşmasını hızlandıran somut bir veri kaynağıdır.',
       ],
       tags: ['BBT', 'Bazal Sıcaklık', 'Ovülasyon Doğrulama', 'Luteal Evre'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Ceyda Aksoy',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-18',
@@ -477,8 +527,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Ağrının ötesinde: gebe kalma sürecine etkisi ve tedavi seçenekleri',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Prof. Dr. Melis Erdem',
-      authorTitle: 'Kadın Hastalıkları ve Üreme Cerrahisi Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '8 dk',
       hasAudio: false,
       summary: 'Endometriozis üreme çağındaki kadınların yaklaşık %10\'unu etkiler. Doğurganlığı azaltabilir ancak endometriozisi olan kadınların çoğu gebe kalabilir.',
@@ -494,7 +544,7 @@ export class ArticlesService implements OnModuleInit {
         'Ne zaman uzmana? Adet ağrısı günlük yaşamınızı aksatıyorsa veya 6-12 aydır gebe kalamıyorsanız endometriozis deneyimi olan bir merkeze başvurmak tanı gecikmesini önler.',
       ],
       tags: ['Endometriozis', 'Pelvik Ağrı', 'İnfertilite', 'Laparoskopi'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-19',
@@ -502,8 +552,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'hCG mantığı, doğru zamanlama ve silik çizgiyi yorumlamak',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Gebelik testleri hCG hormonunu ölçer. Doğru sonuç için zamanlama, idrar yoğunluğu ve testin duyarlılığı belirleyicidir.',
@@ -517,7 +567,7 @@ export class ArticlesService implements OnModuleInit {
         'Pozitif sonuçtan sonra: Folik asit kullanımına devam edin, sigara ve alkolü tamamen bırakın, reçetesiz ilaç kullanmadan önce hekiminize danışın. İlk ultrason için genellikle 6-8. haftalar arası randevu planlanır; şiddetli tek taraflı ağrı veya yoğun kanama varsa acil değerlendirme gerekir.',
       ],
       tags: ['Gebelik Testi', 'hCG', 'Beta hCG', 'Adet Gecikmesi'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-20',
@@ -525,8 +575,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Fiziksel iyileşme, duygusal süreç ve doğru zamanlama',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Perinatoloji ve Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'Gebeliklerin yaklaşık %10-20\'si erken düşükle sonuçlanır ve çoğu nedeni önlenemez kromozom hatalarıdır. Yeniden denemek için bedenin ve duyguların hazır olması gerekir.',
@@ -540,7 +590,7 @@ export class ArticlesService implements OnModuleInit {
         'İstatistiksel gerçek: Tek bir erken kayıp yaşamış kadınların büyük çoğunluğu, sonraki gebelikte sağlıklı bir bebek dünyaya getirir. Üç kayıp sonrasında bile canlı doğum şansı ciddi biçimde korunur. Bu süreçte kendinize karşı şefkatli olmak, sürecin tıbbi kısmı kadar önemlidir.',
       ],
       tags: ['Düşük', 'Gebelik Kaybı', 'Yas', 'Yeniden Deneme'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-21',
@@ -548,8 +598,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'TSH, hipotiroidi, hashimoto ve doğurganlık üzerindeki etkileri',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Doç. Dr. Nazlı Ateş',
-      authorTitle: 'Endokrinoloji ve Metabolizma Hastalıkları Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'Tiroid, adet döngüsünün sessiz düzenleyicisidir. Hafif bir işlev bozukluğu bile düzensiz döngü, ovülasyon sorunları ve gebelik kaybı riskiyle ilişkilendirilir.',
@@ -564,7 +614,7 @@ export class ArticlesService implements OnModuleInit {
         'İlaç kullanımında pratik nokta: Levotiroksin aç karnına, en az 30-60 dakika yemekten önce alınmalı; demir, kalsiyum takviyeleri ve kahve ile arasında 4 saat bırakılmalıdır. Aksi hâlde emilim düşer ve tedavi yetersiz kalır.',
       ],
       tags: ['Tiroid', 'TSH', 'Hashimoto', 'Döngü Düzensizliği'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Doç. Dr. Nazlı Ateş',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-22',
@@ -572,8 +622,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Kan şekeri dengesi, sağlıklı yağlar ve gebelik öncesi tabak modeli',
       category: 'fitness',
       categoryName: 'Beslenme & Egzersiz',
-      author: 'Uzm. Dyt. Selin Yıldız',
-      authorTitle: 'Klinik Beslenme Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Beden & Hareket Rehberi',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'Akdeniz tipi beslenme, doğurganlık üzerinde en güçlü bilimsel desteğe sahip modeldir; hem ovülasyon kalitesini hem sperm sağlığını olumlu etkiler.',
@@ -589,7 +639,7 @@ export class ArticlesService implements OnModuleInit {
         'Partner de dahil olsun: Sperm parametreleri de aynı beslenme örüntüsünden fayda görür. Mutfağı ortak bir proje hâline getirmek, değişikliğin kalıcı olma şansını belirgin biçimde artırır.',
       ],
       tags: ['Akdeniz Diyeti', 'Doğurganlık', 'Beslenme', 'Folik Asit'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yıldız',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-23',
@@ -597,8 +647,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Lochia kanaması, rahim toparlanması, hormon düşüşü ve duygusal dalgalanmalar',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Perinatoloji ve Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Doğum sonrası ilk 42 gün (puerperium), kadının gebelik öncesi haline dönüş sürecidir. Hem fiziksel hem duygusal iyileşme adım adım gerçekleşir.',
@@ -609,7 +659,7 @@ export class ArticlesService implements OnModuleInit {
         'Pelvik Taban ve İdrar Kontrolü: Doğum şekli ne olursa olsun pelvik taban kasları gebelikte gevşer. Doğumdan birkaç gün sonra hafif Kegel egzersizlerine başlamak toparlanmayı hızlandırır ve ileride oluşabilecek idrar kaçırma riskini önler.',
       ],
       tags: ['Lohusalık', 'Doğum Sonrası', 'Lochia', 'Baby Blues', 'Pelvik Taban'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-24',
@@ -617,8 +667,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Rotterdam kriterleri, insülin direnci, beslenme stratejisi ve inositol desteği',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Doç. Dr. Nazlı Ateş',
-      authorTitle: 'Endokrinoloji ve Metabolizma Hastalıkları Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '7 dk',
       hasAudio: false,
       summary: 'PCOS bir kısırlık cezası değil, metabolik ve hormonal bir durumdur. Doğru yaşam tarzı adımlarıyla döngü düzeni ve ovülasyon geri kazanılabilir.',
@@ -629,7 +679,7 @@ export class ArticlesService implements OnModuleInit {
         'Kanıta Dayalı Takviyeler: Myo-inositol ve D-chiro-inositol kombinasyonu (40:1 oranında), insülin reseptör sinyallerini düzelterek adet düzenliliğini ve yumurta kalitesini destekleyen güçlü bilimsel kanıtlara sahiptir. Doktorunuza danışarak kullanılabilir.',
       ],
       tags: ['PCOS', 'Polikistik Over', 'İnsülin Direnci', 'İnositol', 'Döngü'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Doç. Dr. Nazlı Ateş',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-25',
@@ -637,8 +687,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Normal adet sancısı ile endometriozis ağrısı arasındaki 5 kritik fark',
       category: 'fertility',
       categoryName: 'Beden & Cinsellik',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Rahim iç dokusunun rahim dışında yerleşmesiyle seyreden endometriozis, kadınların %10\'unu etkiler. Erken teşhis yaşam kalitesini korur.',
@@ -649,7 +699,7 @@ export class ArticlesService implements OnModuleInit {
         'Bütünsel Yaklaşım: Anti-enflamatuar Akdeniz diyeti, glüten ve işlenmiş şekeri azaltmak, kurkumin ve omega-3 desteği enflamatuar sitokinleri baskılayarak ağrıyı hafifletmede medikal tedaviyi destekler.',
       ],
       tags: ['Endometriozis', 'Çikolata Kisti', 'Adet Ağrısı', 'Dismenore'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-26',
@@ -657,8 +707,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Sıvı dengesi, kaliteli kalori ihtiyacı, prolaktin ve mastitten korunma',
       category: 'fitness',
       categoryName: 'Beslenme & Egzersiz',
-      author: 'Uzm. Dyt. Selin Yıldız',
-      authorTitle: 'Klinik Beslenme Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Beden & Hareket Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Anne sütü üretimi günde yaklaşık 500 kcal ekstra enerji gerektirir. Sütü artıran en önemli faktör doğru emzirme sıklığı ve yeterli sıvı alımıdır.',
@@ -669,7 +719,7 @@ export class ArticlesService implements OnModuleInit {
         'Tıkanıklık ve Mastit: Memede kızarıklık, sert kitle ve ateş hissedilirse ılık kompres, sık emzirme ve memeyi çene hizasından boşaltma uygulanmalıdır. Enfeksiyon tablosunda hekime danışılmalıdır.',
       ],
       tags: ['Emzirme', 'Anne Sütü', 'Laktasyon', 'Beslenme', 'Mastit'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yıldız',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-27',
@@ -677,8 +727,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Laktobasil dengesi, pH 3.8-4.5 önemi ve vajinal duşun riskleri',
       category: 'fertility',
       categoryName: 'Beden & Cinsellik',
-      author: 'Dr. Ceyda Aksoy',
-      authorTitle: 'Kadın Sağlığı Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Sağlıklı bir vajinal ekosistem, enfeksiyonlara karşı en güçlü kalkandır. Doğal pH dengesini korumanın kanıtlanmış yolları.',
@@ -689,7 +739,7 @@ export class ArticlesService implements OnModuleInit {
         'Probiyotikler ve Beslenme: Fermente gıdalar (kefir, ev yoğurdu, turşu) ve kadın sağlığına özel Laktobasil rhamnosus/reuteri suşları vajinal mikrobiyotayı güçlendirir.',
       ],
       tags: ['Vajinal Flora', 'Mikrobiyota', 'Mantar', 'pH Dengesi', 'Kadın Sağlığı'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Ceyda Aksoy',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-28',
@@ -697,8 +747,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Östrojen dalgalanmaları, sıcak basması, uyku hijyeni ve kemik sağlığı',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Menopoz bir gecede gerçekleşmez; 4-8 yıl sürebilen perimenopoz evresinde vücudu anlamak ve doğru yaşam tarzıyla bu dönemi canlı ve zinde geçirmek mümkündür.',
@@ -709,7 +759,7 @@ export class ArticlesService implements OnModuleInit {
         'Cinsel Sağlık ve Kuruluk: Östrojen azaldıkça vajinal mukoza incelir ve kuruluk oluşabilir. Su bazlı veya hiyalüronik asit içeren nemlendiriciler konforu anında geri kazandırır.',
       ],
       tags: ['Perimenopoz', 'Menopoz', 'Sıcak Basması', 'Osteoporoz', 'Östrojen'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-29',
@@ -717,8 +767,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: '32. haftadan itibaren anne, bebek ve refakatçi için gereken her şey',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Dr. Selin Demir',
-      authorTitle: 'Perinatoloji ve Kadın Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Doğumun ne zaman başlayacağı tam olarak kestirilemez; 32-34. haftalarda hazır bir doğum çantası anneyi stresten uzaklaştırır.',
@@ -729,7 +779,7 @@ export class ArticlesService implements OnModuleInit {
         'Hastaneye Ne Zaman Gidilmeli?: Düzenli aralıklarla (5 dakikada bir gelen, 45-60 saniye süren) doğum kasılmaları başladığında, su geldiğinde (amniyon sıvısı sızıntısı) veya vajinal kanama durumunda vakit kaybetmeden hastaneye geçilmelidir.',
       ],
       tags: ['Doğum Çantası', 'Hastane Hazırlığı', 'Yenidoğan', 'Doğum', 'Lohusa'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Selin Demir',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-30',
@@ -737,8 +787,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Normal PMS ile PMDD farkı, serotonin duyarlılığı ve bilişsel destek',
       category: 'mood',
       categoryName: 'Ruh Hali & Zihin',
-      author: 'Uzm. Psk. Derya Güneş',
-      authorTitle: 'Klinik Psikolog & Çift Terapisti',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Ruh Hali & Duygusal Denge Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'PMDD, adet öncesinde yaşanan yoğun öfke, umutsuzluk ve anksiyete ile karakterize klinik bir durumdur. Bir irade zayıflığı değil, biyolojik bir duyarlılıktır.',
@@ -749,7 +799,7 @@ export class ArticlesService implements OnModuleInit {
         'Tedavi ve Özbakım: Döngü günlüğü tutarak semptomları belgelemek ilk adımdır. Magnezyum glisinat, B6 vitamini ve kalsiyum takviyesi sinir sistemini yatıştırır. Bilişsel davranışçı terapi ve hekim kontrolünde SSRI desteği yaşamı normale döndürür.',
       ],
       tags: ['PMDD', 'Şiddetli PMS', 'Duygudurum', 'Serotonin', 'Psikoloji'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Psk. Derya Güneş',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-31',
@@ -757,8 +807,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Hemoglobin vs. ferritin farkı, adet kaybı ve demir emilimini katlama yöntemleri',
       category: 'fitness',
       categoryName: 'Beslenme & Egzersiz',
-      author: 'Uzm. Dyt. Selin Yıldız',
-      authorTitle: 'Klinik Beslenme Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Beden & Hareket Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'Kan tahlilinde hemoglobin normal çıksa bile ferritin (demir depoları) düşük olabilir. Sürekli yorgunluk, saç dökülmesi ve üşümenin altında çoğu zaman bu yatar.',
@@ -769,7 +819,7 @@ export class ArticlesService implements OnModuleInit {
         'Emilimi Engelleyenler: Çay, kahve ve kalsiyum zengini süt ürünleri demire bağlanarak emilimi bloke eder. Demir ilacı veya ana öğünlerden sonra çay/kahve için en az 1.5 - 2 saat beklenmelidir.',
       ],
       tags: ['Demir', 'Ferritin', 'Anemi', 'Yorgunluk', 'Beslenme'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Uzm. Dyt. Selin Yıldız',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-32',
@@ -777,8 +827,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Termal kayma mantığı, sabah ölçüm kuralları ve luteal faz analizi',
       category: 'conception',
       categoryName: 'Gebe Kalma & Doğurganlık',
-      author: 'Prof. Dr. Melis Erdem',
-      authorTitle: 'Üreme Sağlığı ve Tüp Bebek Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Üreme Sağlığı Kaynak Özeti',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Yataktan kalkmadan ölçülen bazal vücut sıcaklığı, ovülasyonun gerçekleşip gerçekleşmediğini geriye dönük doğrulayan en güvenilir ev yöntemidir.',
@@ -789,7 +839,7 @@ export class ArticlesService implements OnModuleInit {
         'Luteal Faz Yeterliliği: Yüksek sıcaklığın en az 11-14 gün sürmesi gerekir. Sıcaklık 9-10 günden kısa sürede düşüyorsa progesteron yetersizliği (luteal faz yetmezliği) araştırılmalıdır.',
       ],
       tags: ['BBT', 'Bazal Sıcaklık', 'Ovülasyon', 'Doğurganlık', 'Progesteron'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Prof. Dr. Melis Erdem',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-33',
@@ -797,8 +847,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'İlk yıllarda adet düzensizliği, hijyenik ürün seçimi ve vücutla barışık olma',
       category: 'cycle',
       categoryName: 'Döngü & Hormonlar',
-      author: 'Dr. Zeynep Kaya',
-      authorTitle: 'Kadın Hastalıkları ve Doğum Uzmanı',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Döngü & Hormon Sağlığı Rehberi',
       readTime: '5 dk',
       hasAudio: false,
       summary: 'İlk adet genellikle 11-14 yaşlarında başlar. Bu evrede beden hızla dönüşürken neler beklemeniz gerektiğini bilmek endişeyi güvene çevirir.',
@@ -809,7 +859,7 @@ export class ArticlesService implements OnModuleInit {
         'Hangi Durumlarda Doktora Gidilmeli?: Adet kanaması 7 günden uzun sürüyorsa, saatte 1 pedden fazla doluyorsa veya 15 yaşına kadar hiç kanama olmadıysa bir kadın doğum uzmanına görünmek önerilir.',
       ],
       tags: ['Menarş', 'İlk Adet', 'Ergenlik', 'Genç Kız Sağlığı', 'Döngü'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Dr. Zeynep Kaya',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
     {
       id: 'art-34',
@@ -817,8 +867,8 @@ export class ArticlesService implements OnModuleInit {
       subtitle: 'Trimesterlere göre modifiye egzersizler, nefes teknikleri ve pelvik taban',
       category: 'pregnancy',
       categoryName: 'Hamilelik & Doğum',
-      author: 'Buket Tunç',
-      authorTitle: 'Kadın Fizyolojisi & Doğum Öncesi Egzersiz Koçu',
+      author: 'Pusena Sağlık Editörleri',
+      authorTitle: 'Gebelik & Anne Sağlığı Rehberi',
       readTime: '6 dk',
       hasAudio: false,
       summary: 'Düzenli egzersiz yapan gebelerde sırt ağrısı %50 azalır, doğum dalgalarını karşılama kolaylaşır ve doğum sonrası toparlanma çok daha hızlı olur.',
@@ -829,7 +879,7 @@ export class ArticlesService implements OnModuleInit {
         'Pelvik Taban Farkındalığı: Doğuma hazırlıkta kasları yalnızca sıkmak (Kegel) değil, bilinçli olarak gevşetebilmek (derin nefesle pelvik tabanı açmak) bebeğin doğum kanalından kolayca inmesi için en az sıkmak kadar önemlidir.',
       ],
       tags: ['Hamilelik Egzersizi', 'Doğuma Hazırlık', 'Pelvik Taban', 'Yoga', 'Yürüyüş'],
-      reviewedBy: 'Tıp Kurulu Onaylı • Buket Tunç',
+      reviewedBy: 'Klinik Kaynak Özeti • ACOG & DSÖ Rehberleri',
     },
   ];
 
@@ -840,7 +890,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Hamileliğin ilk haftalarında hafif lekelenme (yerleşme kanaması) normal midir?',
       answer: 'Evet, döllenen yumurtanın rahim iç zarına tutunması (implantasyon) sırasında pembe veya açık kahverengi hafif lekelenmeler yaşanabilir. Buna yerleşme kanaması denir ve genellikle adetten daha kısa ve hafiftir. Ancak şiddetli kasık ağrısı veya parlak kırmızı yoğun kanama eşlik ediyorsa mutlaka hekime başvurulmalıdır.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-2',
@@ -848,7 +898,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Hamilelikte sabah bulantıları ne zaman başlar ve ne zaman hafifler?',
       answer: 'Sabah bulantıları genellikle 5. veya 6. haftada başlar, 9. haftada en üst seviyeye ulaşır ve 12-14. haftalarda (ikinci trimestere girerken) belirgin şekilde azalır. Yataktan kalkmadan tuzlu kraker atıştırmak, zencefil çayı ve az az sık sık beslenmek bulantıyı hafifletmeye yardımcı olur.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-3',
@@ -856,7 +906,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Gebe kalma şansını en çok artıran günler hangileridir?',
       answer: 'Yumurtlama gününden önceki 3-5 gün ile yumurtlama gününün kendisi "doğurganlık penceresi"dir. Sperm kadın vücudunda 3 ila 5 gün canlı kalabilirken, yumurta yalnızca 12-24 saat yaşar. Bu nedenle yumurtlamadan 2 gün önce ve yumurtlama günü yaşanan birliktelik gebe kalma şansını en tepeye çıkarır.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-4',
@@ -864,7 +914,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Servikal akıntı takibi yumurtlamayı nasıl gösterir?',
       answer: 'Yumurtlamaya yaklaştıkça artan östrojen hormonu sayesinde vajinal akıntı şeffaflaşır, kayganlaşır ve iki parmak arasında uzayan çiğ yumurta akı kıvamını alır. Bu akıntıyı gördüğünüz günler hamilelik için en verimli döneminizdir.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-5',
@@ -872,7 +922,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Döngümün birkaç gün gecikmesi veya erken gelmesi normal midir?',
       answer: 'Evet. İdeal bir adet döngüsü 21 ila 35 gün arasında değişir. Stres, mevsim geçişleri, seyahat, uyku düzensizlikleri veya ani kilo değişimleri döngüyü 3-7 gün öne veya geriye çekebilir. 3 aydan uzun süren düzensizliklerde hormon paneli kontrol edilmelidir.',
-      doctor: 'Dr. Ceyda Aksoy (Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-6',
@@ -880,7 +930,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Gerçek doğum sancısı (kasılma) ile yalancı sancı (Braxton Hicks) nasıl ayırt edilir?',
       answer: 'Braxton Hicks sancıları düzensizdir, pozisyon değiştirdiğinizde veya dinlendiğinizde geçer ve şiddeti artmaz. Gerçek doğum sancıları ise düzenli aralıklarla gelir (örneğin her 5 dakikada bir), giderek sıklaşır, süresi 45-60 saniyeye uzar ve dinlenmekle geçmez.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-7',
@@ -888,7 +938,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Folik asit kullanımına ne zaman başlanmalı ve ne kadar sürdürülmeli?',
       answer: 'Folik asit, bebeğin nöral tüp defektlerini (omurilik ve beyin anomalileri) önlemek için gebelik planlanmaya başlandığı andan (en az 1-3 ay önce) itibaren günlük 400 mcg olarak alınmalıdır ve gebeliğin en az 12. haftasına kadar devam ettirilmelidir.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-8',
@@ -896,7 +946,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Bebeğin ilk tekmeleri ve hareketleri ne zaman hissedilir?',
       answer: 'İlk gebeliklerde tekmeler genellikle 18 ile 22. haftalar arasında kelebek kanat çırpması veya gaz kabarcığı gibi hissedilir. Daha önce doğum yapmış anneler bu hareketleri 16. haftadan itibaren daha erken fark edebilir.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-9',
@@ -904,7 +954,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Doğurganlık penceresi nedir ve nasıl hesaplanır?',
       answer: 'Doğurganlık penceresi, gebe kalmanın mümkün olduğu 6 günlük dönemdir: yumurtlamadan önceki 5 gün ve yumurtlama günü. Bu aralık, spermin kadın üreme kanalında 3-5 gün canlı kalabilmesinden kaynaklanır; yumurta ise yalnızca 12-24 saat döllenebilir. Kabaca hesaplamak için ortalama döngü uzunluğunuzdan 14 çıkarın; 28 günlük bir döngüde yumurtlama yaklaşık 14. güne, pencere ise 9-14. günlere denk gelir. Daha net sonuç için servikal mukus takibi, LH stripleri ve bazal vücut sıcaklığı gibi yöntemleri birlikte kullanmak gerekir. Döngüsü düzensiz olanlarda takvim hesabı güvenilir değildir; bu kişilerde vücut belirtilerini izlemek çok daha doğrudur.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-10',
@@ -912,7 +962,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Her ay yumurtlar mıyım?',
       answer: 'Düzenli döngüsü olan sağlıklı kadınların çoğu her ay yumurtlar, ancak yılda bir veya iki döngünün yumurtlamasız (anovülatuvar) geçmesi normal kabul edilir. Yoğun stres, ani kilo değişimi, aşırı egzersiz, uzun seyahatler, tiroid sorunları ve PCOS yumurtlamayı engelleyebilir. Adet benzeri bir kanama olması, o döngüde yumurtladığınızı kanıtlamaz; hormonal geri çekilme kanaması da benzer görünebilir. Yumurtlamayı doğrulamanın pratik yolları, bazal vücut sıcaklığında kalıcı yükseliş görmek veya döngünün 21. günü civarında progesteron ölçümü yapmaktır. Döngüleriniz 21 günden kısa, 35 günden uzun veya çok değişkense hekim değerlendirmesi önerilir.',
-      doctor: 'Dr. Ceyda Aksoy (Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-11',
@@ -920,7 +970,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Ne sıklıkla ilişkiye girmeliyim?',
       answer: 'Doğurganlık penceresinde gün aşırı veya her gün ilişki en yüksek gebelik şansını sağlar; ikisi arasında anlamlı bir fark gösterilmemiştir. Günlük ilişki sperm sayısını klinik olarak önemli ölçüde düşürmez, dolayısıyla "sperm biriktirmek" için uzun perhiz yapmak gereksizdir ve hatta sperm DNA kalitesini olumsuz etkileyebilir. Ovülasyon gününü tam olarak bilemiyorsanız, döngü boyunca haftada 2-3 kez düzenli birliktelik pencereyi kaçırmamanın en pratik yoludur. Cinselliği bir takvim görevine dönüştürmek çiftler için önemli bir stres kaynağı olabilir; bu yüzden esnek bir düzen kurmak sürdürülebilirlik açısından daha sağlıklıdır.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-12',
@@ -928,7 +978,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'İlişki sonrası bekleme veya bacakları yukarı kaldırma pozisyonu işe yarar mı?',
       answer: 'Spermlerin en hızlıları boşalmadan sonra dakikalar içinde rahim ağzından geçerek fallop tüplerine ulaşır, dolayısıyla yer çekimi belirleyici bir faktör değildir. Belirli bir cinsel pozisyonun gebelik şansını artırdığını gösteren güvenilir bilimsel kanıt bulunmamaktadır. İlişkiden sonra 10-15 dakika uzanmak zararlı değildir ve rahatlatıcı olabilir; ancak bacakları duvara dayamak gibi uygulamalar gereksizdir. Sıvının bir kısmının dışarı akması tamamen normaldir ve gebe kalamayacağınız anlamına gelmez. Aynı şekilde ilişki sonrası vajinal duş yapmak hem gereksiz hem de vajinal florayı bozduğu için önerilmez.',
-      doctor: 'Dr. Ceyda Aksoy (Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-13',
@@ -936,7 +986,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Ovülasyon ağrısı normal mi?',
       answer: 'Evet, kadınların yaklaşık beşte biri yumurtlama sırasında tek taraflı, kısa süreli bir kasık ağrısı hisseder; buna Almanca kökenli bir terimle Mittelschmerz denir. Ağrı, folikülün çatlaması ve az miktarda sıvı ile kanın karın zarını tahriş etmesinden kaynaklanır ve genellikle birkaç saatten bir güne kadar sürer. Ağrının hangi tarafta olduğu o ay hangi yumurtalığın çalıştığını gösterir ve aylar arasında değişebilir. Basit ağrı kesiciler ve sıcak uygulama çoğu zaman yeterlidir. Ancak ağrı şiddetli, 2-3 günden uzun süren, ateş, kusma, baygınlık hissi veya anormal kanamayla birlikteyse over kisti torsiyonu, apandisit veya ektopik gebelik gibi durumları ayırt etmek için acil değerlendirme gerekir.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-14',
@@ -944,7 +994,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Gebe kalamıyorsam kaç ay sonra doktora gitmeliyim?',
       answer: 'Genel kural, 35 yaşın altındaki çiftlerin 12 ay düzenli ve korunmasız denemeden sonra, 35-39 yaş aralığında 6 ay sonra, 40 yaş ve üzerinde ise beklemeden başvurmasıdır. Bazı durumlarda ise süre beklenmeden değerlendirme yapılmalıdır: adet düzensizliği veya hiç adet görmeme, bilinen PCOS veya endometriozis tanısı, geçirilmiş pelvik enfeksiyon ya da karın ameliyatı, iki ve üzeri gebelik kaybı, kemoterapi öyküsü veya erkek partnerde testis cerrahisi/travma öyküsü. İlk değerlendirme genellikle hormon testleri, ultrason ve erkek için spermiyogramdan oluşur; ikisi birlikte istenir çünkü infertilitenin yaklaşık yarısında erkek faktörü de rol oynar. Erken başvuru, tedavi seçeneklerini daraltmak yerine genişletir.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-15',
@@ -952,7 +1002,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Folik asidi ne zaman başlamalıyım ve dozu ne olmalı?',
       answer: 'Folik asit, gebelik planlamaya başladığınız andan itibaren, yani döllenmeden en az 1-3 ay önce alınmaya başlanmalıdır. Bebeğin nöral tüpü (beyin ve omurilik taslağı) gebeliğin ilk 4-6 haftasında kapanır ve bu genellikle kişi gebe olduğunu henüz bilmezken gerçekleşir; bu nedenle "test pozitif çıkınca başlarım" yaklaşımı geç kalır. Standart doz günlük 400 mikrogramdır ve gebeliğin en az 12. haftasına kadar sürdürülür. Daha önce nöral tüp defektli bir gebelik geçirenlerde, diyabet, epilepsi ilacı kullanımı, obezite veya emilim bozukluğu olanlarda hekim daha yüksek doz önerebilir; bu artışı kendi başınıza yapmayın. Mercimek, nohut, koyu yeşil yapraklı sebzeler ve portakal iyi folat kaynaklarıdır ancak tek başına diyet önerilen düzeyi güvenilir biçimde sağlamaz.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-16',
@@ -960,7 +1010,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Kahve ve alkol doğurganlığı etkiler mi?',
       answer: 'Günde 200 mg\'a kadar kafein (yaklaşık 1-2 fincan filtre kahve) gebe kalma şansını olumsuz etkilemez ve gebelikte de güvenli sınır olarak kabul edilir. Daha yüksek tüketim bazı çalışmalarda gebe kalma süresinin uzaması ve düşük riskinde hafif artışla ilişkilendirilmiştir; enerji içecekleri, yeşil çay ve bitter çikolatanın da kafein içerdiğini hesaba katmak gerekir. Alkol için durum farklıdır: yoğun ve düzenli alkol tüketimi kadınlarda ovülasyonu, erkeklerde testosteron ve sperm kalitesini bozar. Gebeliğin ilk haftaları çoğu zaman fark edilmediği için gebelik planlanan dönemde en güvenli miktar sıfırdır. Sigaranın etkisi ise her ikisinden daha güçlüdür; yumurtalık rezervini azaltır ve menopozu öne çeker.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-17',
@@ -968,7 +1018,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Kilo doğurganlığı nasıl etkiler?',
       answer: 'Yağ dokusu östrojen üreten aktif bir organ gibi davrandığı için hem fazla hem de çok az vücut yağı hormonal dengeyi bozar. Vücut kitle indeksinin 30\'un üzerinde olması insülin direncini artırarak yumurtlamayı düzensizleştirir, gebelik diyabeti ve preeklampsi riskini yükseltir. Diğer uçta, VKİ\'nin 18,5 altına inmesi veya çok düşük yağ oranıyla birlikte yoğun egzersiz, hipotalamik amenoreye yani yumurtlamanın tamamen durmasına yol açabilir. İyi haber şu ki fazla kilosu olan kadınlarda vücut ağırlığının yalnızca %5-10\'unu kaybetmek, birçok vakada kendiliğinden ovülasyonu geri getirir. Erkeklerde de obezite sperm sayısını ve hareketliliğini düşürür, dolayısıyla değişikliği çift olarak yapmak daha etkilidir. Hedef hızlı kilo kaybı değil, sürdürülebilir ve besleyici bir düzen olmalıdır.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-18',
@@ -976,7 +1026,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Adet düzensizliği kısırlık mı demek?',
       answer: 'Hayır, düzensiz adet kısırlık anlamına gelmez ancak yumurtlamanın her ay düzenli gerçekleşmediğine dair önemli bir ipucudur ve gebe kalma süresini uzatabilir. En sık nedenler PCOS, tiroid işlev bozukluğu, yüksek prolaktin, aşırı stres, ani kilo değişimi ve yoğun egzersizdir; bunların çoğu tedavi edilebilir durumlardır. Düzensiz döngüde takvim yöntemiyle yumurtlama gününü tahmin etmek güvenilir olmadığından, servikal mukus takibi ve LH stripleri daha yararlıdır. Döngüleriniz sürekli 21 günden kısa, 35 günden uzun ya da aylar arasında 8-10 günden fazla değişkenlik gösteriyorsa hormon paneli ve ultrason ile değerlendirme yapılmalıdır. Altta yatan neden düzeltildiğinde birçok kadında ovülasyon ve gebelik şansı normale döner.',
-      doctor: 'Dr. Ceyda Aksoy (Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-19',
@@ -984,7 +1034,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Doğum kontrol hapını bıraktıktan sonra ne kadar sürede gebe kalınır?',
       answer: 'Kombine doğum kontrol haplarının etkisi hızla geçer; çoğu kadın ilk 1-3 ay içinde yumurtlamaya yeniden başlar ve bir yıl içindeki gebelik oranları hiç hap kullanmamış kadınlarla benzerdir. Hap uzun süreli kullanımda yumurtalık rezervini azaltmaz veya kalıcı kısırlık yapmaz. Yöntemler arasında fark vardır: hormonlu rahim içi araç ve implant çıkarıldıktan sonra ovülasyon çok hızlı döner, buna karşın üç aylık iğne (depo enjeksiyon) sonrası yumurtlamanın normale dönmesi 6-12 ayı bulabilir. İlk birkaç döngünün düzensiz olması ve gerçek döngü uzunluğunuzun ancak birkaç ay sonra netleşmesi beklenen bir durumdur. Gebelik planlıyorsanız folik asit takviyesine hap bırakılmadan önce başlamak en doğru zamanlamadır.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-20',
@@ -992,7 +1042,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Yaş doğurganlığı nasıl etkiler?',
       answer: 'Kadın doğurganlığı, yumurta sayısı ve kalitesine bağlı olarak yaşla birlikte azalır; düşüş 32 yaş civarında hafifçe başlar, 37 yaşından sonra belirgin biçimde hızlanır. Yaşla artan kromozom anomalisi oranı, hem gebe kalma süresini uzatır hem de düşük riskini yükseltir. AMH düzeyi ve antral folikül sayımı yumurtalık rezervi hakkında bilgi verir ancak bunlar yumurta kalitesini veya belirli bir ay içinde gebe kalma şansınızı ölçmez; bu testlerin sonucunu tek başına bir kader olarak okumak yanlıştır. Erkeklerde düşüş daha yavaştır fakat 45 yaş sonrası sperm DNA hasarı ve gebeliğe ulaşma süresi artar. Gebeliği erteleme planı varsa, yumurta dondurma seçeneğini 35 yaşından önce bir üreme sağlığı uzmanıyla konuşmak en fazla seçenek sunan yaklaşımdır.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-21',
@@ -1000,7 +1050,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Erkek faktörü ne kadar yaygın?',
       answer: 'İnfertilite değerlendirmelerinde erkek faktörü, olguların yaklaşık %40-50\'sinde tek başına veya kadın faktörüyle birlikte rol oynar. Bu nedenle inceleme her zaman çift olarak yapılmalıdır; yalnızca kadını araştırmak zaman kaybına yol açar. Erkek değerlendirmesinin ilk adımı olan spermiyogram basit, ucuz ve girişimsel olmayan bir testtir; öncesinde 2-5 gün cinsel perhiz gerekir. Sonuçlar sperm sayısı, hareketlilik ve şekil (morfoloji) açısından değerlendirilir ve tek bir anormal sonuç tanı koydurmaz; 2-3 hafta arayla tekrarlanır. En sık nedenler varikosel, hormonal bozukluklar, geçirilmiş enfeksiyonlar, sigara-alkol kullanımı, obezite, ısı maruziyeti ve anabolik steroid kullanımıdır. Bu nedenlerin önemli bir kısmı tedavi edilebilir ya da düzeltilebilir niteliktedir.',
-      doctor: 'Doç. Dr. Emre Aydın (Üroloji ve Androloji Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-22',
@@ -1008,7 +1058,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Stres gebe kalmayı engeller mi?',
       answer: 'Günlük hayatın olağan stresi tek başına kısırlık nedeni değildir, dolayısıyla gebe kalamamanın sorumluluğunu "yeterince rahatlamamış olmaya" yüklemek hem yanlış hem de adaletsizdir. Ancak yoğun ve uzun süreli stres, kortizol yükselişi üzerinden GnRH salgısını baskılayarak yumurtlamayı geciktirebilir veya bir döngüyü atlatabilir. Stresin dolaylı etkileri de vardır: uyku bozulması, cinsel isteğin azalması, ilişki sıklığının düşmesi ve beslenme düzeninin bozulması. Nefes çalışmaları, düzenli fakat aşırı olmayan egzersiz, uyku hijyeni, bilişsel davranışçı terapi ve akran destek grupları bu döngüyü kırmada etkilidir. Tedavi sürecinde kaygı günlük işlevselliğinizi bozuyorsa psikolojik destek almak, sürecin tıbbi kısmı kadar meşru ve yararlı bir adımdır.',
-      doctor: 'Uzm. Psk. Derya Güneş (Klinik Psikolog)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-23',
@@ -1016,7 +1066,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Lubrikan kullanmak sorun olur mu?',
       answer: 'Kayganlaştırıcı seçimi önemlidir, çünkü su bazlı ürünlerin çoğu ile gliserin, parabenler ve yüksek ozmolalite içeren formüller laboratuvar koşullarında sperm hareketliliğini azaltır. Tükürük de sperm için uygun bir ortam değildir ve kayganlaştırıcı olarak kullanılmamalıdır. Gebelik denenen dönemde "doğurganlık dostu" (fertility-friendly) olarak etiketlenmiş, pH ve ozmolalitesi vajinal ortama ve servikal mukusa uygun ürünler ya da mineral yağ bazlı seçenekler tercih edilmelidir. Kayganlaştırıcı ihtiyacı sürekli hâle gelmişse altta yatan bir neden olabilir: doğurganlık ilaçları, emzirme dönemi, hormonal değişimler veya kaygıya bağlı yetersiz uyarılma. Bu durumda ürün değiştirmek yerine nedeni hekiminizle konuşmak daha kalıcı bir çözüm sağlar.',
-      doctor: 'Dr. Ceyda Aksoy (Cinsel Sağlık ve Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-24',
@@ -1024,7 +1074,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Adet sancısı (dismenore) neden olur ve ilaçsız nasıl hafifletilir?',
       answer: 'Primer dismenore, rahim iç tabakasından salgılanan prostaglandin hormonunun rahim kaslarını kasmasıyla oluşur. İlaçsız rahatlama için: alt karın bölgesine sıcak su torbası uygulamak (ısı, kas spazmını çözer), magnezyum glisinat desteği, zencefil veya papatya çayı içmek, pelvik esneme hareketleri ve hafif tempolu yürüyüş dolaşımı artırarak ağrıyı belirgin düzeyde hafifletir.',
-      doctor: 'Dr. Ceyda Aksoy (Kadın Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-25',
@@ -1032,7 +1082,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Adet kanaması sırasında pıhtı gelmesi tehlikeli midir?',
       answer: 'Kanamanın en yoğun olduğu ilk 1-2 günde madeni paradan (yaklaşık 2-2.5 cm) küçük jel kıvamında pıhtıların gelmesi genellikle rahimdeki antikoagülan enzimlerin yoğun kan akışına yetişememesinden kaynaklanır ve normaldir. Ancak cevizden büyük pıhtılar, saatte 1 pedden fazla sırılsıklam dolduran kanama veya eşlik eden şiddetli baş dönmesi, anemi ve halsizlik varsa miyom, polip veya adenomiyozis açısından hekim muayenesi gerekir.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-26',
@@ -1040,7 +1090,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Hamilelikte çatlak önleyici yağlar ve kremler ne zaman sürülmeye başlanmalıdır?',
       answer: 'Cilt esnekliğini desteklemek için çatlak oluşmadan önce, genellikle 12-14. haftalardan (ikinci trimesterin başı) itibaren başlanması önerilir. Her gün ılık duş sonrası cildin nemliyken tatlı badem yağı, kakao yağı, shea yağı veya hyalüronik asit içeren nemlendiricilerle nazik dairesel masaj yapılması ve günde en az 2-2.5 litre su içilmesi doku elastikiyetini korur.',
-      doctor: 'Dr. Selin Demir (Perinatoloji ve Kadın Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-27',
@@ -1048,7 +1098,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Hamilelik & Doğum',
       question: 'Hamilelikte hangi tarafa yatmak daha güvenlidir?',
       answer: 'Özellikle 20. haftadan sonra sol yana yatış pozisyonu ("sol lateral") en güvenli ve önerilen duruştur. Bu pozisyon, ana toplardamar olan vena kava üzerindeki rahim baskısını kaldırarak plasentaya giden kan ve oksijen akışını maksimuma çıkarır, bacaklardaki ödemi azaltır ve böbreklerin süzme işlevini kolaylaştırır. Bacakların arasına bir destek yastığı koymak kalça omurga dengesini korur.',
-      doctor: 'Dr. Selin Demir (Perinatoloji ve Kadın Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-28',
@@ -1056,7 +1106,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Demir takviyesi alırken nelere dikkat edilmelidir?',
       answer: 'Demir emilimini en üst seviyeye çıkarmak için takviyenin aç karnına veya C vitamini içeren taze sıkılmış portakal suyu / kivi ile birlikte alınması önerilir. Demir emilimini engelleyen kalsiyum zengini süt, yoğurt, peynir, çay, kahve ve kalsiyum takviyeleri ile demir ilacı arasında en az 2 saat zaman farkı bırakılmalıdır.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-29',
@@ -1064,7 +1114,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Beslenme & Vitaminler',
       question: 'Magnezyum hangi adet ve gebelik şikayetlerine iyi gelir?',
       answer: 'Magnezyum, kas ve sinir sisteminin doğal gevşeticisidir. Adet öncesi dönemde (PMS) krampları, baş ağrısını, meme hassasiyetini ve tatlı krizlerini hafifletirken; hamilelikte özellikle geceleri baldır kramplarını, uykusuzluğu ve rahim kasılma hassasiyetini belirgin biçimde azaltır. Emilimi en yüksek formlar magnezyum glisinat ve magnezyum sitrattır.',
-      doctor: 'Uzm. Dyt. Selin Yıldız (Klinik Beslenme Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-30',
@@ -1072,7 +1122,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Premenstrüel Sendrom (PMS) ile PMDD (Disfonik Bozukluk) arasındaki fark nedir?',
       answer: 'PMS hafif-orta şiddette duygusal ve bedensel belirtilerle (şişkinlik, alınganlık, meme hassasiyeti) seyreder ve adet başlayınca hızla geçer. PMDD ise kadınların yaklaşık %3-8\'inde görülen, iş, sosyal ve aile hayatını felç edecek düzeyde şiddetli depresyon, öfke patlamaları, ümitsizlik hissi ve anksiyete yaratan nöroendokrin bir tablodur; psikiyatrik ve jinekolojik medikal tedavi gerektirir.',
-      doctor: 'Uzm. Psk. Derya Güneş (Klinik Psikolog)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-31',
@@ -1080,7 +1130,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'AMH (Anti-Müllerian Hormon) testi düşüklüğü hiç gebe kalınamaz anlamına mı gelir?',
       answer: 'Kesinlikle hayır! AMH testi yumurtalık rezervindeki kalan yumurta havuzunun büyüklüğünü gösterir, yumurtaların kalitesini veya o ay tek bir sağlıklı yumurtanın döllenme yeteneğini belirlemez. Düşük AMH değerine sahip kadınların büyük çoğunluğu doğal yolla ya da zamanında planlanan tüp bebek tedavileriyle sağlıklı bebek sahibi olabilir. Önemli olan süreci geciktirmeden uzman hekim rehberliğinde yönetmektir.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-32',
@@ -1088,7 +1138,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Döngü & Regl',
       question: 'Kahverengi adet kanı neden olur, bir hastalık belirtisi midir?',
       answer: 'Kahverengi veya koyu renkli kan genellikle eski kandır; kanın rahimden vajinaya akışı yavaş olduğunda havadaki oksijenle temas ederek oksitlenir ve koyulaşır. Adetin ilk gününde veya son günlerinde görülmesi tamamen doğal ve fizyolojiktir. Ancak döngünün ortasında sürekli devam eden, kötü koku veya kaşıntının eşlik ettiği kahverengi akıntılarda enfeksiyon veya polip araştırması yapılmalıdır.',
-      doctor: 'Dr. Zeynep Kaya (Kadın Hastalıkları ve Doğum Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
     {
       id: 'faq-33',
@@ -1096,7 +1146,7 @@ export class ArticlesService implements OnModuleInit {
       categoryName: 'Gebe Kalma & Ovülasyon',
       question: 'Polikistik Over Sendromu (PCOS) olan kadınlar gebe kalabilir mi?',
       answer: 'Evet, kesinlikle kalabilir! PCOS en sık rastlanan hormonal durumlardan biridir ve temel engeli yumurtlamanın gecikmesi veya seyrelmesidir. İnsülin direncinin kırılması, Akdeniz tipi beslenme, düzenli yürüyüş, inositol takviyesi ve hekim kontrolünde ovülasyon indüksiyonu (yumurta geliştirici haplar/iğneler) ile PCOS hastalarının ezici çoğunluğu başarıyla gebe kalmaktadır.',
-      doctor: 'Prof. Dr. Melis Erdem (Üreme Sağlığı Uzmanı)',
+      doctor: 'Kaynak: Uluslararası Kadın Sağlığı Rehberleri (ACOG / DSÖ)',
     },
   ];
 
@@ -1245,7 +1295,7 @@ export class ArticlesService implements OnModuleInit {
       );
     }
     return {
-      items: list,
+      items: list.map((a) => this.sanitizeAttribution(a)),
       total: list.length,
       categories: [
         { id: 'all', name: 'Tümü' },
@@ -1262,7 +1312,7 @@ export class ArticlesService implements OnModuleInit {
   async getArticleById(id: string) {
     const article = this.articles.find(a => a.id === id);
     if (!article) throw new NotFoundException('Makale bulunamadı');
-    return article;
+    return this.sanitizeAttribution(article);
   }
 
   async getFaqs(category?: string, search?: string) {
@@ -1275,7 +1325,7 @@ export class ArticlesService implements OnModuleInit {
       list = list.filter(f => foldTr(f.question).includes(q) || foldTr(f.answer).includes(q));
     }
     return {
-      items: list,
+      items: list.map((f) => this.sanitizeAttribution(f)),
       total: list.length,
       categories: [
         { id: 'all', name: 'Tümü' },

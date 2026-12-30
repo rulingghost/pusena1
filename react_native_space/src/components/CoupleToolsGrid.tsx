@@ -105,7 +105,7 @@ export function CoupleToolsGrid({ isPaired }: { isPaired: boolean }) {
                   <Ionicons name={tool.icon as any} size={21} color={tool.color} />
                 </View>
                 <Text style={[styles.title, { color: colors.text }]}>{tool.title}</Text>
-                <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>
+                <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={2}>
                   {tool.sub}
                 </Text>
               </SpringCard>

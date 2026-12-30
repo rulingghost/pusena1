@@ -518,37 +518,43 @@ export function LivingThemeBackdrop({ subtle = false }: { subtle?: boolean }) {
   const imgX = camera.interpolate({ inputRange: [0, 1], outputRange: [-6, 6] });
   const imgY = camera.interpolate({ inputRange: [0, 1], outputRange: [-8, 8] });
 
+  const isMoonlightLight = livingThemeId === 'moonlight' && !isDark;
+
   const imgOpacity =
     livingThemeId === 'moonlight'
       ? isDark
-        ? subtle ? 0.58 : 0.88
-        : subtle ? 0.16 : 0.28
+        ? subtle ? 0.64 : 0.88
+        : 0
       : isDark
-        ? subtle ? 0.24 : 0.36
-        : subtle ? 0.65 : 0.94;
+        ? subtle ? 0.14 : 0.22
+        : subtle ? 0.50 : 0.78;
 
-  const veilColors: readonly [string, string, string] = subtle
-    ? [surface.veilMid, surface.veilMid, surface.veilBottom]
-    : [surface.veilTop, surface.veilMid, surface.veilBottom];
+  const veilColors: readonly [string, string, string] = isMoonlightLight
+    ? (['#E6ECFA', '#F2EFF9', '#F6F8FD'] as const)
+    : subtle
+      ? [surface.veilMid, surface.veilMid, surface.veilBottom]
+      : [surface.veilTop, surface.veilMid, surface.veilBottom];
 
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: surface.background }]} pointerEvents="none">
-      {/* Full-screen hand-painted watercolor world with slow Ken-Burns camera breathing */}
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            opacity: imgOpacity,
-            transform: [{ scale: imgScale }, { translateX: imgX }, { translateY: imgY }],
-          },
-        ]}
-      >
-        <Image
-          source={livingTheme.backgroundImage}
-          style={styles.bgImage}
-          resizeMode="cover"
-        />
-      </Animated.View>
+      {/* Full-screen hand-painted watercolor world (hidden for Moonlight light mode in favor of pearlescent sky) */}
+      {imgOpacity > 0 && (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              opacity: imgOpacity,
+              transform: [{ scale: imgScale }, { translateX: imgX }, { translateY: imgY }],
+            },
+          ]}
+        >
+          <Image
+            source={livingTheme.backgroundImage}
+            style={styles.bgImage}
+            resizeMode="cover"
+          />
+        </Animated.View>
+      )}
 
       {/* Calibrated readability veil tuned per light/dark surface */}
       <LinearGradient
@@ -557,13 +563,31 @@ export function LivingThemeBackdrop({ subtle = false }: { subtle?: boolean }) {
         style={StyleSheet.absoluteFill}
       />
 
+      {/* Ambient nocturnal/daytime dual-hue luminance glow */}
+      {(isDark || isMoonlightLight) && (
+        <>
+          <LinearGradient
+            colors={[surface.orbA, 'transparent']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.85, y: 0.55 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['transparent', surface.orbB]}
+            start={{ x: 0.2, y: 0.45 }}
+            end={{ x: 0.95, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </>
+      )}
+
       {/* Scene-coupled animated botanical / sky / water layer */}
       <SceneCoupledLayer
         kind={livingTheme.particleKind}
         swayAnim={sway}
         waveAnim={wave}
         shootingAnim={shooting}
-        subtle={subtle}
+        subtle={subtle || isMoonlightLight}
       />
 
       {/* Depth-layered living particles */}
@@ -572,7 +596,11 @@ export function LivingThemeBackdrop({ subtle = false }: { subtle?: boolean }) {
           key={`${livingThemeId}-${spec.id}`}
           spec={spec}
           kind={livingTheme.particleKind}
-          color={livingTheme.particleColors[spec.colorIndex % livingTheme.particleColors.length]}
+          color={
+            isMoonlightLight
+              ? (['#8EA4DB', '#B79AD6', '#DFBE7A', '#6D85C2'] as const)[spec.colorIndex % 4]
+              : livingTheme.particleColors[spec.colorIndex % livingTheme.particleColors.length]
+          }
         />
       ))}
     </View>

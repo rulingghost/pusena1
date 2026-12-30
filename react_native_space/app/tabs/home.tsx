@@ -44,7 +44,8 @@ import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { localDateKey } from '@/src/utils/dateOnly';
 import { useQueryClient } from '@tanstack/react-query';
 import { resolveMediaUrl } from '@/src/utils/mediaUrl';
-import { computeCycleDayInsight } from '@/src/utils/cycleCalculator';
+import { computeCycleDayInsight, buildCycleTimelineDays } from '@/src/utils/cycleCalculator';
+import { getEmbossedSlab, getRaisedMedallion, getRecessedWell } from '@/src/theme/embossed';
 import { getWellnessData, setWellnessData } from '@/src/utils/wellnessStorage';
 
 const DAILY_MOODS = [
@@ -57,7 +58,7 @@ const DAILY_MOODS = [
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { colors, livingTheme, livingThemeId } = useTheme();
+  const { colors, isDark, livingTheme, livingThemeId } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const male = isMaleUser(user);
@@ -66,6 +67,7 @@ export default function HomeScreen() {
   const startPeriodMutation = usePeriodControllerStart();
   const queryClient = useQueryClient();
 
+  const timelineScrollRef = React.useRef<ScrollView>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
   const [activeModule, setActiveModule] = useState<'period' | 'pregnancy' | 'relationship'>(
@@ -242,6 +244,7 @@ export default function HomeScreen() {
               await AsyncStorage.setItem('last_period_action_date', todayStr);
               await AsyncStorage.setItem('last_period_action_type', 'ended');
               await AsyncStorage.removeItem('last_period_start_date');
+              setSelectedDayOffset(0);
               setCelebrateKey((k) => k + 1);
               await queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
               await queryClient.invalidateQueries({ queryKey: ['/api/period'] });
@@ -274,7 +277,8 @@ export default function HomeScreen() {
             await AsyncStorage.setItem('last_period_action_date', todayStr);
             await AsyncStorage.setItem('last_period_action_type', 'started');
             await AsyncStorage.setItem('last_period_start_date', todayStr);
-            setCelebrateKey((k) => k + 1);
+            setSelectedDayOffset(0);
+              setCelebrateKey((k) => k + 1);
             await queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
             await queryClient.invalidateQueries({ queryKey: ['/api/period'] });
             await refetch();
@@ -295,7 +299,14 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  if (isLoading && !data && !isError) return <LoadingScreen />;
+  const [bootWaitExpired, setBootWaitExpired] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setBootWaitExpired(true), 900);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (isLoading && !data && !isError && !bootWaitExpired) return <LoadingScreen />;
 
   const pregnancy = data?.pregnancy as Record<string, unknown> | null;
   const period = data?.period as Record<string, unknown> | null;
@@ -314,40 +325,43 @@ export default function HomeScreen() {
         cycleDay: currentCycleDay,
         cycleLength,
         periodLength,
+        isPeriodActive,
       })
     : null;
 
-  const dashboardCalendar = (period?.calendarDays as Array<{ date: string; type: string }> | undefined) ?? [];
-  const dayNames = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  const timelineDays = !male
+    ? buildCycleTimelineDays({
+        currentCycleDay: period ? currentCycleDay : 1,
+        cycleLength,
+        periodLength,
+        isPeriodActive: period ? isPeriodActive : false,
+        rangeBefore: 3,
+        rangeAfter: 30,
+      })
+    : [];
 
-  const calendarDays =
-    dashboardCalendar.length > 0
-      ? dashboardCalendar.map((item, idx) => {
-          const offset = idx - 3;
-          const key = String(item.date).slice(0, 10);
-          const parts = key.split('-').map(Number);
-          const d = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(item.date);
-          return {
-            offset,
-            dayNum: d.getDate(),
-            dayName: dayNames[d.getDay()],
-            isToday: offset === 0,
-            isPeriod: item.type === 'period',
-            isFertile: item.type === 'fertile' || item.type === 'ovulation',
-          };
-        })
-      : [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
-          const d = new Date();
-          d.setDate(d.getDate() + offset);
-          return {
-            offset,
-            dayNum: d.getDate(),
-            dayName: dayNames[d.getDay()],
-            isToday: offset === 0,
-            isPeriod: false,
-            isFertile: false,
-          };
-        });
+  const selectedDayItem =
+    timelineDays.find((d) => d.offset === selectedDayOffset) ??
+    timelineDays.find((d) => d.offset === 0) ??
+    null;
+
+  const jumpToOffset = (offset: number) => {
+    triggerHaptic('selection');
+    setSelectedDayOffset(offset);
+    const idx = timelineDays.findIndex((d) => d.offset === offset);
+    if (idx >= 0 && timelineScrollRef.current) {
+      const targetX = Math.max(0, idx * 58 - 96);
+      timelineScrollRef.current.scrollTo({ x: targetX, animated: true });
+    }
+  };
+
+  const nextPeriodEndDay = timelineDays.find((d) => d.offset >= 0 && d.milestoneType === 'period_end');
+  const nextOvulationDay = timelineDays.find((d) => d.offset >= 0 && d.milestoneType === 'ovulation_peak');
+  const nextPeriodStartDay = timelineDays.find((d) => d.offset > 0 && d.milestoneType === 'period_start');
+
+  const activePreviewInsight = selectedDayItem?.insight ?? cycleInsight;
+  const previewCycleDay = selectedDayItem ? selectedDayItem.insight.cycleDay : currentCycleDay;
+  const previewIsPeriod = selectedDayItem ? selectedDayItem.isPeriod : isPeriodActive;
 
   const formattedDate = new Date().toLocaleDateString('tr-TR', {
     day: 'numeric',
@@ -355,20 +369,28 @@ export default function HomeScreen() {
     weekday: 'short',
   });
 
-  const periodHeroTitle = isPeriodActive
-    ? `Regl ${currentCycleDay}. gün`
-    : daysUntilOvulation > 0
-      ? `Ovülasyona\n${daysUntilOvulation} gün`
-      : `Döngü ${currentCycleDay}. gün`;
+  const periodHeroTitle = selectedDayItem && selectedDayItem.offset !== 0
+    ? selectedDayItem.isPeriod
+      ? `Regl ${previewCycleDay}. gün`
+      : selectedDayItem.isOvulationPeak
+        ? 'Yumurtlama\nZirvesi'
+        : `Döngü ${previewCycleDay}. gün`
+    : isPeriodActive
+      ? `Regl ${currentCycleDay}. gün`
+      : daysUntilOvulation > 0
+        ? `Ovülasyona\n${daysUntilOvulation} gün`
+        : `Döngü ${currentCycleDay}. gün`;
 
-  const fertilityLabel = cycleInsight
-    ? `${cycleInsight.phaseShortTitle} · %${cycleInsight.conceptionPercent} olasılık`
+  const fertilityLabel = activePreviewInsight
+    ? `${activePreviewInsight.phaseShortTitle} · %${activePreviewInsight.conceptionPercent} olasılık`
     : isPeriodActive
       ? 'Adet dönemi'
       : 'Döngü takibi';
 
   const cycleSubline = period
-    ? `${currentCycleDay}. gün · ${cycleLength} günlük döngü`
+    ? selectedDayItem && selectedDayItem.offset !== 0
+      ? `${selectedDayItem.dayNum} ${selectedDayItem.monthShort} · ${selectedDayItem.relativeLabel}`
+      : `${currentCycleDay}. gün · ${cycleLength} günlük döngü`
     : 'Takibi başlatmak için dokun';
 
   const firstName = (user?.name || 'Hoş geldin').trim().split(/\s+/)[0];
@@ -519,71 +541,341 @@ export default function HomeScreen() {
           </RevealView>
         )}
 
-        {/* 7-Day Calm Calendar Strip */}
-        {!male && (
-          <RevealView delay={75} style={[styles.calendarStrip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {calendarDays.map((item) => {
-              const isSelected = selectedDayOffset === item.offset;
-              return (
+        {/* Embossed 3D Predictive 34-Day Cycle Timeline & Day Forecast */}
+        {!male && timelineDays.length > 0 && (
+          <RevealView delay={75} style={[styles.timelineSlab, getEmbossedSlab(colors, isDark, 26)]}>
+            <View style={styles.timelineTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.timelineKicker, { color: colors.primary }]}>
+                  TAHMİNİ DÖNGÜ TAKVİMİ
+                </Text>
+                <Text style={[styles.timelineTitle, { color: colors.text }]} numberOfLines={2}>
+                  Günlere dokun, ileriki günleri gör
+                </Text>
+              </View>
+              {selectedDayOffset !== 0 && (
                 <Pressable
-                  key={item.offset}
+                  onPress={() => jumpToOffset(0)}
                   style={[
-                    styles.calendarDayCol,
-                    isSelected && {
-                      backgroundColor: colors.accentLight,
-                      borderColor: colors.primary + '44',
-                      borderWidth: 1,
-                    },
+                    styles.backTodayPill,
+                    { backgroundColor: colors.primary, borderBottomColor: colors.primaryDark },
                   ]}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setSelectedDayOffset(item.offset);
-                  }}
                 >
+                  <Ionicons name="today-outline" size={12} color="#FFFFFF" />
+                  <Text style={styles.backTodayText}>Bugüne dön</Text>
+                </Pressable>
+              )}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.milestoneChipsRow}
+            >
+              <Pressable
+                onPress={() => jumpToOffset(0)}
+                style={[
+                  styles.milestoneChip,
+                  selectedDayOffset === 0
+                    ? { backgroundColor: colors.primary, borderBottomColor: colors.primaryDark }
+                    : getRecessedWell(colors, isDark, false, 999),
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.milestoneChipText,
+                    { color: selectedDayOffset === 0 ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  Bugün
+                </Text>
+              </Pressable>
+              {nextPeriodEndDay && (
+                <Pressable
+                  onPress={() => jumpToOffset(nextPeriodEndDay.offset)}
+                  style={[
+                    styles.milestoneChip,
+                    selectedDayOffset === nextPeriodEndDay.offset
+                      ? { backgroundColor: colors.primary, borderBottomColor: colors.primaryDark }
+                      : getRecessedWell(colors, isDark, false, 999),
+                  ]}
+                >
+                  <Ionicons
+                    name="checkmark-done-outline"
+                    size={12}
+                    color={selectedDayOffset === nextPeriodEndDay.offset ? '#FFFFFF' : colors.primary}
+                  />
                   <Text
                     style={[
-                      styles.calDayName,
-                      { color: item.isToday ? colors.primary : colors.textMuted },
+                      styles.milestoneChipText,
+                      {
+                        color:
+                          selectedDayOffset === nextPeriodEndDay.offset
+                            ? '#FFFFFF'
+                            : colors.textSecondary,
+                      },
                     ]}
                   >
-                    {item.dayName}
+                    Regl bitişi · {nextPeriodEndDay.dayNum} {nextPeriodEndDay.monthShort}
                   </Text>
-
-                  <View
+                </Pressable>
+              )}
+              {nextOvulationDay && (
+                <Pressable
+                  onPress={() => jumpToOffset(nextOvulationDay.offset)}
+                  style={[
+                    styles.milestoneChip,
+                    selectedDayOffset === nextOvulationDay.offset
+                      ? { backgroundColor: colors.floTeal, borderBottomColor: '#2D5F53' }
+                      : getRecessedWell(colors, isDark, false, 999),
+                  ]}
+                >
+                  <Ionicons
+                    name="sparkles-outline"
+                    size={12}
+                    color={selectedDayOffset === nextOvulationDay.offset ? '#FFFFFF' : colors.floTeal}
+                  />
+                  <Text
                     style={[
-                      styles.calDayBubble,
-                      item.isPeriod && { backgroundColor: colors.primary },
-                      item.isToday &&
-                        !item.isPeriod && {
-                          borderWidth: 1.6,
-                          borderColor: colors.primary,
-                        },
+                      styles.milestoneChipText,
+                      {
+                        color:
+                          selectedDayOffset === nextOvulationDay.offset
+                            ? '#FFFFFF'
+                            : colors.textSecondary,
+                      },
                     ]}
+                  >
+                    En doğurgan · {nextOvulationDay.dayNum} {nextOvulationDay.monthShort}
+                  </Text>
+                </Pressable>
+              )}
+              {nextPeriodStartDay && (
+                <Pressable
+                  onPress={() => jumpToOffset(nextPeriodStartDay.offset)}
+                  style={[
+                    styles.milestoneChip,
+                    selectedDayOffset === nextPeriodStartDay.offset
+                      ? { backgroundColor: colors.primary, borderBottomColor: colors.primaryDark }
+                      : getRecessedWell(colors, isDark, false, 999),
+                  ]}
+                >
+                  <Ionicons
+                    name="water-outline"
+                    size={12}
+                    color={selectedDayOffset === nextPeriodStartDay.offset ? '#FFFFFF' : colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.milestoneChipText,
+                      {
+                        color:
+                          selectedDayOffset === nextPeriodStartDay.offset
+                            ? '#FFFFFF'
+                            : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    Tahmini regl · {nextPeriodStartDay.dayNum} {nextPeriodStartDay.monthShort}
+                  </Text>
+                </Pressable>
+              )}
+            </ScrollView>
+
+            <ScrollView
+              ref={timelineScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.timelineScrollContent}
+            >
+              {timelineDays.map((item) => {
+                const isSelected = selectedDayOffset === item.offset;
+                const badgeTone = item.isPeriod
+                  ? colors.primary
+                  : item.isOvulationPeak || item.isFertile
+                    ? colors.floTeal
+                    : colors.accent;
+
+                return (
+                  <Pressable
+                    key={item.dateKey}
+                    style={[
+                      styles.timelineDayCard,
+                      isSelected
+                        ? {
+                            backgroundColor:
+                              item.isFertile || item.isOvulationPeak
+                                ? colors.floTealLight
+                                : colors.accentLight,
+                            borderTopWidth: 1.5,
+                            borderBottomWidth: 3.5,
+                            borderTopColor: '#FFFFFF',
+                            borderBottomColor: badgeTone,
+                            borderLeftWidth: 1,
+                            borderRightWidth: 1,
+                            borderLeftColor: badgeTone + '40',
+                            borderRightColor: badgeTone + '40',
+                          }
+                        : { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent' },
+                    ]}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setSelectedDayOffset(item.offset);
+                    }}
                   >
                     <Text
                       style={[
-                        styles.calDayNum,
-                        item.isPeriod
-                          ? { color: '#FFFFFF' }
-                          : item.isFertile
-                            ? { color: colors.floTeal }
-                            : { color: colors.text },
+                        styles.calDayName,
+                        { color: item.isToday ? colors.primary : colors.textMuted },
                       ]}
                     >
-                      {item.dayNum}
+                      {item.isToday ? 'Bug' : item.dayName}
+                    </Text>
+
+                    <View
+                      style={[
+                        styles.calDayBubble,
+                        item.isPeriod && {
+                          backgroundColor: colors.primary,
+                          borderBottomWidth: 2,
+                          borderBottomColor: colors.primaryDark,
+                        },
+                        item.isOvulationPeak &&
+                          !item.isPeriod && {
+                            backgroundColor: colors.floTeal,
+                            borderBottomWidth: 2,
+                            borderBottomColor: '#2D5F53',
+                          },
+                        item.isFertile &&
+                          !item.isOvulationPeak &&
+                          !item.isPeriod && {
+                            backgroundColor: colors.floTealLight,
+                            borderWidth: 1.5,
+                            borderColor: colors.floTeal,
+                          },
+                        item.isToday &&
+                          !item.isPeriod &&
+                          !item.isOvulationPeak && {
+                            borderWidth: 2,
+                            borderColor: colors.primary,
+                          },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.calDayNum,
+                          item.isPeriod || item.isOvulationPeak
+                            ? { color: '#FFFFFF' }
+                            : item.isFertile
+                              ? { color: colors.floTeal }
+                              : { color: colors.text },
+                        ]}
+                      >
+                        {item.dayNum}
+                      </Text>
+                    </View>
+
+                    <View style={styles.calDotSlot}>
+                      {item.isOvulationPeak ? (
+                        <Ionicons name="star" size={9} color={colors.floTeal} />
+                      ) : item.milestoneType === 'period_end' ? (
+                        <View style={[styles.calDot, { backgroundColor: colors.primary }]} />
+                      ) : item.milestoneType === 'period_start' ? (
+                        <View style={[styles.calDot, { backgroundColor: colors.primaryDark }]} />
+                      ) : item.isFertile ? (
+                        <View style={[styles.calDot, { backgroundColor: colors.floTeal }]} />
+                      ) : item.milestoneType === 'pms_window' ? (
+                        <View style={[styles.calDot, { backgroundColor: colors.warning }]} />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {selectedDayItem && (
+              <View style={[styles.forecastWell, getRecessedWell(colors, isDark, false, 20)]}>
+                <View style={styles.forecastHeadRow}>
+                  <View
+                    style={getRaisedMedallion(
+                      colors,
+                      isDark,
+                      34,
+                      selectedDayItem.isPeriod
+                        ? colors.primary
+                        : selectedDayItem.isFertile || selectedDayItem.isOvulationPeak
+                          ? colors.floTeal
+                          : colors.accent,
+                    )}
+                  >
+                    <Ionicons
+                      name={
+                        selectedDayItem.isPeriod
+                          ? 'water-outline'
+                          : selectedDayItem.isOvulationPeak
+                            ? 'star-outline'
+                            : selectedDayItem.isFertile
+                              ? 'flower-outline'
+                              : 'calendar-outline'
+                      }
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.forecastDateLine, { color: colors.textMuted }]} numberOfLines={2}>
+                      {selectedDayItem.fullDateTr} · {selectedDayItem.relativeLabel}
+                    </Text>
+                    <Text style={[styles.forecastMilestone, { color: colors.text }]}>
+                      {selectedDayItem.milestoneTitle}
                     </Text>
                   </View>
+                </View>
 
-                  <View style={styles.calDotSlot}>
-                    {item.isPeriod ? (
-                      <View style={[styles.calDot, { backgroundColor: colors.primary }]} />
-                    ) : item.isFertile ? (
-                      <View style={[styles.calDot, { backgroundColor: colors.floTeal }]} />
-                    ) : null}
+                <View style={styles.forecastStatsRow}>
+                  <View style={[styles.forecastStatBox, { backgroundColor: isDark ? colors.cardElevated : '#FFFFFF' }]}>
+                    <Text style={[styles.forecastStatLabel, { color: colors.textMuted }]}>Döngü günü</Text>
+                    <Text style={[styles.forecastStatVal, { color: colors.text }]}>
+                      {selectedDayItem.insight.cycleDay}. gün
+                    </Text>
                   </View>
-                </Pressable>
-              );
-            })}
+                  <View style={[styles.forecastStatBox, { backgroundColor: isDark ? colors.cardElevated : '#FFFFFF' }]}>
+                    <Text style={[styles.forecastStatLabel, { color: colors.textMuted }]}>Evre</Text>
+                    <Text
+                      style={[styles.forecastStatVal, { color: colors.text }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                    >
+                      {selectedDayItem.insight.phaseShortTitle}
+                    </Text>
+                  </View>
+                  <View style={[styles.forecastStatBox, { backgroundColor: isDark ? colors.cardElevated : '#FFFFFF' }]}>
+                    <Text style={[styles.forecastStatLabel, { color: colors.textMuted }]}>Gebe kalma</Text>
+                    <Text
+                      style={[
+                        styles.forecastStatVal,
+                        {
+                          color:
+                            selectedDayItem.isOvulationPeak || selectedDayItem.isFertile
+                              ? colors.floTeal
+                              : colors.primary,
+                        },
+                      ]}
+                    >
+                      ~%{selectedDayItem.insight.conceptionPercent}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.forecastBody, { color: colors.textSecondary }]}>
+                  {selectedDayItem.insight.chanceExplanation}
+                </Text>
+                <Text style={[styles.forecastTip, { color: colors.primary }]}>
+                  Hormon notu: {selectedDayItem.insight.hormoneSummary} · {selectedDayItem.insight.bodyCareTip}
+                </Text>
+              </View>
+            )}
           </RevealView>
         )}
 
@@ -593,16 +885,16 @@ export default function HomeScreen() {
             <View style={styles.sectionGap}>
               <RevealView
                 delay={105}
-                style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                style={[styles.heroCard, getEmbossedSlab(colors, isDark, 28)]}
               >
                 <View style={styles.heroArtHeader}>
                   <Image
-                    source={isPeriodActive ? AppImages.onboardCycle : AppImages.artPeriodCalendar}
+                    source={previewIsPeriod ? AppImages.onboardCycle : AppImages.artPeriodCalendar}
                     style={styles.heroArtImg}
                     resizeMode="cover"
                   />
                   <LinearGradient
-                    colors={['transparent', colors.card]}
+                    colors={['transparent', isDark ? colors.card : colors.cardElevated]}
                     start={{ x: 0.5, y: 0.12 }}
                     end={{ x: 0.5, y: 1 }}
                     style={StyleSheet.absoluteFill}
@@ -611,17 +903,17 @@ export default function HomeScreen() {
 
                 <View style={styles.heroInner}>
                   <CycleDial
-                    currentCycleDay={currentCycleDay}
+                    currentCycleDay={previewCycleDay}
                     cycleLength={cycleLength}
                     periodLength={periodLength}
-                    isPeriodActive={isPeriodActive}
+                    isPeriodActive={previewIsPeriod}
                     kicker={fertilityLabel}
                     headline={periodHeroTitle}
                     subline={cycleSubline}
-                    conceptionPercent={cycleInsight?.conceptionPercent}
+                    conceptionPercent={activePreviewInsight?.conceptionPercent}
                   />
 
-                  {cycleInsight && (
+                  {activePreviewInsight && (
                     <Pressable
                       onPress={() => {
                         triggerHaptic('selection');
@@ -629,7 +921,7 @@ export default function HomeScreen() {
                       }}
                       style={[
                         styles.conceptionPillRow,
-                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                        getRecessedWell(colors, isDark, false, 16),
                       ]}
                     >
                       <View
@@ -637,16 +929,17 @@ export default function HomeScreen() {
                           styles.conceptionDot,
                           {
                             backgroundColor:
-                              cycleInsight.chanceTier === 'peak' || cycleInsight.chanceTier === 'high'
+                              activePreviewInsight.chanceTier === 'peak' ||
+                              activePreviewInsight.chanceTier === 'high'
                                 ? colors.floTeal
                                 : colors.primary,
                           },
                         ]}
                       />
-                      <Text style={[styles.conceptionPillText, { color: colors.text }]} numberOfLines={1}>
-                        Bugün gebe kalma şansı:{' '}
+                      <Text style={[styles.conceptionPillText, { color: colors.text }]} numberOfLines={2}>
+                        {selectedDayOffset === 0 ? 'Bugün' : `${selectedDayItem?.dayNum} ${selectedDayItem?.monthShort}`} gebe kalma şansı:{' '}
                         <Text style={{ fontFamily: Fonts.sansBold, color: colors.primary }}>
-                          ~%{cycleInsight.conceptionPercent} ({cycleInsight.chanceLabel})
+                          ~%{activePreviewInsight.conceptionPercent} ({activePreviewInsight.chanceLabel})
                         </Text>
                       </Text>
                       <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
@@ -665,7 +958,11 @@ export default function HomeScreen() {
                   </View>
 
                   <SpringButton
-                    title={isPeriodActive ? 'Regl bitti olarak kaydet' : 'Regl başladı olarak kaydet'}
+                    title={
+                      isPeriodActive
+                        ? 'Bugün regl bitti olarak kaydet'
+                        : 'Bugün regl başladı olarak kaydet'
+                    }
                     icon={isPeriodActive ? 'checkmark-circle-outline' : 'water-outline'}
                     color={isPeriodActive ? colors.floTeal : colors.primary}
                     lipColor={isPeriodActive ? '#2D5F53' : colors.primaryDark}
@@ -677,15 +974,14 @@ export default function HomeScreen() {
                 </View>
               </RevealView>
 
-              {/* Sleek iOS/HyperOS Quick Actions */}
               <View style={styles.quickRow}>
                 <SpringCard
                   delay={140}
                   onPress={() => router.push('/period/symptoms')}
                   style={[styles.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <View style={[styles.quickIconBox, { backgroundColor: colors.accentLight }]}>
-                    <Ionicons name="pulse-outline" size={20} color={colors.primary} />
+                  <View style={getRaisedMedallion(colors, isDark, 38, colors.accentLight)}>
+                    <Ionicons name="pulse-outline" size={19} color={colors.primary} />
                   </View>
                   <View style={styles.quickBody}>
                     <Text style={[styles.quickTitle, { color: colors.text }]}>Semptom ekle</Text>
@@ -949,6 +1245,8 @@ export default function HomeScreen() {
                       },
                     ]}
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
                   >
                     {m.label}
                   </Text>
@@ -988,10 +1286,10 @@ export default function HomeScreen() {
               >
                 <Image source={tool.image} style={styles.atelierImg} resizeMode="cover" />
                 <View style={styles.atelierBody}>
-                  <Text style={[styles.atelierCardTitle, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.atelierCardTitle, { color: colors.text }]} numberOfLines={2}>
                     {tool.title}
                   </Text>
-                  <Text style={[styles.atelierCardSub, { color: colors.textMuted }]} numberOfLines={1}>
+                  <Text style={[styles.atelierCardSub, { color: colors.textMuted }]} numberOfLines={2}>
                     {tool.sub}
                   </Text>
                 </View>
@@ -1122,22 +1420,70 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   segmentLabel: { fontSize: 13 },
-  calendarStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    borderWidth: 1,
+  timelineSlab: {
+    padding: 14,
     marginBottom: 16,
+    gap: 11,
   },
-  calendarDayCol: {
-    flex: 1,
+  timelineTopRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: 14,
+    gap: 8,
+    paddingHorizontal: 2,
   },
-  calDayName: { fontFamily: Fonts.sansSemiBold, fontSize: 11, marginBottom: 5 },
+  timelineKicker: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 9.8,
+    letterSpacing: 0.9,
+  },
+  timelineTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 16.5,
+    marginTop: 1,
+  },
+  backTodayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderBottomWidth: 2.5,
+  },
+  backTodayText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    color: '#FFFFFF',
+  },
+  milestoneChipsRow: {
+    gap: 7,
+    paddingVertical: 1,
+  },
+  milestoneChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderBottomWidth: 2,
+  },
+  milestoneChipText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11.2,
+  },
+  timelineScrollContent: {
+    gap: 6,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+  },
+  timelineDayCard: {
+    width: 52,
+    alignItems: 'center',
+    paddingVertical: 7,
+    borderRadius: 16,
+  },
+  calDayName: { fontFamily: Fonts.sansSemiBold, fontSize: 10.5, marginBottom: 4 },
   calDayBubble: {
     width: 32,
     height: 32,
@@ -1146,12 +1492,58 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   calDayNum: { fontFamily: Fonts.sansBold, fontSize: 13.5 },
-  calDotSlot: { height: 8, justifyContent: 'center', marginTop: 3 },
-  calDot: { width: 5, height: 5, borderRadius: 2.5 },
+  calDotSlot: { height: 11, justifyContent: 'center', marginTop: 3 },
+  calDot: { width: 5.5, height: 5.5, borderRadius: 3 },
+  forecastWell: {
+    padding: 12,
+    gap: 9,
+  },
+  forecastHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  forecastDateLine: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11,
+  },
+  forecastMilestone: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 15.5,
+    lineHeight: 20,
+  },
+  forecastStatsRow: {
+    flexDirection: 'row',
+    gap: 7,
+  },
+  forecastStatBox: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  forecastStatLabel: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 10,
+  },
+  forecastStatVal: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 12.8,
+    marginTop: 1,
+  },
+  forecastBody: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.3,
+    lineHeight: 17.5,
+  },
+  forecastTip: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 11.4,
+    lineHeight: 16,
+  },
   sectionGap: { gap: 14 },
   heroCard: {
-    borderRadius: 26,
-    borderWidth: 1,
     overflow: 'hidden',
   },
   heroArtHeader: { height: 86, width: '100%', overflow: 'hidden' },

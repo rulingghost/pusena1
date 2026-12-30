@@ -14,6 +14,7 @@ export default function AuthCallback() {
     const handleCallback = async () => {
       try {
         let code: string | null = null;
+        let mode: string | null = null;
         let token: string | null = null;
         let refreshToken: string | null = null;
         let userStr: string | null = null;
@@ -22,6 +23,7 @@ export default function AuthCallback() {
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
           const params = new URLSearchParams(window.location.search);
           code = params.get('code');
+          mode = params.get('mode');
           token = params.get('token');
           refreshToken = params.get('refreshToken');
           userStr = params.get('user');
@@ -42,7 +44,11 @@ export default function AuthCallback() {
           });
           if (res?.token && res?.refreshToken && res?.user) {
             await setAuthFromCallback(res.token, res.refreshToken, res.user);
-            router.replace(getPostAuthRoute(res.user));
+            if (mode === 'reset') {
+              router.replace({ pathname: '/auth/set-password', params: { mode: 'reset' } });
+            } else {
+              router.replace(getPostAuthRoute(res.user));
+            }
             return;
           }
         }
@@ -51,7 +57,11 @@ export default function AuthCallback() {
         if (token && refreshToken && userStr) {
           const user = JSON.parse(decodeURIComponent(userStr)) as UserResponseDto;
           await setAuthFromCallback(token, refreshToken, user);
-          router.replace(getPostAuthRoute(user));
+          if (mode === 'reset') {
+            router.replace({ pathname: '/auth/set-password', params: { mode: 'reset' } });
+          } else {
+            router.replace(getPostAuthRoute(user));
+          }
         } else {
           router.replace('/auth/login');
         }

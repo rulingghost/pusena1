@@ -33,6 +33,7 @@ import { localDateKey } from '@/src/utils/dateOnly';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { isMaleUser } from '@/src/utils/gender';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
+import { getEmbossedSlab, getRaisedMedallion } from '@/src/theme/embossed';
 import {
   CelebrationBurst,
   RevealView,
@@ -486,7 +487,7 @@ export default function PeriodScreen() {
               triggerHaptic('selection');
               router.back();
             }}
-            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={getRaisedMedallion(colors, isDark, 42)}
           >
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
@@ -501,17 +502,17 @@ export default function PeriodScreen() {
               triggerHaptic('selection');
               setShowDatePicker(true);
             }}
-            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            style={getRaisedMedallion(colors, isDark, 42)}
             accessibilityLabel="Geçmiş regl tarihi ekle"
           >
             <Ionicons name="calendar-number-outline" size={19} color={colors.primary} />
           </Pressable>
         </RevealView>
 
-        {/* Flagship Luminous Hero Dial Card */}
+        {/* Flagship Luminous Embossed 3D Hero Dial Card */}
         <RevealView
           delay={45}
-          style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          style={[styles.heroCard, getEmbossedSlab(colors, isDark, 28)]}
         >
           <View style={styles.heroArtworkStrip}>
             <Image

@@ -160,6 +160,19 @@ export default function AccountSettingsScreen() {
             loading={changePwMutation.isPending}
             style={styles.saveBtn}
           />
+
+          <Pressable
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/auth/forgot-password');
+            }}
+            style={styles.googleResetLink}
+          >
+            <Ionicons name="logo-google" size={15} color={colors.primary} />
+            <Text style={[styles.googleResetLinkText, { color: colors.primary }]}>
+              Mevcut şifreni unuttun mu? Google ile doğrula ve yenile
+            </Text>
+          </Pressable>
         </View>
       </RevealView>
 
@@ -310,6 +323,20 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     marginTop: 16,
+  },
+  googleResetLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 14,
+    paddingVertical: 6,
+  },
+  googleResetLinkText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.sansSemiBold,
+    textAlign: 'center',
+    flexShrink: 1,
   },
   dangerCard: {
     borderRadius: 22,

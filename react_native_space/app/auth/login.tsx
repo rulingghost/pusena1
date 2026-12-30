@@ -29,7 +29,14 @@ import { getPostAuthRoute } from '@/src/utils/routing';
 import type { UserResponseDto, AuthResponseDto } from '@/src/api/generated/schemas';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { LivingThemeBackdrop } from '@/src/components/LivingThemeBackdrop';
-import { FloatingArt, RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
+import { SeamlessClayVisual } from '@/src/components/SeamlessClayVisual';
+import {
+  CLAY_PORCELAIN_BG,
+  getEmbossedSlab,
+  getRaisedMedallion,
+  getRecessedWell,
+} from '@/src/theme/embossed';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -182,6 +189,8 @@ export default function LoginScreen() {
     }
   };
 
+  const cardSurface = isDark ? colors.card : CLAY_PORCELAIN_BG;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LivingThemeBackdrop subtle />
@@ -192,37 +201,45 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingTop: Math.max(insets.top + 16, 36), paddingBottom: Math.max(insets.bottom + 28, 36) },
+            { paddingTop: Math.max(insets.top + 16, 32), paddingBottom: Math.max(insets.bottom + 28, 36) },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Illustrated Welcome Garden Banner */}
-          <RevealView delay={30}>
-            <FloatingArt amplitude={4} duration={4000}>
-              <View style={[styles.heroBanner, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                <Image source={AppImages.authWelcome} style={styles.heroImg} resizeMode="cover" />
-                <LinearGradient
-                  colors={['rgba(24,14,18,0.04)', 'rgba(24,14,18,0.58)']}
-                  style={styles.heroOverlay}
-                />
-                <View style={styles.heroContent}>
-                  <View style={styles.logoHalo}>
-                    <BrandLogo size={42} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.heroTitle}>Pusena’ya Hoş Geldin</Text>
-                    <Text style={styles.heroSubtitle}>
-                      Sana özel sakin döngü ve özbakım alanın
-                    </Text>
-                  </View>
-                </View>
+          {/* Main Embossed 3D Clay Slab with Seamless Emerging Mascot */}
+          <RevealView
+            delay={40}
+            style={[
+              styles.formCard,
+              getEmbossedSlab(colors, isDark, 34),
+              { backgroundColor: cardSurface },
+            ]}
+          >
+            <View style={styles.mascotStage}>
+              <SeamlessClayVisual
+                source={AppImages.clayWelcomeMascot}
+                size={162}
+                surfaceColor={CLAY_PORCELAIN_BG}
+                borderRadius={81}
+                motion="float"
+                duration={3400}
+                showContactShadow
+                isDark={isDark}
+                innerScale={1.12}
+              />
+              <View style={[styles.brandChip, getRaisedMedallion(colors, isDark, 38)]}>
+                <BrandLogo size={26} />
               </View>
-            </FloatingArt>
-          </RevealView>
+            </View>
 
-          {error ? (
-            <RevealView delay={0}>
+            <View style={styles.welcomeHeader}>
+              <Text style={[styles.welcomeTitle, { color: colors.text }]}>Tekrar Hoş Geldin</Text>
+              <Text style={[styles.welcomeSubtitle, { color: colors.textSecondary }]}>
+                Sana özel sakin döngü ve özbakım alanına giriş yap
+              </Text>
+            </View>
+
+            {error ? (
               <View
                 style={[
                   styles.errorBox,
@@ -232,28 +249,23 @@ export default function LoginScreen() {
                 <Ionicons name="alert-circle" size={18} color={Colors.danger} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
-            </RevealView>
-          ) : null}
+            ) : null}
 
-          <RevealView delay={100} style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>E-posta veya kullanıcı adı</Text>
               <View
                 style={[
-                  styles.inputContainer,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: focusedField === 'email' ? colors.primary : colors.border,
-                    borderWidth: focusedField === 'email' ? 1.6 : 1,
-                  },
+                  styles.inputWell,
+                  getRecessedWell(colors, isDark, focusedField === 'email', 999),
                 ]}
               >
-                <Ionicons
-                  name="mail-outline"
-                  size={18}
-                  color={focusedField === 'email' ? colors.primary : colors.textMuted}
-                  style={styles.inputIcon}
-                />
+                <View style={getRaisedMedallion(colors, isDark, 38)}>
+                  <Ionicons
+                    name="mail-outline"
+                    size={17}
+                    color={focusedField === 'email' ? colors.primary : colors.textSecondary}
+                  />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="ornek@eposta.com"
@@ -282,20 +294,17 @@ export default function LoginScreen() {
               </View>
               <View
                 style={[
-                  styles.inputContainer,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: focusedField === 'password' ? colors.primary : colors.border,
-                    borderWidth: focusedField === 'password' ? 1.6 : 1,
-                  },
+                  styles.inputWell,
+                  getRecessedWell(colors, isDark, focusedField === 'password', 999),
                 ]}
               >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={18}
-                  color={focusedField === 'password' ? colors.primary : colors.textMuted}
-                  style={styles.inputIcon}
-                />
+                <View style={getRaisedMedallion(colors, isDark, 38)}>
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={17}
+                    color={focusedField === 'password' ? colors.primary : colors.textSecondary}
+                  />
+                </View>
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
                   placeholder="Şifrenizi girin"
@@ -309,7 +318,7 @@ export default function LoginScreen() {
                   }}
                   secureTextEntry={!showPassword}
                 />
-                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10} style={{ paddingRight: 4 }}>
                   <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
                 </Pressable>
               </View>
@@ -484,15 +493,44 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.92)',
     marginTop: 2,
   },
+  mascotStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -6,
+    marginBottom: 2,
+    position: 'relative',
+  },
+  brandChip: {
+    position: 'absolute',
+    bottom: 6,
+    right: '24%',
+  },
+  welcomeHeader: {
+    alignItems: 'center',
+    marginBottom: 4,
+    gap: 4,
+  },
+  welcomeTitle: {
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 26,
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  welcomeSubtitle: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    marginBottom: 14,
+    marginBottom: 6,
   },
   errorText: {
     fontFamily: Fonts.sansMedium,
@@ -502,15 +540,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   formCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 20,
+    padding: 22,
     gap: 15,
-    shadowColor: '#2B161C',
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
   },
   fieldGroup: { gap: 7 },
   labelRow: {
@@ -521,23 +552,24 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Fonts.sansSemiBold,
     fontSize: 12.5,
+    paddingLeft: 4,
   },
   forgotText: {
     fontFamily: Fonts.sansSemiBold,
     fontSize: 12.5,
   },
-  inputContainer: {
+  inputWell: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    height: 52,
+    paddingLeft: 8,
+    paddingRight: 14,
+    height: 56,
+    gap: 10,
   },
-  inputIcon: { marginRight: 10 },
   input: {
     flex: 1,
-    fontFamily: Fonts.sansRegular,
-    fontSize: 15,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14.8,
   },
   checkboxRow: {
     flexDirection: 'row',

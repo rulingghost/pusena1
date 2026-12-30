@@ -108,6 +108,8 @@ function TabItemButton({
           },
         ]}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
       >
         {meta.label}
       </Text>

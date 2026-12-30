@@ -9,6 +9,7 @@ import { usePregnancyControllerGet } from '@/src/api/generated/api';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { EditorialScreen, EditorialSectionHeader } from '@/src/components/ScreenShell';
 import { BreathingLotusVisual } from '@/src/components/AnimatedVisuals';
+import { getEmbossedSlab, getRecessedWell } from '@/src/theme/embossed';
 import {
   CelebrationBurst,
   RevealView,
@@ -275,6 +276,8 @@ export default function BreathingExerciseScreen() {
                     { color: active ? '#FFFFFF' : colors.text },
                   ]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                 >
                   {m.label}
                 </Text>
@@ -292,23 +295,15 @@ export default function BreathingExerciseScreen() {
         </RevealView>
       )}
 
-      {/* Luminous Breathing Stage */}
+      {/* Luminous 3D Embossed Breathing Stage */}
       <RevealView delay={75} style={styles.stageCardWrap}>
-        <View
-          style={[
-            styles.stageCard,
-            {
-              backgroundColor: colors.cardElevated,
-              borderColor: colors.border,
-            },
-          ]}
-        >
+        <View style={[styles.stageCard, getEmbossedSlab(colors, isDark, 30)]}>
           {/* Cycle count selector pill bar */}
           <View style={styles.cycleHeaderRow}>
             <Text style={[styles.cycleHeaderLabel, { color: colors.textMuted }]}>
               Döngü sayısı
             </Text>
-            <View style={[styles.cycleSegWrap, { backgroundColor: colors.inputBg }]}>
+            <View style={[styles.cycleSegWrap, getRecessedWell(colors, isDark, false, 999)]}>
               {CYCLE_CHOICES.map((cnt) => {
                 const sel = targetCycles === cnt;
                 return (
@@ -357,16 +352,7 @@ export default function BreathingExerciseScreen() {
           />
 
           {/* Live coaching cue */}
-          <View
-            style={[
-              styles.cueBanner,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255,255,255,0.05)'
-                  : colors.inputBg,
-              },
-            ]}
-          >
+          <View style={[styles.cueBanner, getRecessedWell(colors, isDark, false, 18)]}>
             <Text style={[styles.cueText, { color: colors.textSecondary }]}>
               {isActive
                 ? current.cue

@@ -4,14 +4,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { getPostAuthRoute } from '@/src/utils/routing';
+import { getBootSnapshot } from '@/src/utils/bootCache';
 import { ONBOARDING_SEEN_KEY } from '@/app/onboarding';
 
 export default function Index() {
   const { isAuthenticated, isLoading, user } = useAuth();
-  const [hasCheckedIntro, setHasCheckedIntro] = useState(false);
-  const [hasSeenIntro, setHasSeenIntro] = useState(false);
+  const boot = getBootSnapshot();
+  const [hasCheckedIntro, setHasCheckedIntro] = useState(boot.hydrated);
+  const [hasSeenIntro, setHasSeenIntro] = useState(boot.hasSeenOnboarding);
 
   useEffect(() => {
+    if (getBootSnapshot().hydrated) {
+      setHasSeenIntro(getBootSnapshot().hasSeenOnboarding);
+      setHasCheckedIntro(true);
+      return;
+    }
     AsyncStorage.getItem(ONBOARDING_SEEN_KEY)
       .then((val) => {
         setHasSeenIntro(val === 'true');

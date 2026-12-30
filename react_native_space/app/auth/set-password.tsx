@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandLogo } from '@/src/components/BrandLogo';
 import { useAuth } from '@/src/contexts/AuthContext';
@@ -10,13 +10,15 @@ import { useLanguage } from '@/src/contexts/LanguageContext';
 import { customFetch, getErrorMessage } from '@/src/api/customFetch';
 import { getPostAuthRoute } from '@/src/utils/routing';
 import { EditorialScreen } from '@/src/components/ScreenShell';
-import { RevealView, SpringButton } from '@/src/components/MotionKit';
+import { RevealView, SpringButton, triggerHaptic } from '@/src/components/MotionKit';
 
 export default function SetPasswordScreen() {
   const { user, refreshUser, updateUser, logout } = useAuth();
   const { colors } = useTheme();
   const { language } = useLanguage();
   const router = useRouter();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const isResetMode = mode === 'reset';
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -53,11 +55,22 @@ export default function SetPasswordScreen() {
         body: JSON.stringify({ password }),
       });
 
+      triggerHaptic('success');
       updateUser({ hasPassword: true });
       await refreshUser().catch(() => {});
 
       const updatedUser = { ...(user || {}), hasPassword: true } as any;
-      router.replace(getPostAuthRoute(updatedUser));
+      if (isResetMode) {
+        Alert.alert(
+          isEn ? 'Password updated' : 'Yeni şifren kaydedildi',
+          isEn
+            ? 'Your account password has been updated successfully.'
+            : 'Google doğrulaması ile yeni şifren kaydedildi. Hesabına güvenle devam edebilirsin.',
+          [{ text: isEn ? 'Continue' : 'Devam et', onPress: () => router.replace(getPostAuthRoute(updatedUser)) }],
+        );
+      } else {
+        router.replace(getPostAuthRoute(updatedUser));
+      }
     } catch (e: any) {
       setError(getErrorMessage(e, isEn ? 'Failed to set password' : 'Şifre kaydedilemedi. Lütfen tekrar deneyin.'));
     } finally {
@@ -85,17 +98,29 @@ export default function SetPasswordScreen() {
 
   return (
     <EditorialScreen
-      kicker={isEn ? 'Account security' : 'Hesap güvenliği'}
-      title={isEn ? 'Create your password' : 'Hesap şifrenizi belirleyin'}
-      hideBack
+      kicker={isResetMode ? (isEn ? 'Google verified' : 'Google ile doğrulandı') : isEn ? 'Account security' : 'Hesap güvenliği'}
+      title={isResetMode ? (isEn ? 'Set a new password' : 'Yeni şifreni belirle') : isEn ? 'Create your password' : 'Hesap şifrenizi belirleyin'}
+      hideBack={!isResetMode}
       keyboardAware
     >
       <RevealView delay={25} style={styles.logoWrap}>
         <BrandLogo size="md" />
+        {isResetMode && (
+          <View style={[styles.verifiedPill, { backgroundColor: colors.floTeal + '1A', borderColor: colors.floTeal + '44' }]}>
+            <Ionicons name="checkmark-circle" size={16} color={colors.floTeal} />
+            <Text style={[styles.verifiedPillText, { color: colors.floTeal }]}>
+              {user?.email ? `${user.email} doğrulandı` : 'Google hesabın doğrulandı'}
+            </Text>
+          </View>
+        )}
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          {isEn
-            ? 'To safely sign in to Pusena from any device, set a password with at least 6 characters.'
-            : 'Pusena hesabınıza tüm cihazlardan güvenle giriş yapabilmek için en az 6 karakterli bir şifre belirleyin.'}
+          {isResetMode
+            ? isEn
+              ? 'Your Google identity is verified. Choose your new password below.'
+              : 'Kimliğin Google ile doğrulandı. Aşağıdan en az 6 karakterli yeni şifreni hemen belirleyebilirsin.'
+            : isEn
+              ? 'To safely sign in to Pusena from any device, set a password with at least 6 characters.'
+              : 'Pusena hesabınıza tüm cihazlardan güvenle giriş yapabilmek için en az 6 karakterli bir şifre belirleyin.'}
         </Text>
       </RevealView>
 
@@ -173,7 +198,20 @@ export default function SetPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  logoWrap: { alignItems: 'center', marginVertical: 14, gap: 14 },
+  logoWrap: { alignItems: 'center', marginVertical: 14, gap: 12 },
+  verifiedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  verifiedPillText: {
+    fontFamily: Fonts.sansSemiBold,
+    fontSize: 12.5,
+  },
   subtitle: {
     fontFamily: Fonts.sansRegular,
     fontSize: 13.5,

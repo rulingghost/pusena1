@@ -294,10 +294,16 @@ export class AuthService {
     return { success: true };
   }
 
-  async deleteAccount(userId: string, password?: string, reason?: string, note?: string) {
+  async deleteAccount(
+    userId: string,
+    password?: string,
+    reason?: string,
+    note?: string,
+    skipPasswordCheck = false,
+  ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('Kullanıcı bulunamadı');
-    if (user.password) {
+    if (user.password && !skipPasswordCheck) {
       if (!password) {
         throw new BadRequestException('Hesabınızı silmek için şifrenizi girmeniz gerekmektedir.');
       }
@@ -360,35 +366,66 @@ export class AuthService {
       }
 
       await tx.partnerLocation.deleteMany({ where: { userId } }).catch(() => {});
+      await tx.appSecret.deleteMany({ where: { value: userId, key: { startsWith: 'APPLE_USER_' } } }).catch(() => {});
       await tx.user.delete({ where: { id: userId } });
       return { success: true };
     });
   }
 
   async webDeleteAccount(dto: WebDeleteAccountDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase().trim() },
+    const normalized = (dto.email || '').trim();
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: normalized, mode: 'insensitive' } },
     });
     if (!user) {
       throw new NotFoundException('Bu e-posta adresiyle kayıtlı bir hesap bulunamadı.');
     }
     if (user.password) {
+      if (!dto.password) {
+        throw new BadRequestException('Lütfen hesap şifrenizi girin.');
+      }
       const valid = await bcrypt.compare(dto.password, user.password);
       if (!valid) throw new UnauthorizedException('Girdiğiniz şifre hatalı.');
-    } else {
-      // Social login without password: require security verification note or in-app deletion
-      if (!dto.password || dto.password.length < 6) {
-        throw new BadRequestException('Bu hesap Google ile oluşturulmuştur. Güvenlik için lütfen uygulama içinden Hesabı Sil seçeneğini kullanın.');
-      }
+      return this.deleteAccount(user.id, dto.password, dto.reason, dto.note, true);
     }
-    return this.deleteAccount(user.id, dto.password, dto.reason, dto.note);
+
+    throw new BadRequestException(
+      'Bu hesap Google ile şifresiz oluşturulmuştur. Silmek için aşağıdaki "Google ile Doğrula ve Hesabı Sil" butonunu kullanın.',
+    );
+  }
+
+  async webDeleteAccountByGoogleToken(dto: { deleteToken: string; reason?: string; note?: string }) {
+    const token = (dto.deleteToken || '').trim();
+    if (!token) {
+      throw new BadRequestException('Geçersiz silme doğrulama kodu.');
+    }
+    const dbKey = `WEB_DELETE_${token}`;
+    const record = await this.prisma.appSecret.findUnique({ where: { key: dbKey } }).catch(() => null);
+    if (!record?.value) {
+      throw new UnauthorizedException('Google doğrulama kodunun süresi dolmuş veya zaten kullanılmış. Lütfen tekrar doğrulayın.');
+    }
+
+    let parsed: { userId?: string; expiresAt?: number } | null = null;
+    try {
+      parsed = JSON.parse(record.value);
+    } catch {
+      parsed = null;
+    }
+
+    await this.prisma.appSecret.delete({ where: { key: dbKey } }).catch(() => {});
+
+    if (!parsed?.userId || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
+      throw new UnauthorizedException('Google doğrulama süresi dolmuş. Lütfen tekrar deneyin.');
+    }
+
+    return this.deleteAccount(parsed.userId, undefined, dto.reason, dto.note, true);
   }
 
   // Google SSO helpers & security
   private readonly usedStateNonces = new Set<string>();
   private readonly authCodeStore = new Map<
     string,
-    { token: string; refreshToken: string; user: any; expiresAt: number }
+    { token: string; refreshToken: string; user: any; mode?: string; expiresAt: number }
   >();
 
   isAllowedRedirectUri(uri: string): boolean {
@@ -405,14 +442,18 @@ export class AuthService {
         if (hostname === 'localhost' || hostname === '127.0.0.1') {
           return true;
         }
-        const appOrigin = this.configService.get<string>('APP_ORIGIN', 'http://localhost:3000/');
+        const appOrigin = this.configService.get<string>('APP_ORIGIN', 'https://pusena-api.vercel.app');
         try {
           const originHost = new URL(appOrigin).hostname.toLowerCase();
           if (hostname === originHost || hostname.endsWith(`.${originHost}`)) {
             return true;
           }
         } catch {}
-        if (hostname === 'pusena.app' || hostname.endsWith('.pusena.app')) {
+        if (
+          hostname === 'pusena.app' ||
+          hostname.endsWith('.pusena.app') ||
+          hostname === 'pusena-api.vercel.app'
+        ) {
           return true;
         }
       }
@@ -422,7 +463,7 @@ export class AuthService {
     }
   }
 
-  getGoogleAuthUrl(redirectUri: string) {
+  getGoogleAuthUrl(redirectUri: string, mode: 'login' | 'reset' | 'web_delete' = 'login') {
     if (!this.isAllowedRedirectUri(redirectUri)) {
       throw new BadRequestException('Geçersiz veya yetkilendirilmemiş yönlendirme adresi (redirect_uri)');
     }
@@ -430,11 +471,11 @@ export class AuthService {
     if (!clientId || clientId === 'YOUR_GOOGLE_CLIENT_ID') {
       throw new BadRequestException('Google ile giriş şu anda aktif değildir. Lütfen e-posta ve şifrenizle giriş yapınız.');
     }
-    const appOrigin = this.configService.get<string>('APP_ORIGIN', 'https://pusena-api-live.onrender.com');
+    const appOrigin = this.configService.get<string>('APP_ORIGIN', 'https://pusena-api.vercel.app');
     const callbackUrl = new URL('/api/auth/google/callback', appOrigin).toString();
 
     const nonce = crypto.randomBytes(16).toString('hex');
-    const state = this.signState({ redirectUri, nonce, createdAt: Date.now() });
+    const state = this.signState({ redirectUri, mode, nonce, createdAt: Date.now() });
 
     const params = new URLSearchParams({
       client_id: clientId,
@@ -442,6 +483,7 @@ export class AuthService {
       response_type: 'code',
       scope: 'openid email profile',
       access_type: 'offline',
+      prompt: mode === 'login' ? 'select_account' : 'select_account',
       state,
     });
 
@@ -452,10 +494,10 @@ export class AuthService {
     const stateData = this.verifyState(stateStr);
     if (!stateData) throw new UnauthorizedException('Geçersiz veya süresi dolmuş state parametresi');
 
-    const { redirectUri } = stateData;
+    const { redirectUri, mode } = stateData;
     const clientId = this.configService.getOrThrow<string>('GOOGLE_CLIENT_ID');
     const clientSecret = this.configService.getOrThrow<string>('GOOGLE_CLIENT_SECRET');
-    const appOrigin = this.configService.get<string>('APP_ORIGIN', 'http://localhost:3000/');
+    const appOrigin = this.configService.get<string>('APP_ORIGIN', 'https://pusena-api.vercel.app');
     const callbackUrl = new URL('/api/auth/google/callback', appOrigin).toString();
 
     // Exchange code for tokens
@@ -480,19 +522,58 @@ export class AuthService {
     const payload = ticket.getPayload();
     if (!payload?.email_verified || !payload?.email) throw new UnauthorizedException('E-posta doğrulanamadı');
 
-    // Find or create user
+    // Find existing user (case-insensitive email or googleId)
     let user = await this.prisma.user.findFirst({
-      where: { OR: [{ googleId: payload.sub }, { email: payload.email }] },
+      where: {
+        OR: [
+          { googleId: payload.sub },
+          { email: { equals: payload.email.trim(), mode: 'insensitive' } },
+        ],
+      },
     });
 
-    if (user) {
+    if (mode === 'web_delete') {
+      if (!user) {
+        throw new NotFoundException('Bu Google hesabıyla kayıtlı bir Pusena hesabı bulunamadı.');
+      }
+      const deleteToken = crypto.randomBytes(28).toString('hex');
+      const deletePayload = {
+        userId: user.id,
+        email: user.email,
+        expiresAt: Date.now() + 5 * 60 * 1000,
+      };
+      await this.prisma.appSecret.upsert({
+        where: { key: `WEB_DELETE_${deleteToken}` },
+        create: { key: `WEB_DELETE_${deleteToken}`, value: JSON.stringify(deletePayload) },
+        update: { value: JSON.stringify(deletePayload) },
+      });
+      const redirectUrl = new URL(redirectUri);
+      redirectUrl.searchParams.set('delete_token', deleteToken);
+      redirectUrl.searchParams.set('email', user.email);
+      return redirectUrl.toString();
+    }
+
+    if (mode === 'reset') {
+      if (!user) {
+        throw new NotFoundException('Bu Google hesabıyla kayıtlı bir Pusena hesabı bulunamadı.');
+      }
       if (!user.googleId) {
-        user = await this.prisma.user.update({ where: { id: user.id }, data: { googleId: payload.sub, avatarUrl: user.avatarUrl || payload.picture } });
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { googleId: payload.sub, avatarUrl: user.avatarUrl || payload.picture },
+        });
+      }
+    } else if (user) {
+      if (!user.googleId) {
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { googleId: payload.sub, avatarUrl: user.avatarUrl || payload.picture },
+        });
       }
     } else {
       user = await this.prisma.user.create({
         data: {
-          email: payload.email,
+          email: payload.email.trim().toLowerCase(),
           name: payload.name || payload.email.split('@')[0],
           googleId: payload.sub,
           avatarUrl: payload.picture,
@@ -511,16 +592,29 @@ export class AuthService {
       if (v.expiresAt < now) this.authCodeStore.delete(k);
     }
 
-    // Save one-time exchange code with 2-minute TTL
-    this.authCodeStore.set(authCode, {
+    const oauthPayload = {
       token: tokens.token,
       refreshToken: tokens.refreshToken,
       user: this.serializeUser(user),
+      mode,
       expiresAt: now + 2 * 60 * 1000,
-    });
+    };
+
+    // Save one-time exchange code with 2-minute TTL (in-memory + PostgreSQL for serverless safety)
+    this.authCodeStore.set(authCode, oauthPayload);
+    await this.prisma.appSecret
+      .upsert({
+        where: { key: `OAUTH_CODE_${authCode}` },
+        create: { key: `OAUTH_CODE_${authCode}`, value: JSON.stringify(oauthPayload) },
+        update: { value: JSON.stringify(oauthPayload) },
+      })
+      .catch(() => {});
 
     const redirectUrl = new URL(redirectUri);
     redirectUrl.searchParams.set('code', authCode);
+    if (mode === 'reset') {
+      redirectUrl.searchParams.set('mode', 'reset');
+    }
     return redirectUrl.toString();
   }
 
@@ -528,13 +622,25 @@ export class AuthService {
     if (!code || typeof code !== 'string') {
       throw new BadRequestException('Yetkilendirme kodu gereklidir');
     }
-    const item = this.authCodeStore.get(code);
+    let item = this.authCodeStore.get(code);
+    if (item) {
+      this.authCodeStore.delete(code);
+    } else {
+      const dbKey = `OAUTH_CODE_${code}`;
+      const record = await this.prisma.appSecret.findUnique({ where: { key: dbKey } }).catch(() => null);
+      if (record?.value) {
+        await this.prisma.appSecret.delete({ where: { key: dbKey } }).catch(() => {});
+        try {
+          item = JSON.parse(record.value);
+        } catch {
+          item = undefined;
+        }
+      }
+    }
+
     if (!item) {
       throw new UnauthorizedException('Geçersiz veya süresi dolmuş yetkilendirme kodu');
     }
-
-    // Immediately remove (single-use guarantee)
-    this.authCodeStore.delete(code);
 
     if (Date.now() > item.expiresAt) {
       throw new UnauthorizedException('Yetkilendirme kodunun süresi dolmuş');
@@ -639,14 +745,14 @@ export class AuthService {
     };
   }
 
-  private signState(payload: { redirectUri: string; nonce: string; createdAt: number }): string {
+  private signState(payload: { redirectUri: string; mode?: string; nonce: string; createdAt: number }): string {
     const data = JSON.stringify(payload);
     const secret = this.configService.getOrThrow<string>('JWT_SECRET');
     const hmac = crypto.createHmac('sha256', secret).update(data).digest('hex');
     return Buffer.from(JSON.stringify({ data, hmac })).toString('base64url');
   }
 
-  private verifyState(state: string): { redirectUri: string } | null {
+  private verifyState(state: string): { redirectUri: string; mode: 'login' | 'reset' | 'web_delete' } | null {
     try {
       const { data, hmac } = JSON.parse(Buffer.from(state, 'base64url').toString());
       const secret = this.configService.getOrThrow<string>('JWT_SECRET');
@@ -673,7 +779,8 @@ export class AuthService {
         for (let i = 0; i < 500; i++) this.usedStateNonces.delete(arr[i]);
       }
 
-      return { redirectUri: parsed.redirectUri };
+      const mode = parsed.mode === 'reset' || parsed.mode === 'web_delete' ? parsed.mode : 'login';
+      return { redirectUri: parsed.redirectUri, mode };
     } catch {
       return null;
     }

@@ -191,18 +191,39 @@ export function CycleDial({
 
   const innerDiscSize = (r - strokeWidth / 2 - 11) * 2;
 
+  const outerBezelSize = size + 16;
+
   return (
     <Animated.View
       style={[
         styles.wrap,
         {
-          width: size,
-          height: size,
+          width: outerBezelSize,
+          height: outerBezelSize,
           opacity: enterOpacity,
           transform: [{ scale: enterScale }],
         },
       ]}
     >
+      {/* 3D Embossed outer watchface bezel slab */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.outerBezel,
+          {
+            width: outerBezelSize,
+            height: outerBezelSize,
+            borderRadius: outerBezelSize / 2,
+            backgroundColor: colors.cardElevated,
+            borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+            borderLeftColor: isDark ? 'rgba(255,255,255,0.09)' : colors.inputBg,
+            borderRightColor: isDark ? 'rgba(0,0,0,0.32)' : colors.border,
+            borderBottomColor: isDark ? colors.background : colors.border,
+            shadowColor: isDark ? '#000000' : colors.primaryDark,
+          },
+        ]}
+      />
+
       {/* Ambient breathing halo */}
       <Animated.View
         pointerEvents="none"
@@ -212,163 +233,197 @@ export function CycleDial({
             width: size * 0.78,
             height: size * 0.78,
             borderRadius: size * 0.39,
-            backgroundColor: isDark ? activeColor + '20' : activeColor + '14',
+            backgroundColor: isDark ? activeColor + '22' : activeColor + '14',
             opacity: auraOpacity,
             transform: [{ scale: auraScale }],
           },
         ]}
       />
 
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Defs>
-          <SvgGradient id="periodGrad" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0%" stopColor={colors.primaryLight} />
-            <Stop offset="100%" stopColor={periodColor} />
-          </SvgGradient>
-          <SvgGradient id="fertileGrad" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0%" stopColor={fertileColor} stopOpacity="0.72" />
-            <Stop offset="100%" stopColor={fertileColor} stopOpacity="1" />
-          </SvgGradient>
-          <SvgGradient id="lutealGrad" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0%" stopColor={lutealColor} stopOpacity="0.32" />
-            <Stop offset="100%" stopColor={lutealColor} stopOpacity="0.58" />
-          </SvgGradient>
-          <RadialGradient id="centerGlow" cx="50%" cy="42%" r="55%">
-            <Stop offset="0%" stopColor={activeColor} stopOpacity={isDark ? '0.18' : '0.10'} />
-            <Stop offset="100%" stopColor={colors.card} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <Defs>
+            <SvgGradient id="periodGrad" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={colors.primaryLight} />
+              <Stop offset="100%" stopColor={periodColor} />
+            </SvgGradient>
+            <SvgGradient id="fertileGrad" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={fertileColor} stopOpacity="0.72" />
+              <Stop offset="100%" stopColor={fertileColor} stopOpacity="1" />
+            </SvgGradient>
+            <SvgGradient id="lutealGrad" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={lutealColor} stopOpacity="0.32" />
+              <Stop offset="100%" stopColor={lutealColor} stopOpacity="0.58" />
+            </SvgGradient>
+            <RadialGradient id="centerGlow" cx="50%" cy="42%" r="55%">
+              <Stop offset="0%" stopColor={activeColor} stopOpacity={isDark ? '0.20' : '0.10'} />
+              <Stop offset="100%" stopColor={colors.card} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
 
-        {/* Subtle inner radial luminance */}
-        <Circle cx={cx} cy={cy} r={r - strokeWidth / 2 - 6} fill="url(#centerGlow)" />
+          {/* Subtle inner radial luminance */}
+          <Circle cx={cx} cy={cy} r={r - strokeWidth / 2 - 6} fill="url(#centerGlow)" />
 
-        {/* Outer precision day ticks (Apple Watch / HyperOS watchface feel) */}
-        {ticks.map((t) => (
-          <Line
-            key={t.day}
-            x1={t.x1}
-            y1={t.y1}
-            x2={t.x2}
-            y2={t.y2}
-            stroke={t.stroke}
-            strokeWidth={t.strokeWidth}
-            strokeLinecap="round"
-            opacity={t.opacity}
-          />
-        ))}
+          {/* Outer precision day ticks */}
+          {ticks.map((t) => (
+            <Line
+              key={t.day}
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              stroke={t.stroke}
+              strokeWidth={t.strokeWidth}
+              strokeLinecap="round"
+              opacity={t.opacity}
+            />
+          ))}
 
-        {/* Base orbital groove */}
-        <Circle cx={cx} cy={cy} r={r} stroke={trackColor} strokeWidth={strokeWidth} fill="none" />
-
-        {/* Luteal gentle arc */}
-        {lutealEndAngle > lutealStartAngle + 12 && (
-          <Path
-            d={describeArc(cx, cy, r, lutealStartAngle, lutealEndAngle)}
-            stroke="url(#lutealGrad)"
-            strokeWidth={strokeWidth - 4}
-            strokeLinecap="round"
+          {/* Recessed base orbital groove */}
+          <Circle cx={cx} cy={cy} r={r} stroke={trackColor} strokeWidth={strokeWidth + 3} fill="none" />
+          <Circle
+            cx={cx}
+            cy={cy}
+            r={r}
+            stroke={isDark ? 'rgba(0,0,0,0.35)' : colors.border}
+            strokeWidth={strokeWidth}
+            strokeOpacity={isDark ? 1 : 0.45}
             fill="none"
           />
-        )}
 
-        {/* Menstrual arc */}
-        <Path
-          d={describeArc(cx, cy, r, periodStartAngle, periodEndAngle)}
-          stroke="url(#periodGrad)"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          fill="none"
-          opacity={isPeriodActive ? 1 : 0.84}
-        />
+          {/* Luteal gentle arc */}
+          {lutealEndAngle > lutealStartAngle + 12 && (
+            <Path
+              d={describeArc(cx, cy, r, lutealStartAngle, lutealEndAngle)}
+              stroke="url(#lutealGrad)"
+              strokeWidth={strokeWidth - 4}
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
 
-        {/* Fertile window arc */}
-        {fertileEndAngle > fertileStartAngle + 4 && (
+          {/* Menstrual arc */}
           <Path
-            d={describeArc(cx, cy, r, fertileStartAngle, fertileEndAngle)}
-            stroke="url(#fertileGrad)"
+            d={describeArc(cx, cy, r, periodStartAngle, periodEndAngle)}
+            stroke="url(#periodGrad)"
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             fill="none"
-            opacity={0.95}
+            opacity={isPeriodActive ? 1 : 0.84}
           />
-        )}
 
-        {/* Ovulation day luminous star node */}
-        <Circle
-          cx={ovulationPos.x}
-          cy={ovulationPos.y}
-          r={5.2}
-          fill={colors.card}
-          stroke={fertileColor}
-          strokeWidth={2}
+          {/* Fertile window arc */}
+          {fertileEndAngle > fertileStartAngle + 4 && (
+            <Path
+              d={describeArc(cx, cy, r, fertileStartAngle, fertileEndAngle)}
+              stroke="url(#fertileGrad)"
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              fill="none"
+              opacity={0.95}
+            />
+          )}
+
+          {/* Ovulation day luminous star node */}
+          <Circle
+            cx={ovulationPos.x}
+            cy={ovulationPos.y}
+            r={5.6}
+            fill={colors.card}
+            stroke={fertileColor}
+            strokeWidth={2.2}
+          />
+          <Circle cx={ovulationPos.x} cy={ovulationPos.y} r={2.5} fill={fertileColor} />
+
+          {/* Current / previewed cycle day precision indicator */}
+          <Circle
+            cx={markerPos.x}
+            cy={markerPos.y}
+            r={11.5}
+            fill="#FFFFFF"
+            stroke={activeColor}
+            strokeWidth={3.8}
+          />
+          <Circle cx={markerPos.x} cy={markerPos.y} r={4.2} fill={activeColor} />
+        </Svg>
+
+        {/* Pulsing live beacon on active day */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pulseBeacon,
+            {
+              left: markerPos.x - 13,
+              top: markerPos.y - 13,
+              borderColor: activeColor,
+              opacity: pulseOpacity,
+              transform: [{ scale: pulseScale }],
+            },
+          ]}
         />
-        <Circle cx={ovulationPos.x} cy={ovulationPos.y} r={2.3} fill={fertileColor} />
 
-        {/* Current cycle day precision indicator */}
-        <Circle
-          cx={markerPos.x}
-          cy={markerPos.y}
-          r={10.5}
-          fill={colors.card}
-          stroke={activeColor}
-          strokeWidth={3.6}
-        />
-        <Circle cx={markerPos.x} cy={markerPos.y} r={4} fill={activeColor} />
-      </Svg>
-
-      {/* Pulsing live beacon on current day */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.pulseBeacon,
-          {
-            left: markerPos.x - 13,
-            top: markerPos.y - 13,
-            borderColor: activeColor,
-            opacity: pulseOpacity,
-            transform: [{ scale: pulseScale }],
-          },
-        ]}
-      />
-
-      {/* Inner frosted medallion */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.innerDisc,
-          {
-            width: innerDiscSize,
-            height: innerDiscSize,
-            borderRadius: innerDiscSize / 2,
-            backgroundColor: isDark ? 'rgba(26, 20, 26, 0.78)' : 'rgba(255, 255, 255, 0.86)',
-            borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(180,155,160,0.22)',
-          },
-        ]}
-      >
-        <View style={[styles.kickerPill, { backgroundColor: activeColor + '1A' }]}>
-          <Text style={[styles.kicker, { color: activeColor }]} numberOfLines={1}>
-            {kicker}
-          </Text>
-        </View>
-        <Text
-          style={[styles.headline, { color: colors.text }]}
-          numberOfLines={2}
-          adjustsFontSizeToFit
-          minimumFontScale={0.78}
+        {/* Raised 3D Embossed inner medallion */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.innerDisc,
+            {
+              width: innerDiscSize,
+              height: innerDiscSize,
+              borderRadius: innerDiscSize / 2,
+              backgroundColor: colors.card,
+              borderTopColor: isDark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+              borderBottomColor: isDark ? colors.background : colors.border,
+              borderLeftColor: isDark ? 'rgba(255,255,255,0.08)' : colors.inputBg,
+              borderRightColor: isDark ? 'rgba(0,0,0,0.32)' : colors.border,
+              shadowColor: isDark ? '#000000' : colors.primaryDark,
+            },
+          ]}
         >
-          {headline}
-        </Text>
-        <Text style={[styles.subline, { color: colors.textSecondary }]} numberOfLines={1}>
-          {subline}
-        </Text>
-        {typeof conceptionPercent === 'number' && (
-          <View style={[styles.chanceMiniPill, { backgroundColor: colors.inputBg }]}>
-            <View style={[styles.chanceMiniDot, { backgroundColor: activeColor }]} />
-            <Text style={[styles.chanceMiniText, { color: colors.textSecondary }]}>
-              Olasılık ~%{conceptionPercent}
+          <View style={[styles.kickerPill, { backgroundColor: activeColor + '1A' }]}>
+            <Text
+              style={[styles.kicker, { color: activeColor }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {kicker}
             </Text>
           </View>
-        )}
+          <Text
+            style={[styles.headline, { color: colors.text }]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+          >
+            {headline}
+          </Text>
+          <Text
+            style={[styles.subline, { color: colors.textSecondary }]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+          >
+            {subline}
+          </Text>
+          {typeof conceptionPercent === 'number' && (
+            <View
+              style={[
+                styles.chanceMiniPill,
+                {
+                  backgroundColor: colors.inputBg,
+                  borderTopColor: isDark ? colors.background : colors.border,
+                  borderBottomColor: isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF',
+                },
+              ]}
+            >
+              <View style={[styles.chanceMiniDot, { backgroundColor: activeColor }]} />
+              <Text style={[styles.chanceMiniText, { color: colors.textSecondary }]}>
+                Olasılık ~%{conceptionPercent}
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
     </Animated.View>
   );
@@ -379,6 +434,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
+  },
+  outerBezel: {
+    position: 'absolute',
+    borderTopWidth: 2,
+    borderLeftWidth: 1.5,
+    borderRightWidth: 1.5,
+    borderBottomWidth: 5,
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
   breathingAura: {
     position: 'absolute',
@@ -395,7 +461,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
-    borderWidth: 1,
+    borderTopWidth: 1.8,
+    borderLeftWidth: 1.2,
+    borderRightWidth: 1.2,
+    borderBottomWidth: 4.5,
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
   kickerPill: {
     paddingHorizontal: 10,
@@ -431,10 +504,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
     marginTop: 7,
+    borderTopWidth: 1.5,
+    borderBottomWidth: 1,
   },
   chanceMiniDot: {
     width: 6,

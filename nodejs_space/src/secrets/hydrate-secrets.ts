@@ -1,5 +1,5 @@
-import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
+import { getSharedPrisma } from '../prisma/shared-prisma';
 
 const VAULT_KEYS = [
   'JWT_SECRET',
@@ -70,10 +70,41 @@ export function validateSecrets(): void {
   }
 }
 
+function isMissingTableError(err: unknown): boolean {
+  const e = err as { code?: string; meta?: { code?: string }; message?: string } | null;
+  const code = e?.code ?? e?.meta?.code;
+  const msg = e?.message ?? '';
+  return code === '42P01' || code === 'P2010' && msg.includes('42P01') || /relation .*AppSecret.* does not exist/i.test(msg);
+}
+
+async function ensureAuxTables(prisma: ReturnType<typeof getSharedPrisma>) {
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "AppSecret" (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "MediaObject" (
+      id TEXT PRIMARY KEY,
+      "userId" TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      "mimeType" TEXT NOT NULL,
+      bytes BYTEA NOT NULL,
+      "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "MediaObject_userId_kind_idx" ON "MediaObject" ("userId", kind)
+  `);
+}
+
 /**
- * Copies stealable server secrets into the Supabase `AppSecret` table,
- * then hydrates process.env from that table so the Nest process does not
- * depend on a committed .env for JWT / Groq / Google.
+ * Fast serverless-friendly secret hydration:
+ * Uses one shared PrismaClient, issues a single SELECT on warm schemas,
+ * creates auxiliary tables only if missing (42P01), and writes only keys
+ * whose usable process.env value actually differs from the DB row.
  */
 export async function hydrateSecretsFromSupabase(): Promise<void> {
   if (!process.env.DATABASE_URL) {
@@ -84,56 +115,46 @@ export async function hydrateSecretsFromSupabase(): Promise<void> {
     return;
   }
 
-  const prisma = new PrismaClient();
+  const prisma = getSharedPrisma();
   try {
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "AppSecret" (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL,
-        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "MediaObject" (
-        id TEXT PRIMARY KEY,
-        "userId" TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        "mimeType" TEXT NOT NULL,
-        bytes BYTEA NOT NULL,
-        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-    await prisma.$executeRawUnsafe(`
-      CREATE INDEX IF NOT EXISTS "MediaObject_userId_kind_idx" ON "MediaObject" ("userId", kind)
-    `);
+    let rows: Array<{ key: string; value: string }>;
+    try {
+      rows = await prisma.$queryRaw<Array<{ key: string; value: string }>>`
+        SELECT key, value FROM "AppSecret"
+      `;
+    } catch (err) {
+      if (!isMissingTableError(err)) throw err;
+      await ensureAuxTables(prisma);
+      rows = [];
+    }
 
+    const existing = new Map(rows.map((r) => [r.key, r.value]));
+
+    // Sync only changed usable env values (0 writes on normal cold boots)
     for (const key of VAULT_KEYS) {
       const fromEnv = process.env[key];
       if (!isUsable(fromEnv)) continue;
+      if (existing.get(key) === fromEnv) continue;
       await prisma.$executeRaw`
         INSERT INTO "AppSecret" (key, value, "updatedAt")
         VALUES (${key}, ${fromEnv}, NOW())
         ON CONFLICT (key) DO UPDATE
         SET value = EXCLUDED.value, "updatedAt" = NOW()
       `;
+      existing.set(key, fromEnv);
     }
 
-    const rows = await prisma.$queryRaw<Array<{ key: string; value: string }>>`
-      SELECT key, value FROM "AppSecret"
-    `;
-    for (const row of rows) {
-      if (isUsable(row.value)) {
-        process.env[row.key] = row.value;
+    for (const [key, value] of existing.entries()) {
+      if (isUsable(value)) {
+        process.env[key] = value;
       }
     }
   } catch (err) {
     if (process.env.NODE_ENV === 'production') {
       throw err;
     }
-    // In dev / offline environments, log warning and continue with process.env
     console.warn('Supabase secret hydration atlandı veya bağlanılamadı, mevcut ortam değişkenleri kullanılacak.');
   } finally {
-    await prisma.$disconnect().catch(() => {});
     validateSecrets();
   }
 }
