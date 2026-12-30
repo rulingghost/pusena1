@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs, Redirect } from 'expo-router';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { LoadingScreen } from '@/src/components/LoadingScreen';
 import { Ionicons } from '@expo/vector-icons';
@@ -117,7 +116,30 @@ function TabItemButton({
   );
 }
 
-function FloatingAnimatedTabBar({ state, navigation }: BottomTabBarProps) {
+type CustomTabBarProps = {
+  state: {
+    index: number;
+    routes: Array<{ key: string; name: string; params?: object }>;
+  };
+  emitter?: {
+    emit: (event: {
+      type: string;
+      target?: string;
+      canPreventDefault?: boolean;
+    }) => { defaultPrevented?: boolean };
+  };
+  navigateToTab?: (routeKey: string) => void;
+  navigation?: {
+    emit: (event: {
+      type: string;
+      target?: string;
+      canPreventDefault?: boolean;
+    }) => { defaultPrevented?: boolean };
+    navigate: (name: string, params?: object) => void;
+  };
+};
+
+function FloatingAnimatedTabBar({ state, navigation, emitter, navigateToTab }: CustomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
 
@@ -156,18 +178,24 @@ function FloatingAnimatedTabBar({ state, navigation }: BottomTabBarProps) {
           const focused = state.index === routeIndex;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const eventEmitter = emitter ?? navigation;
+            const event = eventEmitter?.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
-            if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+            if (!focused && !event?.defaultPrevented) {
+              if (typeof navigateToTab === 'function') {
+                navigateToTab(route.key);
+              } else {
+                navigation?.navigate(route.name, route.params);
+              }
             }
           };
 
           const onLongPress = () => {
-            navigation.emit({
+            const eventEmitter = emitter ?? navigation;
+            eventEmitter?.emit({
               type: 'tabLongPress',
               target: route.key,
             });
