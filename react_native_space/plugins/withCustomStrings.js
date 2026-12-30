@@ -1,4 +1,4 @@
-const { withStringsXml, withDangerousMod } = require('@expo/config-plugins');
+const { withStringsXml, withDangerousMod } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
@@ -12,7 +12,7 @@ const CROP_STRINGS = [
 function withCustomCropStrings(config) {
   // 1. Base values/strings.xml
   config = withStringsXml(config, (modConfig) => {
-    const { Strings } = require('@expo/config-plugins').AndroidConfig;
+    const { Strings } = require('expo/config-plugins').AndroidConfig;
     modConfig.modResults = Strings.setStringItem(CROP_STRINGS, modConfig.modResults);
     return modConfig;
   });

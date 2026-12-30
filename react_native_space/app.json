@@ -146,7 +146,7 @@
             "usesCleartextTraffic": false
           },
           "ios": {
-            "deploymentTarget": "15.1"
+            "deploymentTarget": "16.4"
           }
         }
       ],
@@ -179,19 +179,23 @@
       "./plugins/withCustomStrings"
     ],
     "scheme": "pusenaapp",
-    "runtimeVersion": "exposdk:54.0.0",
+    "runtimeVersion": "exposdk:58.0.0",
     "updates": {
-      "url": "https://u.expo.dev/63b2014e-a9bf-435e-82c0-3e3bbd12abfd"
+      "url": "https://u.expo.dev/759e99c8-7a70-4f56-ad5f-9d289bf66272"
     },
     "extra": {
       "productionApiUrl": "https://pusena-api.vercel.app",
       "apiUrl": "https://pusena-api.vercel.app",
       "supabaseUrl": {},
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "63b2014e-a9bf-435e-82c0-3e3bbd12abfd"
+        "projectId": "759e99c8-7a70-4f56-ad5f-9d289bf66272"
       }
     },
-    "owner": "rulingghost"
+    "owner": "pusena-org"
   }
 }
